@@ -9,7 +9,8 @@ import {
   MIN_ITEM_LENGTH,
   defaultProject,
 } from '../model/defaults';
-import { createItem } from '../model/createItem';
+import { createItem, itemTiming } from '../model/createItem';
+import { phaseDurations } from '../engine/resolveItem';
 import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 
@@ -70,14 +71,22 @@ export function createEditorStore(initial: Project = defaultProject()) {
 
         addItem: (type, opts = {}) => {
           const { project, time } = get();
-          const item = createItem(type, {
+          const draft = createItem(type, {
             center: opts.center ?? { x: project.width / 2, y: project.height / 2 },
             time,
             projectDuration: project.duration,
             existing: project.items,
             iconName: opts.iconName,
           });
-          set({ project: { ...project, items: [...project.items, item] }, selectedId: item.id });
+          // Start one in-animation early so the new item is fully in (visible and editable) at the playhead;
+          // at the very start of the timeline, move the playhead forward to that moment instead.
+          const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
+          const fullyIn = item.start + phaseDurations(item).inDur;
+          set({
+            project: { ...project, items: [...project.items, item] },
+            selectedId: item.id,
+            time: time < fullyIn ? Math.min(fullyIn, project.duration) : time,
+          });
           return item.id;
         },
 

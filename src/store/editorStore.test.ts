@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beginGesture, createEditorStore, endGesture } from './editorStore';
 import { defaultProject } from '../model/defaults';
+import { resolveItem, REST } from '../engine/resolveItem';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -16,11 +17,21 @@ describe('items', () => {
     expect(item.y + item.height / 2).toBe(960);
   });
 
-  it('addItem starts the item at the playhead', () => {
+  it('addItem starts the item one in-animation before the playhead, so it is fully in at the playhead', () => {
     const store = fresh();
     store.getState().setTime(4);
     store.getState().addItem('circle');
-    expect(items(store)[0].start).toBe(4);
+    expect(items(store)[0].start).toBe(3.5);
+    expect(store.getState().time).toBe(4);
+    expect(resolveItem(items(store)[0], 4)).toEqual(REST);
+  });
+
+  it('addItem at the very start moves the playhead to where the new item is fully in', () => {
+    const store = fresh();
+    store.getState().addItem('rect');
+    expect(items(store)[0].start).toBe(0);
+    expect(store.getState().time).toBe(0.5);
+    expect(resolveItem(items(store)[0], store.getState().time)).toEqual(REST);
   });
 
   it('updateItem clamps timing into the project duration', () => {
