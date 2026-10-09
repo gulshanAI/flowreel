@@ -6,6 +6,7 @@ import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
+import { ExportDialog } from '../export/ExportDialog';
 
 export function App() {
   usePlayback();
@@ -20,7 +21,7 @@ export function App() {
       </main>
       <PropertiesPanel />
       <Timeline />
-      {exporting && null}
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </div>
   );
 }
