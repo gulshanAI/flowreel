@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { loadProject, saveProject, STORAGE_KEY } from './persistence';
+import { defaultProject } from '../model/defaults';
+import { createItem } from '../model/createItem';
+
+const memoryStorage = () => {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+  };
+};
+
+describe('persistence', () => {
+  it('round-trips a project with items', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    project.items.push(createItem('text', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] }));
+    saveProject(project, storage);
+    expect(loadProject(storage)).toEqual(project);
+  });
+
+  it('returns null when nothing is saved', () => {
+    expect(loadProject(memoryStorage())).toBeNull();
+  });
+
+  it('returns null for corrupt JSON', () => {
+    const storage = memoryStorage();
+    storage.setItem(STORAGE_KEY, '{nope');
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('returns null for data that is not a project', () => {
+    const storage = memoryStorage();
+    storage.setItem(STORAGE_KEY, JSON.stringify({ name: 'x', items: [{ id: 1 }] }));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('rejects text items without text properties', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const text = createItem('text', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    delete text.text;
+    project.items.push(text);
+    storage.setItem(STORAGE_KEY, JSON.stringify(project));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('returns null when storage is unavailable', () => {
+    expect(loadProject(null)).toBeNull();
+  });
+});
