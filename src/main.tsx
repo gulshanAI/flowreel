@@ -1,0 +1,23 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+import { App } from './app/App';
+import { ensureFonts } from './render/fonts';
+import { useEditor } from './store/useEditor';
+import { saveProject } from './store/persistence';
+
+let saveTimer: number | undefined;
+useEditor.subscribe((state, previous) => {
+  if (state.project === previous.project) return;
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => saveProject(state.project), 300);
+});
+
+// Render only once Inter is loaded: canvas text and text-box measuring both depend on it.
+void ensureFonts().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});
