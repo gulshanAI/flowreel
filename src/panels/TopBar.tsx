@@ -4,7 +4,7 @@ import { SIZE_PRESETS } from '../model/defaults';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
-import { ColorField, NumberField } from './fields';
+import { ColorField, NumberField, useEditGesture } from './fields';
 
 export function TopBar({ onExport }: { onExport: () => void }) {
   const project = useEditor((s) => s.project);
@@ -14,6 +14,7 @@ export function TopBar({ onExport }: { onExport: () => void }) {
   const presetIndex = SIZE_PRESETS.findIndex((p) => p.width === project.width && p.height === project.height);
   const [customChosen, setCustomChosen] = useState(false);
   const showCustom = customChosen || presetIndex < 0;
+  const nameGesture = useEditGesture();
 
   return (
     <header className="topbar">
@@ -24,6 +25,7 @@ export function TopBar({ onExport }: { onExport: () => void }) {
           value={project.name}
           aria-label="Project name"
           onChange={(e) => updateProject({ name: e.target.value })}
+          {...nameGesture}
         />
       </div>
       <div className="topbar-group">

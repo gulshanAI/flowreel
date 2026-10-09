@@ -1,6 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { round2 } from '../model/math';
+import { beginGesture, endGesture } from '../store/editorStore';
+import { useEditor } from '../store/useEditor';
 import { parseNumberInput } from './numberInput';
+
+/** Groups every change made while an input has focus (typing, dragging a color picker) into one undo step. */
+export function useEditGesture() {
+  const active = useRef(false);
+  const end = () => {
+    if (!active.current) return;
+    active.current = false;
+    endGesture(useEditor);
+  };
+  useEffect(() => end, []);
+  return {
+    onFocus: () => {
+      if (active.current) return;
+      active.current = true;
+      beginGesture(useEditor);
+    },
+    onBlur: end,
+  };
+}
 
 interface NumberFieldProps {
   label: string;
@@ -16,6 +37,7 @@ interface NumberFieldProps {
 
 export function NumberField({ label, value, onChange, step = 1, min, max, suffix, commitOnBlur }: NumberFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const gesture = useEditGesture();
   const commit = (raw: string) => {
     const parsed = parseNumberInput(raw, min, max);
     if (parsed !== null) onChange(parsed);
@@ -33,9 +55,11 @@ export function NumberField({ label, value, onChange, step = 1, min, max, suffix
           setDraft(event.target.value);
           if (!commitOnBlur) commit(event.target.value);
         }}
+        onFocus={gesture.onFocus}
         onBlur={(event) => {
           if (commitOnBlur) commit(event.target.value);
           setDraft(null);
+          gesture.onBlur();
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur();
@@ -57,6 +81,7 @@ interface ColorFieldProps {
 
 export function ColorField({ label, value, onChange, allowNone, className }: ColorFieldProps) {
   const isNone = value === 'transparent';
+  const gesture = useEditGesture();
   return (
     <label className={`field${className ? ` ${className}` : ''}`}>
       <span className="field-label">{label}</span>
@@ -68,7 +93,13 @@ export function ColorField({ label, value, onChange, allowNone, className }: Col
           onChange={(event) => onChange(event.target.checked ? '#2c2c31' : 'transparent')}
         />
       )}
-      <input type="color" value={isNone ? '#000000' : value} disabled={isNone} onChange={(event) => onChange(event.target.value)} />
+      <input
+        type="color"
+        value={isNone ? '#000000' : value}
+        disabled={isNone}
+        onChange={(event) => onChange(event.target.value)}
+        {...gesture}
+      />
     </label>
   );
 }

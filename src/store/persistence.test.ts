@@ -49,4 +49,19 @@ describe('persistence', () => {
   it('returns null when storage is unavailable', () => {
     expect(loadProject(null)).toBeNull();
   });
+
+  it.each([
+    ['text without pill', (item: Record<string, unknown>) => { item.text = { content: 'Hello', fontSize: 64, fontWeight: 600, color: '#fff', align: 'center' }; }],
+    ['empty text object', (item: Record<string, unknown>) => { item.text = {}; }],
+    ['animation without duration', (item: Record<string, unknown>) => { item.animIn = { type: 'fade', easing: 'easeOut' }; }],
+    ['style without stroke', (item: Record<string, unknown>) => { item.style = { fill: '#000000', strokeWidth: 1, cornerRadius: 0 }; }],
+  ])('rejects a project whose item has a malformed nested shape: %s', (_name, corrupt) => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const text = createItem('text', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    corrupt(text as unknown as Record<string, unknown>);
+    project.items.push(text);
+    storage.setItem(STORAGE_KEY, JSON.stringify(project));
+    expect(loadProject(storage)).toBeNull();
+  });
 });

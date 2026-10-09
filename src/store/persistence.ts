@@ -6,17 +6,43 @@ const ITEM_TYPES = new Set(['rect', 'circle', 'line', 'arrow', 'text', 'icon']);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
 
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+function isStyle(value: unknown): boolean {
+  return isObject(value) && isString(value.fill) && isString(value.stroke) && isNumber(value.strokeWidth) && isNumber(value.cornerRadius);
+}
+
+function isAnim(value: unknown): boolean {
+  return isObject(value) && isString(value.type) && isNumber(value.duration) && isString(value.easing);
+}
+
+function isTextProps(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isString(value.content) &&
+    isNumber(value.fontSize) &&
+    isNumber(value.fontWeight) &&
+    isString(value.color) &&
+    isString(value.align) &&
+    isObject(value.pill) &&
+    typeof value.pill.enabled === 'boolean' &&
+    isString(value.pill.color) &&
+    isNumber(value.pill.padding)
+  );
+}
+
+/** Deep enough that rendering a loaded item can't hit a missing nested field (e.g. from an older save). */
 function isItemLike(value: unknown): boolean {
   if (!isObject(value)) return false;
   return (
     typeof value.id === 'string' &&
     ITEM_TYPES.has(value.type as string) &&
     [value.x, value.y, value.width, value.height, value.rotation, value.opacity, value.start, value.end].every(isNumber) &&
-    isObject(value.style) &&
-    isObject(value.animIn) &&
-    isObject(value.animOut) &&
-    (value.type !== 'text' || isObject(value.text)) &&
-    (value.type !== 'icon' || isObject(value.icon))
+    isStyle(value.style) &&
+    isAnim(value.animIn) &&
+    isAnim(value.animOut) &&
+    (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
+    (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name)))
   );
 }
 

@@ -9,6 +9,7 @@ import { hasLibraryDrag, readLibraryDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
 import { NodeView } from './NodeView';
 import { dragPatch, transformPatch } from './transformMath';
+import { acceptBox } from './boundBox';
 import type { Item } from '../model/types';
 
 const PADDING = 32;
@@ -145,7 +146,7 @@ export function EditorStage() {
               anchorStroke={ACCENT}
               anchorFill="#111111"
               borderStroke={ACCENT}
-              boundBoxFunc={(oldBox, newBox) => (Math.abs(newBox.width) < 8 || Math.abs(newBox.height) < 8 ? oldBox : newBox)}
+              boundBoxFunc={acceptBox}
               onMouseDown={(event) => {
                 event.cancelBubble = true;
               }}

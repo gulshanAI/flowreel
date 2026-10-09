@@ -3,7 +3,7 @@ import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '.
 import { defaultLabel } from '../model/createItem';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
-import { ColorField, NumberField, Section, SelectField } from './fields';
+import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
 import { IconPicker } from './IconPicker';
 
 const WEIGHTS: { value: FontWeight; label: string }[] = [
@@ -46,11 +46,18 @@ function ItemProperties({ item }: { item: Item }) {
   };
   const isLine = item.type === 'line' || item.type === 'arrow';
   const isShape = item.type === 'rect' || item.type === 'circle';
+  const nameGesture = useEditGesture();
 
   return (
     <>
       <div className="props-head">
-        <input className="name-input" value={item.name} aria-label="Item name" onChange={(e) => update({ name: e.target.value })} />
+        <input
+          className="name-input"
+          value={item.name}
+          aria-label="Item name"
+          onChange={(e) => update({ name: e.target.value })}
+          {...nameGesture}
+        />
         <div className="icon-actions">
           <IconButton icon="arrow-up" title="Bring forward" onClick={() => moveLayer(item.id, 'up')} />
           <IconButton icon="arrow-down" title="Send backward" onClick={() => moveLayer(item.id, 'down')} />
@@ -152,9 +159,16 @@ function ItemProperties({ item }: { item: Item }) {
 }
 
 function TextFields({ text, onChange, withPill = false }: { text: TextProps; onChange: (patch: Partial<TextProps>) => void; withPill?: boolean }) {
+  const contentGesture = useEditGesture();
   return (
     <>
-      <textarea className="textarea" value={text.content} aria-label="Text content" onChange={(e) => onChange({ content: e.target.value })} />
+      <textarea
+        className="textarea"
+        value={text.content}
+        aria-label="Text content"
+        onChange={(e) => onChange({ content: e.target.value })}
+        {...contentGesture}
+      />
       <div className="grid2">
         <NumberField label="Size" value={text.fontSize} min={8} max={400} onChange={(fontSize) => onChange({ fontSize })} />
         <SelectField label="Weight" value={text.fontWeight} options={WEIGHTS} onChange={(fontWeight) => onChange({ fontWeight })} />

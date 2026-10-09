@@ -26,6 +26,13 @@ describe('items', () => {
     expect(resolveItem(items(store)[0], 4)).toEqual(REST);
   });
 
+  it.each([10, 9.7])('addItem near the end (playhead %s) leaves the new item fully visible at the playhead', (time) => {
+    const store = fresh();
+    store.getState().setTime(time);
+    store.getState().addItem('rect');
+    expect(resolveItem(items(store)[0], store.getState().time)).toEqual(REST);
+  });
+
   it('addItem at the very start moves the playhead to where the new item is fully in', () => {
     const store = fresh();
     store.getState().addItem('rect');
@@ -174,5 +181,22 @@ describe('undo/redo', () => {
     beginGesture(store);
     endGesture(store);
     expect(store.temporal.getState().pastStates).toHaveLength(pastBefore);
+  });
+
+  it('nested gestures record one undo step and keep recording paused until the outermost ends', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    const originalX = items(store)[0].x;
+    const pastBefore = store.temporal.getState().pastStates.length;
+    beginGesture(store); // e.g. a focused input
+    store.getState().updateItem(id, { x: 1 });
+    beginGesture(store); // e.g. a timeline drag started while the input is focused
+    endGesture(store); // the input blurs first
+    store.getState().updateItem(id, { x: 2 });
+    store.getState().updateItem(id, { x: 3 });
+    endGesture(store); // the drag ends
+    expect(store.temporal.getState().pastStates).toHaveLength(pastBefore + 1);
+    store.temporal.getState().undo();
+    expect(items(store)[0].x).toBe(originalX);
   });
 });

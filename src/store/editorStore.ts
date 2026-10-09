@@ -78,14 +78,16 @@ export function createEditorStore(initial: Project = defaultProject()) {
             existing: project.items,
             iconName: opts.iconName,
           });
-          // Start one in-animation early so the new item is fully in (visible and editable) at the playhead;
-          // at the very start of the timeline, move the playhead forward to that moment instead.
+          // Start one in-animation early so the new item is fully in (visible and editable) at the playhead.
+          // Where that can't hold (very start or end of the timeline), move the playhead to where it is fully in.
           const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
-          const fullyIn = item.start + phaseDurations(item).inDur;
+          const { inDur, outDur } = phaseDurations(item);
+          const fullyIn = item.start + inDur;
+          const atRest = time >= fullyIn && time < item.end - outDur;
           set({
             project: { ...project, items: [...project.items, item] },
             selectedId: item.id,
-            time: time < fullyIn ? Math.min(fullyIn, project.duration) : time,
+            time: atRest ? time : fullyIn,
           });
           return item.id;
         },
@@ -167,15 +169,22 @@ export function createEditorStore(initial: Project = defaultProject()) {
 export type EditorStore = ReturnType<typeof createEditorStore>;
 
 let gestureStart: Project | null = null;
+let gestureDepth = 0;
 
-/** Starts a continuous edit (e.g. dragging a timeline bar); intermediate updates are not recorded. */
+/**
+ * Starts a continuous edit (a timeline drag, typing in a focused field); intermediate updates are not
+ * recorded. Gestures nest (a field can still be focused when a drag starts), and only the outermost
+ * one records.
+ */
 export function beginGesture(store: EditorStore): void {
+  if (gestureDepth++ > 0) return;
   gestureStart = store.getState().project;
   store.temporal.getState().pause();
 }
 
-/** Ends a continuous edit, recording it as one undo step if it changed anything. */
+/** Ends a continuous edit; the outermost end records it as one undo step if it changed anything. */
 export function endGesture(store: EditorStore): void {
+  if (gestureDepth === 0 || --gestureDepth > 0) return;
   store.temporal.getState().resume();
   const before = gestureStart;
   gestureStart = null;
