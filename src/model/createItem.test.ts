@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { createItem, itemTiming } from './createItem';
+import { fitTextBox } from './textFit';
+
+const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
+const base = { center: { x: 540, y: 960 }, time: 0, projectDuration: 10, existing: [], measure };
+
+describe('createItem', () => {
+  it('centers a rectangle on the given point with default timing', () => {
+    const item = createItem('rect', base);
+    expect(item.x + item.width / 2).toBe(540);
+    expect(item.y + item.height / 2).toBe(960);
+    expect(item).toMatchObject({ type: 'rect', start: 0, end: 3, name: 'Rectangle 1' });
+    expect(item.animIn.type).toBe('fade');
+  });
+
+  it('numbers names per type', () => {
+    const first = createItem('circle', base);
+    const second = createItem('circle', { ...base, existing: [first] });
+    expect(second.name).toBe('Circle 2');
+  });
+
+  it('gives lines and arrows the draw animation by default', () => {
+    expect(createItem('arrow', base).animIn.type).toBe('draw');
+    expect(createItem('line', base).animIn.type).toBe('draw');
+  });
+
+  it('keeps the requested icon name', () => {
+    const item = createItem('icon', { ...base, iconName: 'server' });
+    expect(item.icon).toEqual({ name: 'server' });
+    expect(item.name).toBe('server');
+  });
+
+  it('sizes text items to their content', () => {
+    const item = createItem('text', base);
+    // 'Your text' = 9 chars × 64 × 0.5 = 288, +2 slack; one line of 64 × 1.2 = 76.8
+    expect(item.width).toBe(290);
+    expect(item.height).toBe(77);
+    expect(item.x + item.width / 2).toBeCloseTo(540);
+  });
+});
+
+describe('itemTiming', () => {
+  it('starts at the playhead', () => {
+    expect(itemTiming(2, 10)).toEqual({ start: 2, end: 5 });
+  });
+
+  it('shifts back so an item added near the end still gets its full length', () => {
+    expect(itemTiming(9.5, 10)).toEqual({ start: 7, end: 10 });
+  });
+
+  it('fits inside very short projects', () => {
+    expect(itemTiming(0, 1)).toEqual({ start: 0, end: 1 });
+  });
+});
+
+describe('fitTextBox', () => {
+  it('keeps the center and adds pill padding', () => {
+    const item = createItem('text', base);
+    const withPill = fitTextBox(
+      { ...item, text: { ...item.text!, pill: { ...item.text!.pill, enabled: true, padding: 10 } } },
+      measure,
+    );
+    expect(withPill.width).toBe(item.width + 20);
+    expect(withPill.height).toBe(item.height + 10);
+    expect(withPill.x + withPill.width / 2).toBeCloseTo(540);
+    expect(withPill.y + withPill.height / 2).toBeCloseTo(960);
+  });
+
+  it('sizes multi-line text by its longest line', () => {
+    const item = createItem('text', base);
+    const multi = fitTextBox({ ...item, text: { ...item.text!, content: 'ab\nabcd' } }, measure);
+    expect(multi.width).toBe(4 * 64 * 0.5 + 2);
+    expect(multi.height).toBe(Math.ceil(2 * 64 * 1.2));
+  });
+});
