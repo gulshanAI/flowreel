@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { sameItem } from './compare';
+import { createItem, defaultLabel } from '../model/createItem';
+import type { Item, ItemType } from '../model/types';
+
+const make = (type: ItemType): Item =>
+  createItem(type, { center: { x: 100, y: 100 }, time: 0, projectDuration: 10, existing: [] });
+
+describe('sameItem', () => {
+  it('treats tiny float differences as equal', () => {
+    const box = make('rect');
+    expect(sameItem(box, { ...box, x: box.x + 0.01 })).toBe(true);
+  });
+
+  it('notices a moved item', () => {
+    const box = make('rect');
+    expect(sameItem(box, { ...box, x: box.x + 5 })).toBe(false);
+  });
+
+  it('ignores the duration of "none" animations', () => {
+    const box = make('rect');
+    expect(
+      sameItem(
+        { ...box, animOut: { type: 'none', duration: 0.5, easing: 'easeOut' } },
+        { ...box, animOut: { type: 'none', duration: 2, easing: 'linear' } },
+      ),
+    ).toBe(true);
+  });
+
+  it('ignores the box of connected lines', () => {
+    const arrow: Item = { ...make('arrow'), connect: { from: 'a', to: 'b', route: 'straight' } };
+    expect(sameItem(arrow, { ...arrow, x: 999 })).toBe(true);
+    expect(sameItem(arrow, { ...arrow, connect: { from: 'a', to: 'c', route: 'straight' } })).toBe(false);
+  });
+
+  it('ignores pill color while the pill is off', () => {
+    const text = make('text');
+    expect(sameItem(text, { ...text, text: { ...text.text!, pill: { enabled: false, color: '#123456', padding: 3 } } })).toBe(true);
+  });
+
+  it('treats an empty label as no label', () => {
+    const box = make('rect');
+    expect(sameItem(box, { ...box, text: { ...defaultLabel(), content: '' } })).toBe(true);
+  });
+});
