@@ -24,3 +24,15 @@ The E2E check needs Google Chrome and ffmpeg/ffprobe installed.
 - `src/store/`: Zustand store with undo/redo (zundo); autosaved to localStorage.
 
 Design spec: `docs/superpowers/specs/2026-10-09-motion-graphic-editor-poc-design.md`.
+
+## Scene code
+
+Every scene is also YAML "scene code" (the **Code** tab on the right). Edit the code and the canvas
+follows. Edit the canvas and only the matching values in the code change; comments are kept.
+
+- Format reference and AI guide: `docs/scene-format.md`. The **AI guide** button copies it, together
+  with the schema, ready to paste into any AI.
+- JSON Schema: `public/scene.schema.json` (also served at `/scene.schema.json`).
+- Claude skill: `skills/motion-scene/SKILL.md`. Copy the folder into `~/.claude/skills/`, and
+  regenerate it with `npm run sync:skill` after editing the guide.
+- Examples: `examples/*.scene.yaml`.

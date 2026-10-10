@@ -1,6 +1,9 @@
-import type { Anim, AnimType, FontWeight, Item, ItemStyle, TextProps } from '../model/types';
+import { useEffect, useState } from 'react';
+import type { Anim, AnimType, FontWeight, Item, ItemStyle, Route, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
 import { defaultLabel } from '../model/createItem';
+import { boxFromPoints } from '../model/lineGeometry';
+import { boundsOf, connectorPoints } from '../render/connectors';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
@@ -22,7 +25,7 @@ const ALIGNS: { value: TextProps['align']; label: string }[] = [
 export function PropertiesPanel() {
   const item = useEditor((s) => s.project.items.find((i) => i.id === s.selectedId) ?? null);
   return (
-    <aside className="panel props">
+    <div className="props">
       {item ? (
         <ItemProperties key={item.id} item={item} />
       ) : (
@@ -33,7 +36,7 @@ export function PropertiesPanel() {
           </p>
         </div>
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -46,6 +49,7 @@ function ItemProperties({ item }: { item: Item }) {
   };
   const isLine = item.type === 'line' || item.type === 'arrow';
   const isShape = item.type === 'rect' || item.type === 'circle';
+  const isConnector = !!item.connect;
   const nameGesture = useEditGesture();
 
   return (
@@ -68,13 +72,17 @@ function ItemProperties({ item }: { item: Item }) {
 
       <Section title="Layout">
         <div className="grid2">
-          <NumberField label="X" value={item.x} onChange={(x) => update({ x })} />
-          <NumberField label="Y" value={item.y} onChange={(y) => update({ y })} />
-          {item.type !== 'text' && <NumberField label="W" value={item.width} min={1} onChange={(width) => update({ width })} />}
-          {item.type !== 'text' && !isLine && (
-            <NumberField label="H" value={item.height} min={1} onChange={(height) => update({ height })} />
+          {!isConnector && (
+            <>
+              <NumberField label="X" value={item.x} onChange={(x) => update({ x })} />
+              <NumberField label="Y" value={item.y} onChange={(y) => update({ y })} />
+              {item.type !== 'text' && <NumberField label="W" value={item.width} min={1} onChange={(width) => update({ width })} />}
+              {item.type !== 'text' && !isLine && (
+                <NumberField label="H" value={item.height} min={1} onChange={(height) => update({ height })} />
+              )}
+              <NumberField label="Rotate" value={item.rotation} suffix="°" onChange={(rotation) => update({ rotation })} />
+            </>
           )}
-          <NumberField label="Rotate" value={item.rotation} suffix="°" onChange={(rotation) => update({ rotation })} />
           <NumberField
             label="Opacity"
             value={Math.round(item.opacity * 100)}
@@ -113,6 +121,8 @@ function ItemProperties({ item }: { item: Item }) {
           </div>
         </Section>
       )}
+
+      {isLine && <ConnectSection item={item} update={update} />}
 
       {item.type === 'icon' && item.icon && (
         <Section title={`Icon · ${item.icon.name}`}>
@@ -222,6 +232,58 @@ function AnimSection({ title, anim, types, onChange }: { title: string; anim: An
             onChange={(easing) => onChange({ ...anim, easing })}
           />
         </div>
+      )}
+    </Section>
+  );
+}
+
+const ROUTES: { value: Route; label: string }[] = [
+  { value: 'straight', label: 'Straight' },
+  { value: 'elbow', label: 'Elbow' },
+];
+
+function ConnectSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const items = useEditor((s) => s.project.items);
+  const [ends, setEnds] = useState({ from: item.connect?.from ?? '', to: item.connect?.to ?? '' });
+  useEffect(() => setEnds({ from: item.connect?.from ?? '', to: item.connect?.to ?? '' }), [item.connect?.from, item.connect?.to]);
+  const targets = items.filter((other) => other.id !== item.id && other.type !== 'line' && other.type !== 'arrow');
+  const options = [{ value: '', label: '—' }, ...targets.map((other) => ({ value: other.id, label: other.name }))];
+
+  const choose = (end: 'from' | 'to', id: string) => {
+    const next = { ...ends, [end]: id };
+    setEnds(next);
+    if (next.from && next.to && next.from !== next.to) {
+      update({ connect: { from: next.from, to: next.to, route: item.connect?.route ?? 'straight' } });
+    }
+  };
+
+  // Becomes a free line exactly where the connector was drawn.
+  const disconnect = () => {
+    const connect = item.connect!;
+    const from = items.find((other) => other.id === connect.from);
+    const to = items.find((other) => other.id === connect.to);
+    const points = from && to ? connectorPoints(boundsOf(from), boundsOf(to), connect.route) : [];
+    const box = points.length >= 4 ? boxFromPoints([points[0], points[1]], [points[points.length - 2], points[points.length - 1]]) : {};
+    update({ ...box, connect: undefined });
+  };
+
+  return (
+    <Section
+      title="Connect"
+      actions={
+        item.connect ? (
+          <button type="button" className="link-btn" onClick={disconnect}>
+            Disconnect
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="grid2">
+        <SelectField label="From" value={ends.from} options={options} onChange={(id) => choose('from', id)} />
+        <SelectField label="To" value={ends.to} options={options} onChange={(id) => choose('to', id)} />
+      </div>
+      {item.connect && (
+        <SelectField label="Route" value={item.connect.route} options={ROUTES} onChange={(route) => update({ connect: { ...item.connect!, route } })} />
       )}
     </Section>
   );

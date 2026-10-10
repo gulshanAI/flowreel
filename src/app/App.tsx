@@ -1,25 +1,26 @@
 import { useState } from 'react';
 import { EditorStage } from '../canvas/EditorStage';
 import { LibraryPanel } from '../panels/LibraryPanel';
-import { PropertiesPanel } from '../panels/PropertiesPanel';
+import { RightPanel, type RightTab } from '../panels/RightPanel';
 import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
+import { ExportDialog } from '../export/ExportDialog';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
-import { ExportDialog } from '../export/ExportDialog';
 
 export function App() {
   usePlayback();
   useShortcuts();
   const [exporting, setExporting] = useState(false);
+  const [rightTab, setRightTab] = useState<RightTab>('properties');
   return (
-    <div className="app">
+    <div className={`app${rightTab === 'code' ? ' code-open' : ''}`}>
       <TopBar onExport={() => setExporting(true)} />
       <LibraryPanel />
       <main className="canvas-area">
         <EditorStage />
       </main>
-      <PropertiesPanel />
+      <RightPanel tab={rightTab} onTab={setRightTab} />
       <Timeline />
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </div>
