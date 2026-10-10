@@ -155,6 +155,78 @@ describe('describeItem lines and arrows', () => {
   it('gives a hit path along the whole route', () => {
     expect(describeItem(arrow(), { ...REST, drawProgress: 0.2 }, linked).hitPath).toEqual([110, 25, 290, 25]);
   });
+
+  it('draws glowing flow dots along the path once it has drawn in, under the label', () => {
+    const flowing = arrow({ flow: { dots: 4, speed: 100, color: '#22c55e' } }, { text: linkLabel('HTTPS'), start: 0, animIn: { type: 'draw', duration: 0.5, easing: 'easeOut' } });
+    const settled = describeItem(flowing, { ...REST, age: 1.5 }, linked).children;
+    const dots = settled.filter((n) => n.kind === 'Ellipse');
+    expect(dots.length).toBeGreaterThan(0);
+    expect(settled[0].kind).toBe('Arrow');
+    expect(settled.slice(-2).map((n) => n.kind)).toEqual(['Rect', 'Text']);
+    expect(dots[0].config).toMatchObject({ fill: '#22c55e', radiusX: 6, radiusY: 6, shadowColor: '#22c55e', shadowBlur: 15, shadowOpacity: 0.9 });
+    for (const dot of dots) expect(dot.config.y).toBeCloseTo(25);
+    expect(describeItem(flowing, { ...REST, age: 0.3, drawProgress: 0.6 }, linked).children.some((n) => n.kind === 'Ellipse')).toBe(false);
+  });
+});
+
+describe('describeItem meters', () => {
+  const none = { type: 'none' as const, duration: 0, easing: 'easeOut' as const };
+  const meter = (over: Partial<Item> = {}) => make('meter', { start: 0, end: 10, animIn: none, animOut: none, ...over });
+  const at = (item: Item, age: number) => describeItem(item, { ...REST, age }, ctx()).children;
+
+  it('shows the label, the live percentage, the track and the bar', () => {
+    const nodes = at(meter(), 5);
+    expect(nodes.map((n) => n.kind)).toEqual(['Text', 'Text', 'Rect', 'Rect']);
+    expect(nodes[0].config).toMatchObject({ text: 'Memory', align: 'left', x: 0, y: 0, width: 560, height: 35 });
+    expect(nodes[1].config).toMatchObject({ text: '50%', align: 'right', fontStyle: '600' });
+    expect(nodes[2].config).toMatchObject({ x: 0, y: 47, width: 560, height: 49, fill: '#161618', stroke: '#2c2c31', cornerRadius: 24.5 });
+    expect(nodes[3].config).toMatchObject({ x: 4, y: 51, height: 41, fill: '#f5a524' });
+    expect(nodes[3].config.width).toBeCloseTo(276);
+  });
+
+  it('draws no bar when empty and a full bar inside the track at 100%', () => {
+    expect(at(meter(), 0).map((n) => n.kind)).toEqual(['Text', 'Text', 'Rect']);
+    expect(at(meter(), 10)[3].config).toMatchObject({ x: 4, width: 552 });
+  });
+
+  it('keeps the bar a capsule when it is short', () => {
+    const bar = at(meter({ meter: { level: { from: 2, to: 2 }, warn: false, percent: true, color: '#f5a524' } }), 1)[3].config;
+    expect(bar.cornerRadius).toBeCloseTo((bar.width as number) / 2);
+  });
+
+  it('uses warning colours when asked', () => {
+    const warned = meter({ meter: { level: { from: 0, to: 100 }, warn: true, percent: true, color: '#38bdf8' } });
+    expect(at(warned, 2)[3].config.fill).toBe('#22c55e');
+    expect(at(warned, 6.5)[3].config.fill).toBe('#f5a524');
+    expect(at(warned, 9.6)[3].config.fill).toBe('#ef4444');
+  });
+
+  it('fills a tall meter from the bottom, with the label and percentage stacked on top', () => {
+    const nodes = at(meter({ width: 80, height: 400 }), 5);
+    expect(nodes.map((n) => n.kind)).toEqual(['Text', 'Text', 'Rect', 'Rect']);
+    expect(nodes[0].config).toMatchObject({ align: 'center', y: 0 });
+    expect(nodes[1].config).toMatchObject({ align: 'center', y: 35 });
+    const track = nodes[2].config;
+    const bar = nodes[3].config;
+    expect(track).toMatchObject({ y: 82, height: 318, cornerRadius: 40 });
+    expect((bar.y as number) + (bar.height as number)).toBeCloseTo(396);
+    expect(bar.height).toBeCloseTo(155);
+  });
+
+  it('drops the header when there is no label and no percentage', () => {
+    const bare = meter({ text: undefined, meter: { level: { from: 50, to: 50 }, warn: false, percent: false, color: '#f5a524' } });
+    const nodes = at(bare, 1);
+    expect(nodes.map((n) => n.kind)).toEqual(['Rect', 'Rect']);
+    expect(nodes[0].config).toMatchObject({ y: 0, height: 96 });
+  });
+
+  it('never draws outside a tiny meter', () => {
+    for (const node of at(meter({ width: 6, height: 4 }), 10)) {
+      expect(node.config.width as number).toBeGreaterThanOrEqual(0);
+      expect(node.config.height as number).toBeGreaterThanOrEqual(0);
+      if (node.config.cornerRadius !== undefined) expect(node.config.cornerRadius as number).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe('drawContext', () => {

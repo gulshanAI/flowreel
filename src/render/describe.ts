@@ -1,5 +1,8 @@
 import type { Item, Link, LinkEnd, Point, Project, TextProps } from '../model/types';
-import type { Resolved } from '../engine/resolveItem';
+import { settledLength, settledTime, type Resolved } from '../engine/resolveItem';
+import { PALETTE } from '../model/defaults';
+import { levelAt, METER_LABEL_SIZE, warnColor } from '../model/meter';
+import { flowDots } from './flow';
 import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
 import { boundsOf, type Bounds, type Box } from './geometry';
@@ -173,6 +176,25 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
   const shown = partialPath(path, progress);
   const children: NodeDesc[] = [];
   if (shown.length >= 2) children.push(lineNode(item, link, flatten(shown)));
+  if (link.flow) {
+    const radius = Math.max(4, item.style.strokeWidth * 1.5);
+    for (const dot of flowDots(path, link.flow, settledTime(item, r), `${item.id}:${link.flow.dots}`, radius)) {
+      children.push({
+        kind: 'Ellipse',
+        config: {
+          x: dot.point[0],
+          y: dot.point[1],
+          radiusX: radius,
+          radiusY: radius,
+          fill: link.flow.color,
+          opacity: dot.opacity,
+          shadowColor: link.flow.color,
+          shadowBlur: radius * 2.5,
+          shadowOpacity: 0.9,
+        },
+      });
+    }
+  }
   if (item.text?.content && path.length >= 2 && progress >= 0.5) children.push(...labelNodes(item, pointAlong(path, 0.5), ctx.background));
   const pad = LINK_HIT_PADDING;
   return {
@@ -190,6 +212,51 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
     hitBox: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
     hitPath: path.length >= 2 ? flatten(path) : undefined,
   };
+}
+
+const METER_GAP = 12;
+const METER_INSET = 4;
+
+/** Label and live percentage on top, then a capsule track with the bar filling it (from the bottom when tall). */
+function meterNodes(item: Item, r: Resolved): NodeDesc[] {
+  const meter = item.meter;
+  if (!meter) return [];
+  const w = Math.max(0, item.width);
+  const h = Math.max(0, item.height);
+  const value = clamp(levelAt(meter.level, settledTime(item, r), settledLength(item)), 0, 100);
+  const label = item.text?.content ? item.text : undefined;
+  const fontSize = item.text?.fontSize ?? METER_LABEL_SIZE;
+  const color = item.text?.color ?? PALETTE.text;
+  const row = fontSize * 1.25;
+  const vertical = h > w;
+  const text = (content: string, y: number, align: 'left' | 'right' | 'center', weight: number): NodeDesc => ({
+    kind: 'Text',
+    config: { x: 0, y, width: w, height: row, text: content, fontSize, fontFamily: FONT_FAMILY, fontStyle: String(weight), fill: color, align, verticalAlign: 'middle', wrap: 'none' },
+  });
+  const nodes: NodeDesc[] = [];
+  let rows = 0;
+  if (vertical) {
+    if (label) nodes.push(text(label.content, row * rows++, 'center', label.fontWeight));
+    if (meter.percent) nodes.push(text(`${Math.round(value)}%`, row * rows++, 'center', 600));
+  } else {
+    if (label) nodes.push(text(label.content, 0, 'left', label.fontWeight));
+    if (meter.percent) nodes.push(text(`${Math.round(value)}%`, 0, 'right', 600));
+    rows = label || meter.percent ? 1 : 0;
+  }
+  const trackY = rows ? rows * row + METER_GAP : 0;
+  const trackH = Math.max(8, h - trackY);
+  const { fill, stroke, strokeWidth } = item.style;
+  nodes.push({ kind: 'Rect', config: { x: 0, y: trackY, width: w, height: trackH, fill, stroke, strokeWidth, cornerRadius: Math.min(w, trackH) / 2 } });
+  const innerW = Math.max(0, w - 2 * METER_INSET);
+  const innerH = Math.max(0, trackH - 2 * METER_INSET);
+  const length = ((vertical ? innerH : innerW) * value) / 100;
+  if (length >= 0.5) {
+    const bar = vertical
+      ? { x: METER_INSET, y: trackY + METER_INSET + innerH - length, width: innerW, height: length }
+      : { x: METER_INSET, y: trackY + METER_INSET, width: length, height: innerH };
+    nodes.push({ kind: 'Rect', config: { ...bar, fill: meter.warn ? warnColor(value) : meter.color, cornerRadius: Math.min(bar.width, bar.height) / 2 } });
+  }
+  return nodes;
 }
 
 export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
@@ -253,6 +320,9 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
       );
       break;
     }
+    case 'meter':
+      children.push(...meterNodes(item, r));
+      break;
     case 'icon': {
       const image = item.icon ? ctx.icon(item.icon.name, stroke, strokeWidth, iconRenderSize(item)) : undefined;
       if (image) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image } });
