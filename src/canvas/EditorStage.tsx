@@ -196,13 +196,15 @@ export function EditorStage() {
       if (!fromBounds) return [];
       const targetBounds = gesture.target && ctx.bounds(gesture.target.item);
       const to = targetBounds ? { bounds: targetBounds, side: gesture.target!.side } : { point: gesture.pointer };
-      return routePath({ from: { bounds: fromBounds, side: gesture.from.side }, to, route: 'elbow', obstacles: ctx.obstacles });
+      // Like the arrow it will become, it routes around what is on screen now.
+      const obstacles = ctx.during ? ctx.during(time, time + 0.01) : ctx.obstacles;
+      return routePath({ from: { bounds: fromBounds, side: gesture.from.side }, to, route: 'elbow', obstacles });
     }
     const item = project.items.find((other) => other.id === gesture.linkId);
     if (!item?.link) return [];
     const end = gesture.target ? asEnd(gesture.target) : { point: gesture.pointer };
     return linkPath({ ...item, link: relink(item.link, gesture.end, end) }, ctx);
-  }, [gesture, ctx, project.items]);
+  }, [gesture, ctx, project.items, time]);
 
   const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx) : []), [selected, ctx, gesture]);
   const hovered = !gesture && !moving && hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;

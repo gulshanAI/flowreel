@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeItem, drawContext, frameAt, iconRenderSize, type DrawContext, type IconLookup } from './describe';
+import { describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
 import { newLoop } from '../engine/loop';
 import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
@@ -249,6 +249,23 @@ describe('describeItem meters', () => {
     const tiny = at(meter({ height: 6 }), 10);
     expect(tiny[0].config).toMatchObject({ y: 0, height: 6 });
     expect(tiny[1].config.height as number).toBeGreaterThan(0);
+  });
+});
+
+describe('routing around items over time', () => {
+  it('routes around items on screen with the line, not items shown at other times', () => {
+    const project = defaultProject();
+    const a = make('rect', { id: 'a', x: 0, y: 0, width: 100, height: 50, start: 0, end: 10 });
+    const b = make('rect', { id: 'b', x: 0, y: 600, width: 100, height: 50, start: 0, end: 10 });
+    const later = make('rect', { id: 'later', x: -100, y: 300, width: 300, height: 60, start: 12, end: 20 });
+    const line = make('arrow', { id: 'ab', start: 0, end: 10, link: { from: { item: 'a' }, to: { item: 'b' }, route: 'elbow', dash: false, heads: 'end' } });
+    project.items = [a, b, later, line];
+    expect(linkPath(line, drawContext(project, () => undefined))).toEqual([
+      [50, 60],
+      [50, 590],
+    ]);
+    project.items = [a, b, { ...later, start: 5 }, line];
+    expect(linkPath(line, drawContext(project, () => undefined)).length).toBeGreaterThan(2);
   });
 });
 

@@ -58,6 +58,8 @@ export interface DrawContext extends LoopTiming {
   bounds: BoundsLookup;
   /** Items that elbow lines route around. */
   obstacles: Box[];
+  /** The items on screen at some point between `start` and `end`; a line only routes around those. */
+  during?: (start: number, end: number) => Box[];
   /** Canvas colour, behind line labels. */
   background: string;
 }
@@ -65,15 +67,20 @@ export interface DrawContext extends LoopTiming {
 export function drawContext(project: Project, icon: IconLookup): DrawContext {
   const bounds = new Map<string, Bounds>();
   const starts = new Map<string, number>();
+  const timed: { box: Bounds; start: number; end: number }[] = [];
   for (const item of project.items) {
     starts.set(item.id, item.start);
-    if (!item.link) bounds.set(item.id, boundsOf(item));
+    if (item.link) continue;
+    const box = boundsOf(item);
+    bounds.set(item.id, box);
+    timed.push({ box, start: item.start, end: item.end });
   }
   const arrivals = new Map<string, number[]>();
   const ctx: DrawContext = {
     icon,
     bounds: (id) => bounds.get(id),
     obstacles: [...bounds.values()],
+    during: (start, end) => timed.filter((o) => o.start < end && start < o.end).map((o) => o.box),
     background: project.background,
     startOf: (id) => starts.get(id),
     // Worked out on first use, only for items whose loops react to arriving dots.
@@ -116,7 +123,7 @@ export function iconRenderSize(item: Pick<Item, 'width' | 'height'>): number {
 }
 
 /** The whole path of a line or arrow; empty when an attached item is missing or the ends overlap. */
-export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacles'>): Point[] {
+export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacles' | 'during'>): Point[] {
   const link = item.link;
   if (!link) return [];
   const end = (e: LinkEnd): RouteEnd | undefined => {
@@ -127,7 +134,8 @@ export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacle
   };
   const from = end(link.from);
   const to = end(link.to);
-  return from && to ? routePath({ from, to, route: link.route, obstacles: ctx.obstacles }) : [];
+  const obstacles = ctx.during ? ctx.during(item.start, item.end) : ctx.obstacles;
+  return from && to ? routePath({ from, to, route: link.route, obstacles }) : [];
 }
 
 interface TextBox {
