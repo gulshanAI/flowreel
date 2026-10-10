@@ -5,6 +5,7 @@ import schema from '../../public/scene.schema.json';
 import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/motion-scene/SKILL.md?raw';
 import { sceneToProject } from './index';
+import { drawContext, frameAt } from '../render/describe';
 
 const examples = import.meta.glob('../../examples/*.scene.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
@@ -63,6 +64,20 @@ describe('examples, guide and schema agree', () => {
     const server = project.items.find((item) => item.id === 'server')!;
     expect(server.loop).toMatchObject({ type: 'pulse', on: 'arrivals' });
     expect(project.items.some((item) => item.loop?.type === 'shake' && item.loop.start.item === 'overloaded')).toBe(true);
+  });
+
+  it('lets the traffic example show a pop per request and every shake before it ends', () => {
+    const traffic = Object.entries(examples).find(([path]) => path.endsWith('traffic.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(traffic).project!;
+    const ctx = drawContext(project, () => undefined);
+    const server = project.items.find((item) => item.id === 'server')!;
+    const scales = Array.from({ length: 200 }, (_, i) => frameAt(server, 4 + i * 0.02, ctx).scale);
+    expect(Math.max(...scales)).toBeGreaterThan(1.08);
+    expect(scales.filter((scale) => scale < 1.01).length).toBeGreaterThan(40);
+    const shaker = project.items.find((item) => item.loop?.type === 'shake')!;
+    const loop = shaker.loop!;
+    const begin = ctx.startOf(loop.start.item!)! + loop.start.delay;
+    expect(begin + ((loop.repeat ?? 1) - 1) * Math.max(loop.every, loop.duration) + loop.duration).toBeLessThanOrEqual(project.duration);
   });
 
   it('gives the Claude skill a valid YAML header', () => {

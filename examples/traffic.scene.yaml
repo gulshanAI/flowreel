@@ -3,7 +3,7 @@ version: 1
 name: Server traffic
 canvas:
   size: 9:16
-  length: 10
+  length: 11
 defaults:
   out: fade 0.4s
 items:
@@ -38,19 +38,19 @@ items:
     at: [540, 1000]
     after: u3
     in: pop 0.5s back
-    loop: pulse          # pops each time a request arrives
+    loop: pulse 0.35s    # pops each time a request arrives
     on: arrivals
   - arrow: u1 -> server.left
-    flow: 5
+    flow: 2
     with: server
     in: draw 0.6s
   - arrow: u2 -> server
-    flow: 8
+    flow: 3
     label: requests
     with: server
     in: draw 0.6s
   - arrow: u3 -> server.right
-    flow: 5
+    flow: 2
     with: server
     in: draw 0.6s
   - id: ram
@@ -63,8 +63,9 @@ items:
     with: server
     delay: 0.4
     loop: shake          # shakes when the server is overloaded
+    every: 0.7s
     start: overloaded
-    repeat: 4
+    repeat: 3
   - id: overloaded
     text: overloaded
     fontSize: 44
