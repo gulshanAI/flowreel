@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'vitest';
+import { sceneToProject } from './index';
+import { assignIds } from './resolve';
+import type { Project } from '../model/types';
+import { PALETTE } from '../model/defaults';
+
+const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
+const load = (yaml: string) => sceneToProject(yaml, measure);
+const ok = (yaml: string): Project => {
+  const { project, problems } = load(yaml);
+  expect(problems).toEqual([]);
+  return project!;
+};
+const byId = (project: Project, id: string) => project.items.find((item) => item.id === id)!;
+
+describe('canvas', () => {
+  it('fills in defaults', () => {
+    expect(ok('items: []\n')).toMatchObject({ name: 'Untitled', width: 1080, height: 1920, background: '#0b0b0c', duration: 10, items: [] });
+  });
+
+  it('reads presets and rounds odd sizes to even', () => {
+    expect(ok('canvas:\n  size: 16:9\n')).toMatchObject({ width: 1920, height: 1080 });
+    expect(ok('canvas:\n  size: 1081x801\n')).toMatchObject({ width: 1082, height: 802 });
+  });
+});
+
+describe('placement', () => {
+  it('places an item by its centre', () => {
+    const p = ok('items:\n  - id: a\n    box: A\n    size: [200, 100]\n    at: [540, 960]\n');
+    expect(byId(p, 'a')).toMatchObject({ x: 440, y: 910, width: 200, height: 100 });
+  });
+
+  it('puts unplaced items in the canvas centre', () => {
+    const p = ok('items:\n  - id: a\n    box: A\n    size: [200, 100]\n');
+    expect(byId(p, 'a')).toMatchObject({ x: 440, y: 910 });
+  });
+
+  it('places items next to each other with gaps', () => {
+    const p = ok(`items:
+  - id: a
+    box: A
+    size: [200, 100]
+    at: [500, 300]
+  - id: b
+    box: B
+    size: [100, 50]
+    below: a
+  - id: c
+    box: C
+    size: [100, 50]
+    rightOf: a
+    gap: 10
+  - id: d
+    box: D
+    size: [100, 50]
+    above: a
+    gap: 0
+  - id: e
+    box: E
+    size: [100, 50]
+    leftOf: a
+    gap: 0
+`);
+    expect(byId(p, 'b')).toMatchObject({ x: 450, y: 374 });
+    expect(byId(p, 'c')).toMatchObject({ x: 610, y: 275 });
+    expect(byId(p, 'd')).toMatchObject({ x: 450, y: 200 });
+    expect(byId(p, 'e')).toMatchObject({ x: 300, y: 275 });
+  });
+
+  it('reports placement loops at their line', () => {
+    const { project, problems } = load('items:\n  - id: a\n    box: A\n    below: b\n  - id: b\n    box: B\n    below: a\n');
+    expect(project).toBeNull();
+    expect(problems[0].message).toContain('placement loop');
+    expect(problems[0].line).toBeGreaterThan(1);
+  });
+
+  it('reports unknown ids with a suggestion', () => {
+    const { problems } = load('items:\n  - id: title\n    text: Hi\n  - text: Sub\n    below: tilte\n');
+    expect(problems[0]).toMatchObject({ line: 5, message: 'no item with id "tilte" (did you mean "title"?)' });
+  });
+});
+
+describe('ids', () => {
+  it('gives items without ids readable ones that avoid explicit ids', () => {
+    expect(assignIds([{ kind: 'box' }, { kind: 'box', id: 'box1' }, { kind: 'icon', icon: 'database' }])).toEqual([
+      'box2',
+      'box1',
+      'database1',
+    ]);
+  });
+
+  it('uses ids as names unless a name is given', () => {
+    const p = ok('items:\n  - box: A\n  - box: B\n    name: Second box\n');
+    expect(p.items.map((item) => [item.id, item.name])).toEqual([
+      ['box1', 'box1'],
+      ['box2', 'Second box'],
+    ]);
+  });
+});
+
+describe('timing', () => {
+  it('resolves time ranges, after, with, delay and duration', () => {
+    const p = ok(`canvas:
+  length: 8
+items:
+  - id: a
+    box: A
+    time: 1 - 4
+  - id: b
+    box: B
+    after: a
+  - id: c
+    box: C
+    with: a
+    delay: 0.2
+    duration: 2
+  - id: d
+    box: D
+`);
+    expect(byId(p, 'a')).toMatchObject({ start: 1, end: 4 });
+    expect(byId(p, 'b')).toMatchObject({ start: 1.5, end: 8 });
+    expect(byId(p, 'c')).toMatchObject({ start: 1.2, end: 3.2 });
+    expect(byId(p, 'd')).toMatchObject({ start: 0, end: 8 });
+  });
+
+  it('reports timing loops', () => {
+    expect(load('items:\n  - id: a\n    box: A\n    after: b\n  - id: b\n    box: B\n    after: a\n').problems[0].message).toContain(
+      'timing loop',
+    );
+  });
+});
+
+describe('animation', () => {
+  it('applies defaults where they fit the kind', () => {
+    const p = ok(`defaults:
+  in: typewriter
+  out: pop 0.4s back
+items:
+  - id: a
+    box: A
+  - id: t
+    text: Hi
+  - id: l
+    line: [[0, 0], [100, 0]]
+`);
+    expect(byId(p, 'a').animIn).toEqual({ type: 'fade', duration: 0.5, easing: 'easeOut' });
+    expect(byId(p, 'a').animOut).toEqual({ type: 'pop', duration: 0.4, easing: 'back' });
+    expect(byId(p, 't').animIn).toEqual({ type: 'typewriter', duration: 0.5, easing: 'easeOut' });
+    expect(byId(p, 'l').animIn.type).toBe('draw');
+  });
+
+  it("uses the item's own animation over the defaults", () => {
+    const p = ok('defaults:\n  in: pop\nitems:\n  - id: a\n    box: A\n    in: slideUp 0.6s linear\n');
+    expect(byId(p, 'a').animIn).toEqual({ type: 'slideUp', duration: 0.6, easing: 'linear' });
+  });
+});
+
+describe('kinds and style', () => {
+  it('builds text with its font and pill', () => {
+    const p = ok(`items:
+  - id: t
+    text: SQL
+    fontSize: 72
+    fontWeight: bold
+    color: "#ffffff"
+    pill: "#333333"
+    pillPadding: 20
+    at: [540, 400]
+`);
+    const t = byId(p, 't');
+    expect(t.text).toEqual({
+      content: 'SQL',
+      fontSize: 72,
+      fontWeight: 700,
+      color: '#ffffff',
+      align: 'center',
+      pill: { enabled: true, color: '#333333', padding: 20 },
+    });
+    expect(t.width).toBe(150);
+    expect(t.x + t.width / 2).toBe(540);
+  });
+
+  it('uses the default pill color for pill: true', () => {
+    expect(byId(ok('items:\n  - id: t\n    text: a\n    pill: true\n'), 't').text!.pill).toMatchObject({ enabled: true, color: PALETTE.pill });
+  });
+
+  it('builds boxes with labels and style', () => {
+    const p = ok(`items:
+  - id: b
+    box: users
+    fill: "#111111"
+    border: none
+    borderWidth: 3
+    radius: 8
+    color: "#eeeeee"
+    fontSize: 40
+  - id: e
+    box: ""
+`);
+    expect(byId(p, 'b').style).toEqual({ fill: '#111111', stroke: 'transparent', strokeWidth: 3, cornerRadius: 8 });
+    expect(byId(p, 'b').text).toMatchObject({ content: 'users', color: '#eeeeee', fontSize: 40 });
+    expect(byId(p, 'e').text).toBeUndefined();
+  });
+
+  it('builds icons with color and thickness', () => {
+    const p = ok('items:\n  - icon: database\n    color: "#f5a524"\n    thickness: 2\n    size: 120\n');
+    expect(byId(p, 'database1')).toMatchObject({
+      icon: { name: 'database' },
+      width: 120,
+      height: 120,
+      style: { stroke: '#f5a524', strokeWidth: 2 },
+    });
+  });
+
+  it('turns free line points into a line box', () => {
+    const p = ok('items:\n  - line: [[100, 200], [400, 200]]\n');
+    expect(byId(p, 'line1')).toMatchObject({ x: 100, y: 188, width: 300, height: 24, rotation: 0 });
+  });
+});
+
+describe('connectors', () => {
+  it('connects two items', () => {
+    const p = ok('items:\n  - id: a\n    box: A\n  - id: b\n    circle: B\n  - arrow: a -> b\n    route: elbow\n');
+    expect(byId(p, 'arrow1').connect).toEqual({ from: 'a', to: 'b', route: 'elbow' });
+  });
+
+  it('rejects unknown ends and lines as ends', () => {
+    expect(load('items:\n  - id: a\n    box: A\n  - arrow: a -> nope\n').problems[0].message).toContain('no item with id "nope"');
+    expect(load('items:\n  - id: a\n    box: A\n  - id: l\n    line: [[0, 0], [1, 1]]\n  - arrow: a -> l\n').problems[0].message).toContain(
+      "can't connect to the line",
+    );
+  });
+});
+
+describe('sceneToProject', () => {
+  it('reports YAML syntax errors with a line number', () => {
+    const { project, problems } = load('items:\n  - text: [oops\n');
+    expect(project).toBeNull();
+    expect(problems[0].line).toBeGreaterThanOrEqual(2);
+  });
+
+  it('locates check problems at their line', () => {
+    expect(load('items:\n  - text: Hi\n    colour: "#fff"\n').problems[0]).toMatchObject({ line: 3 });
+  });
+});
