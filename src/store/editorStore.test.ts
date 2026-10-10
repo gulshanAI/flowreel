@@ -340,6 +340,26 @@ describe('connecting', () => {
     expect(items(store).find((item) => item.id === id)!.type).toBe('rect');
   });
 
+  it('connectToNew does nothing when the drag ends on its own source', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    store.getState().updateItem(a, { x: 440, y: 900, width: 200, height: 100 });
+    const before = store.temporal.getState().pastStates.length;
+    expect(store.getState().connectToNew({ item: a, side: 'bottom' }, [540, 950])).toBeNull();
+    expect(items(store)).toHaveLength(1);
+    expect(store.temporal.getState().pastStates).toHaveLength(before);
+  });
+
+  it('connectToNew moves the new box clear of a source it would overlap, leaving a 60 px gap', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    store.getState().updateItem(a, { x: 440, y: 900, width: 200, height: 100 });
+    const below = store.getState().connectToNew({ item: a, side: 'bottom' }, [560, 1020])!;
+    expect(items(store).find((item) => item.id === below)).toMatchObject({ x: 460, y: 1060 });
+    const left = store.getState().connectToNew({ item: a, side: 'left' }, [400, 940])!;
+    expect(items(store).find((item) => item.id === left)).toMatchObject({ x: 180, y: 890 });
+  });
+
   it('connectToNew ignores an unknown source', () => {
     expect(fresh().getState().connectToNew({ item: 'nope' }, [0, 0])).toBeNull();
   });

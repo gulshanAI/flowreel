@@ -9,6 +9,7 @@ import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
 import { defaultRoute, linksTo } from '../model/links';
+import { boundsOf, center, contains, inflate, overlaps, type Box } from '../render/geometry';
 import { sceneToProject, stripCodeFence } from '../scene';
 import { patchScene } from '../scene/patch';
 import { serializeProject } from '../scene/serialize';
@@ -59,6 +60,21 @@ function normalizeItem(item: Item, duration: number): Item {
     animOut: { ...item.animOut, duration: Math.max(0, item.animOut.duration) },
   };
   return next.type === 'text' ? fitTextBox(next) : next;
+}
+
+/** Space kept between a source and the box dropped next to it, so the arrow between them shows. */
+const NEW_ITEM_GAP = 60;
+
+/** A dropped box moved (if needed) to sit NEW_ITEM_GAP away from its source, on the side the drop point lies. */
+function clearOf(source: Box, box: Box): Box {
+  const half = NEW_ITEM_GAP / 2;
+  if (!overlaps(inflate(box, half), inflate(source, half))) return box;
+  const [sx, sy] = center(source);
+  const [bx, by] = center(box);
+  if (Math.abs(bx - sx) / source.width >= Math.abs(by - sy) / source.height) {
+    return { ...box, x: bx >= sx ? source.x + source.width + NEW_ITEM_GAP : source.x - NEW_ITEM_GAP - box.width };
+  }
+  return { ...box, y: by >= sy ? source.y + source.height + NEW_ITEM_GAP : source.y - NEW_ITEM_GAP - box.height };
 }
 
 /**
@@ -117,12 +133,14 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           connectToNew: (from, at) => {
             const { project, time } = get();
             const source = project.items.find((item) => item.id === from.item);
-            if (!source) return null;
+            if (!source || contains(boundsOf(source), at)) return null;
             const type: ItemType = source.type === 'circle' ? 'circle' : 'rect';
             let shape = createItem(type, { center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: project.items });
             if (source.type === type) {
               shape = { ...shape, width: source.width, height: source.height, x: at[0] - source.width / 2, y: at[1] - source.height / 2, style: { ...source.style } };
             }
+            const { x, y } = clearOf(boundsOf(source), shape);
+            shape = { ...shape, x: round2(x), y: round2(y) };
             const placedShape = placeInTime(shape, project, time);
             const items = [...project.items, placedShape.item];
             const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: items });
