@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { readScene } from './read';
+
+const read = (value: unknown) => readScene(value);
+const messages = (value: unknown) => read(value).problems.map((p) => p.message);
+const item = (raw: Record<string, unknown>) => read({ items: [raw] }).scene.items[0];
+
+describe('readScene: top level', () => {
+  it('reads a minimal scene with defaults', () => {
+    const { scene, problems } = read({ items: [{ text: 'Hi' }] });
+    expect(problems).toEqual([]);
+    expect(scene.canvas).toEqual({ width: 1080, height: 1920 });
+    expect(scene.items[0]).toEqual({ kind: 'text', label: 'Hi' });
+  });
+
+  it('reads canvas presets, sizes and lengths', () => {
+    expect(read({ canvas: { size: '16:9' } }).scene.canvas).toMatchObject({ width: 1920, height: 1080 });
+    expect(read({ canvas: { size: '1200x800', length: 6 } }).scene.canvas).toMatchObject({ width: 1200, height: 800, length: 6 });
+    expect(read({ canvas: { size: [1000, 1000] } }).scene.canvas).toMatchObject({ width: 1000, height: 1000 });
+  });
+
+  it('rejects impossible canvas sizes and lengths', () => {
+    expect(read({ canvas: { size: 'big' } }).problems[0].path).toEqual(['canvas', 'size']);
+    expect(messages({ canvas: { size: [10, 10] } })[0]).toContain('between 200 and 3840');
+    expect(messages({ canvas: { length: 500 } })[0]).toContain('between 1 and 120');
+  });
+
+  it('explains an empty scene', () => {
+    expect(messages(null)[0]).toContain('empty');
+  });
+
+  it('points at unknown top-level keys with a suggestion', () => {
+    expect(read({ itmes: [] }).problems[0]).toEqual({ path: ['itmes'], message: 'unknown key "itmes" (did you mean "items"?)' });
+  });
+});
+
+describe('readScene: items', () => {
+  it('needs exactly one kind', () => {
+    expect(messages({ items: [{ at: [0, 0] }] })[0]).toContain('needs one of');
+    expect(messages({ items: [{ text: 'a', box: 'b' }] })[0]).toContain('can\'t be both "text" and "box"');
+  });
+
+  it('suggests a fix for misspelt keys', () => {
+    expect(read({ items: [{ text: 'a', colour: '#fff' }] }).problems[0]).toEqual({
+      path: ['items', 0, 'colour'],
+      message: 'unknown key "colour" (did you mean "color"?)',
+    });
+  });
+
+  it('says when a key belongs to another kind', () => {
+    expect(messages({ items: [{ text: 'a', radius: 4 }] })[0]).toBe('"radius" doesn\'t apply to text items');
+  });
+
+  it('turns numbers into text', () => {
+    expect(item({ text: 1970 }).label).toBe('1970');
+  });
+
+  it('treats an empty box value as "no label"', () => {
+    expect(item({ box: '' }).label).toBeNull();
+    expect(item({ box: null }).label).toBeNull();
+  });
+
+  it('checks icon names against Lucide', () => {
+    expect(messages({ items: [{ icon: 'databse' }] })[0]).toContain('did you mean "database"');
+  });
+
+  it('reads connected and free lines', () => {
+    expect(item({ arrow: 'users -> db' }).connect).toEqual({ from: 'users', to: 'db' });
+    expect(item({ line: [[0, 0], [100, 50]] }).points).toEqual([[0, 0], [100, 50]]);
+    expect(messages({ items: [{ arrow: 'a -> a' }] })[0]).toContain('itself');
+    expect(messages({ items: [{ arrow: 'nonsense' }] })[0]).toContain('"a -> b"');
+    expect(messages({ items: [{ line: [[0, 0], [1, 1]], route: 'elbow' }] })[0]).toContain('connected');
+  });
+
+  it('rejects duplicate ids', () => {
+    expect(messages({ items: [{ id: 'a', text: 'x' }, { id: 'a', text: 'y' }] })[0]).toContain('already used by item 1');
+  });
+});
+
+describe('readScene: placement', () => {
+  it('reads a helper with the default gap', () => {
+    expect(item({ text: 'a', below: 'title' }).place).toEqual({ dir: 'below', ref: 'title', gap: 24 });
+  });
+
+  it('allows only one way of placing an item', () => {
+    expect(messages({ items: [{ text: 'a', below: 'x', rightOf: 'y' }] })[0]).toContain('only one of');
+    expect(messages({ items: [{ text: 'a', at: [0, 0], below: 'x' }] })[0]).toContain('either "at" or "below"');
+    expect(messages({ items: [{ text: 'a', gap: 10 }] })[0]).toContain('gap only works with');
+  });
+
+  it('reads sizes as pairs or squares', () => {
+    expect(item({ box: 'a', size: 160 }).size).toEqual([160, 160]);
+    expect(item({ box: 'a', size: [360, 200] }).size).toEqual([360, 200]);
+  });
+});
+
+describe('readScene: timing and animation', () => {
+  it('reads time ranges in several forms', () => {
+    expect(item({ text: 'a', time: '0.4 - 3' }).time).toEqual({ start: 0.4, end: 3 });
+    expect(item({ text: 'a', time: '2 -' }).time).toEqual({ start: 2 });
+    expect(item({ text: 'a', time: 2 }).time).toEqual({ start: 2 });
+    expect(item({ text: 'a', time: [1, 4] }).time).toEqual({ start: 1, end: 4 });
+  });
+
+  it('rejects backwards ranges and mixed timing', () => {
+    expect(messages({ items: [{ text: 'a', time: '3 - 1' }] })[0]).toContain('after the start');
+    expect(messages({ items: [{ text: 'a', time: 1, after: 'b' }] })[0]).toContain('either "time" or "after"');
+    expect(messages({ items: [{ text: 'a', after: 'b', with: 'c' }] })[0]).toContain('either "after" or "with"');
+  });
+
+  it('reads animation strings and objects', () => {
+    expect(item({ text: 'a', in: 'pop 0.5s back' }).in).toEqual({ type: 'pop', duration: 0.5, easing: 'back' });
+    expect(item({ text: 'a', out: 'fade 300ms' }).out).toEqual({ type: 'fade', duration: 0.3 });
+    expect(item({ text: 'a', in: { type: 'slideUp', duration: 0.6 } }).in).toEqual({ type: 'slideUp', duration: 0.6 });
+  });
+
+  it('rejects animations that do not fit', () => {
+    expect(messages({ items: [{ text: 'a', in: 'fdae' }] })[0]).toContain('did you mean "fade"');
+    expect(messages({ items: [{ box: 'a', in: 'typewriter' }] })[0]).toBe('typewriter only works on text');
+    expect(messages({ items: [{ arrow: 'a -> b', out: 'draw' }] })[0]).toBe('draw only works as an "in" animation');
+    expect(messages({ items: [{ text: 'a', in: 'fade slowly' }] })[0]).toContain('"slowly" is not a duration');
+  });
+});
+
+describe('readScene: style', () => {
+  it('normalizes colors', () => {
+    expect(item({ box: 'a', fill: '#FFF' }).fill).toBe('#ffffff');
+    expect(item({ box: 'a', fill: 'none' }).fill).toBe('transparent');
+  });
+
+  it('explains unquoted hex colors', () => {
+    expect(messages({ items: [{ box: 'a', fill: null }] })[0]).toContain('quote hex colors');
+    expect(messages({ items: [{ box: 'a', fill: 'red' }] })[0]).toContain('not a color');
+  });
+
+  it('reads font weights by name or number', () => {
+    expect(item({ text: 'a', fontWeight: 'bold' }).fontWeight).toBe(700);
+    expect(item({ text: 'a', fontWeight: 500 }).fontWeight).toBe(500);
+  });
+
+  it('reads pills as on/off or a color', () => {
+    expect(item({ text: 'a', pill: true }).pill).toBe(true);
+    expect(item({ text: 'a', pill: '#333' }).pill).toBe('#333333');
+  });
+});

@@ -1,0 +1,353 @@
+import type { Easing, FontWeight } from '../model/types';
+import { CANVAS_MAX, CANVAS_MIN, DURATION_MAX, DURATION_MIN } from '../model/defaults';
+import { ID_PATTERN } from '../model/ids';
+import type { Point } from '../model/lineGeometry';
+import { getIconNode, ICON_NAMES } from '../icons/lucide';
+import {
+  ALL_ITEM_KEYS,
+  ANIM_TYPES,
+  CANVAS_PRESETS,
+  DEFAULT_GAP,
+  EASING_NAMES,
+  FONT_WEIGHTS,
+  KEYS_FOR,
+  KINDS,
+  PLACEMENTS,
+  type Kind,
+  type Path,
+  type Problem,
+  type SceneAnim,
+  type SceneDoc,
+  type SceneItem,
+} from './format';
+import { didYouMean } from './suggest';
+
+type Obj = Record<string, unknown>;
+const isObj = (value: unknown): value is Obj => !!value && typeof value === 'object' && !Array.isArray(value);
+const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringify(value));
+
+const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'items'];
+const CANVAS_KEYS = ['size', 'background', 'length'];
+const ID = '[A-Za-z_][A-Za-z0-9_-]*';
+const CONNECTION = new RegExp(`^\\s*(${ID})\\s*->\\s*(${ID})\\s*$`);
+const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
+const DURATION = /^(\d*\.?\d+)(s|ms)?$/;
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const CANVAS_SIZE = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/;
+const ALIGNS = ['left', 'center', 'right'] as const;
+const ROUTES = ['straight', 'elbow'] as const;
+const LINE_SHAPE = 'expected "a -> b" or [[x1, y1], [x2, y2]]';
+
+/** Collects problems (with their paths) while checking plain values read from YAML or JSON. */
+class Reader {
+  readonly problems: Problem[] = [];
+
+  fail(path: Path, message: string): undefined {
+    this.problems.push({ path, message });
+    return undefined;
+  }
+
+  keys(obj: Obj, allowed: readonly string[], path: Path, context: string, known: readonly string[] = allowed): void {
+    for (const key of Object.keys(obj)) {
+      if (allowed.includes(key)) continue;
+      if (known.includes(key)) this.fail([...path, key], `"${key}" doesn't apply to ${context}`);
+      else this.fail([...path, key], `unknown key "${key}"${didYouMean(key, allowed)}`);
+    }
+  }
+
+  number(value: unknown, path: Path, min = -Infinity, max = Infinity): number | undefined {
+    if (!isNum(value)) return this.fail(path, `expected a number, got ${show(value)}`);
+    if (value < min || value > max) return this.fail(path, `must be between ${min} and ${max}`);
+    return value;
+  }
+
+  positive(value: unknown, path: Path): number | undefined {
+    if (isNum(value) && value <= 0) return this.fail(path, 'must be greater than 0');
+    return this.number(value, path);
+  }
+
+  text(value: unknown, path: Path): string | undefined {
+    if (typeof value === 'string') return value;
+    if (isNum(value)) return String(value);
+    return this.fail(path, `expected text, got ${show(value)}`);
+  }
+
+  ref(value: unknown, path: Path): string | undefined {
+    if (typeof value === 'string' && ID_PATTERN.test(value)) return value;
+    return this.fail(path, `expected an item id (letters, digits, _ or -), got ${show(value)}`);
+  }
+
+  color(value: unknown, path: Path): string | undefined {
+    if (typeof value === 'string') {
+      const color = value.trim().toLowerCase();
+      if (color === 'none' || color === 'transparent') return 'transparent';
+      if (HEX.test(color)) {
+        return color.length === 4 ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}` : color;
+      }
+    }
+    if (value === null) {
+      return this.fail(path, 'missing color: quote hex colors in YAML, like "#f5a524" (an unquoted # starts a comment)');
+    }
+    return this.fail(path, `${show(value)} is not a color; use a hex color like "#f5a524" or none`);
+  }
+
+  point(value: unknown, path: Path): Point | undefined {
+    if (Array.isArray(value) && value.length === 2 && value.every(isNum)) return [value[0], value[1]];
+    return this.fail(path, `expected [x, y], got ${show(value)}`);
+  }
+
+  size(value: unknown, path: Path): [number, number] | undefined {
+    if (isNum(value) && value > 0) return [value, value];
+    if (Array.isArray(value) && value.length === 2 && value.every((v) => isNum(v) && v > 0)) return [value[0], value[1]];
+    return this.fail(path, `expected a size like [360, 200] or 160, got ${show(value)}`);
+  }
+
+  oneOf<T extends string>(value: unknown, options: readonly T[], path: Path, what: string): T | undefined {
+    if (typeof value === 'string' && (options as readonly string[]).includes(value)) return value as T;
+    const hint = typeof value === 'string' ? didYouMean(value, options) : '';
+    return this.fail(path, `unknown ${what} ${show(value)}${hint}; use one of: ${options.join(', ')}`);
+  }
+
+  anim(value: unknown, path: Path, phase: 'in' | 'out', kind?: Kind): SceneAnim | undefined {
+    const anim =
+      typeof value === 'string'
+        ? this.animText(value, path)
+        : isObj(value)
+          ? this.animObject(value, path)
+          : this.fail(path, `expected an animation like "fade 0.5s", got ${show(value)}`);
+    if (!anim) return undefined;
+    if ((anim.type === 'typewriter' || anim.type === 'draw') && phase === 'out') {
+      return this.fail(path, `${anim.type} only works as an "in" animation`);
+    }
+    if (kind && anim.type === 'typewriter' && kind !== 'text') return this.fail(path, 'typewriter only works on text');
+    if (kind && anim.type === 'draw' && kind !== 'line' && kind !== 'arrow') {
+      return this.fail(path, 'draw only works on lines and arrows');
+    }
+    return anim;
+  }
+
+  private animText(text: string, path: Path): SceneAnim | undefined {
+    const [typeWord = '', ...rest] = text.trim().split(/\s+/);
+    const type = this.oneOf(typeWord, ANIM_TYPES, path, 'animation');
+    if (!type) return undefined;
+    const anim: SceneAnim = { type };
+    for (const token of rest) {
+      const duration = DURATION.exec(token);
+      if (duration) anim.duration = Number(duration[1]) / (duration[2] === 'ms' ? 1000 : 1);
+      else if ((EASING_NAMES as readonly string[]).includes(token)) anim.easing = token as Easing;
+      else return this.fail(path, `"${token}" is not a duration (like 0.5s) or an easing${didYouMean(token, EASING_NAMES)}`);
+    }
+    return anim;
+  }
+
+  private animObject(value: Obj, path: Path): SceneAnim | undefined {
+    this.keys(value, ['type', 'duration', 'easing'], path, 'an animation');
+    const type = this.oneOf(value.type, ANIM_TYPES, [...path, 'type'], 'animation');
+    if (!type) return undefined;
+    const anim: SceneAnim = { type };
+    if (value.duration !== undefined) anim.duration = this.number(value.duration, [...path, 'duration'], 0, 60);
+    if (value.easing !== undefined) anim.easing = this.oneOf(value.easing, EASING_NAMES, [...path, 'easing'], 'easing');
+    return anim;
+  }
+
+  time(value: unknown, path: Path): { start: number; end?: number } | undefined {
+    let start: number;
+    let end: number | undefined;
+    if (isNum(value)) start = value;
+    else if (Array.isArray(value) && (value.length === 1 || value.length === 2) && value.every(isNum)) {
+      [start, end] = value;
+    } else {
+      const match = typeof value === 'string' ? TIME_RANGE.exec(value) : null;
+      if (!match) return this.fail(path, `expected a time like "0.5 - 3", got ${show(value)}`);
+      start = Number(match[1]);
+      end = match[2] === undefined ? undefined : Number(match[2]);
+    }
+    if (start < 0) return this.fail(path, "the start time can't be negative");
+    if (end !== undefined && end <= start) return this.fail(path, 'the end time must be after the start time');
+    return end === undefined ? { start } : { start, end };
+  }
+
+  fontWeight(value: unknown, path: Path): FontWeight | undefined {
+    if (value === 400 || value === 500 || value === 600 || value === 700) return value;
+    if (typeof value === 'string' && value.toLowerCase() in FONT_WEIGHTS) return FONT_WEIGHTS[value.toLowerCase()];
+    return this.fail(path, `expected regular, medium, semibold, bold or 400–700, got ${show(value)}`);
+  }
+}
+
+/** Checks a scene read from YAML/JSON. Every problem carries the path of the value it is about. */
+export function readScene(value: unknown): { scene: SceneDoc; problems: Problem[] } {
+  const r = new Reader();
+  const scene: SceneDoc = { canvas: { width: 1080, height: 1920 }, defaults: {}, items: [] };
+  if (!isObj(value)) {
+    r.fail(
+      [],
+      value === null || value === undefined
+        ? 'the scene is empty: start with "canvas:" and "items:"'
+        : 'the scene must be a mapping with "canvas" and "items"',
+    );
+    return { scene, problems: r.problems };
+  }
+  r.keys(value, TOP_KEYS, [], 'a scene');
+  if (value.version !== undefined && value.version !== 1) r.fail(['version'], 'only version 1 is supported');
+  if (value.name !== undefined) scene.name = r.text(value.name, ['name']);
+  if (value.canvas !== undefined) readCanvas(r, value.canvas, scene);
+  if (value.defaults !== undefined) readDefaults(r, value.defaults, scene);
+  if (value.items !== undefined && value.items !== null) {
+    if (!Array.isArray(value.items)) r.fail(['items'], 'items must be a list (each item starts with "- ")');
+    else {
+      const firstUse = new Map<string, number>();
+      value.items.forEach((raw, i) => {
+        const item = readItem(r, raw, ['items', i]);
+        if (!item) return;
+        if (item.id !== undefined) {
+          const first = firstUse.get(item.id);
+          if (first !== undefined) r.fail(['items', i, 'id'], `id "${item.id}" is already used by item ${first + 1}`);
+          else firstUse.set(item.id, i);
+        }
+        scene.items.push(item);
+      });
+    }
+  }
+  return { scene, problems: r.problems };
+}
+
+function readCanvas(r: Reader, value: unknown, scene: SceneDoc): void {
+  if (!isObj(value)) {
+    r.fail(['canvas'], 'canvas must be a mapping, like "size: 9:16"');
+    return;
+  }
+  r.keys(value, CANVAS_KEYS, ['canvas'], 'the canvas');
+  if (value.size !== undefined) {
+    const size = canvasSize(r, value.size, ['canvas', 'size']);
+    if (size) [scene.canvas.width, scene.canvas.height] = size;
+  }
+  if (value.background !== undefined) scene.canvas.background = r.color(value.background, ['canvas', 'background']);
+  if (value.length !== undefined) scene.canvas.length = r.number(value.length, ['canvas', 'length'], DURATION_MIN, DURATION_MAX);
+}
+
+function canvasSize(r: Reader, value: unknown, path: Path): [number, number] | undefined {
+  let size: [number, number] | undefined;
+  if (typeof value === 'string') {
+    const match = CANVAS_SIZE.exec(value);
+    size = CANVAS_PRESETS[value.trim()] ?? (match ? [Number(match[1]), Number(match[2])] : undefined);
+  } else if (Array.isArray(value) && value.length === 2 && value.every(isNum)) size = [value[0], value[1]];
+  if (!size) return r.fail(path, `expected 9:16, 16:9, 1:1, 4:5, a size like 1080x1920, or [1080, 1920]; got ${show(value)}`);
+  if (size.some((side) => side < CANVAS_MIN || side > CANVAS_MAX)) {
+    return r.fail(path, `width and height must be between ${CANVAS_MIN} and ${CANVAS_MAX}`);
+  }
+  return size;
+}
+
+function readDefaults(r: Reader, value: unknown, scene: SceneDoc): void {
+  if (!isObj(value)) {
+    r.fail(['defaults'], 'defaults must be a mapping with "in" and/or "out"');
+    return;
+  }
+  r.keys(value, ['in', 'out'], ['defaults'], 'defaults');
+  if (value.in !== undefined) scene.defaults.in = r.anim(value.in, ['defaults', 'in'], 'in');
+  if (value.out !== undefined) scene.defaults.out = r.anim(value.out, ['defaults', 'out'], 'out');
+}
+
+function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
+  if (!isObj(raw)) return r.fail(path, 'each item must be a mapping, like "- text: Hello"');
+  const kinds = KINDS.filter((kind) => kind in raw);
+  if (kinds.length === 0) return r.fail(path, `an item needs one of: ${KINDS.join(', ')}`);
+  if (kinds.length > 1) return r.fail([...path, kinds[1]], `an item can't be both "${kinds[0]}" and "${kinds[1]}"`);
+  const kind = kinds[0];
+  const at = (key: string): Path => [...path, key];
+  r.keys(raw, KEYS_FOR[kind], path, `${kind} items`, ALL_ITEM_KEYS);
+
+  const item: SceneItem = { kind };
+  readKindValue(r, raw[kind], at(kind), item);
+  if (raw.id !== undefined) item.id = r.ref(raw.id, at('id'));
+  if (raw.name !== undefined) item.name = r.text(raw.name, at('name'));
+
+  // Placement: `at`, or one helper next to another item.
+  if (raw.at !== undefined) item.at = r.point(raw.at, at('at'));
+  const helpers = PLACEMENTS.filter((key) => raw[key] !== undefined);
+  if (helpers.length > 1) r.fail(at(helpers[1]), `use only one of ${PLACEMENTS.join(', ')}`);
+  else if (helpers.length === 1) {
+    const dir = helpers[0];
+    if (raw.at !== undefined) r.fail(at(dir), `use either "at" or "${dir}", not both`);
+    const ref = r.ref(raw[dir], at(dir));
+    const gap = raw.gap === undefined ? DEFAULT_GAP : r.number(raw.gap, at('gap'));
+    if (ref !== undefined && gap !== undefined) item.place = { dir, ref, gap };
+  } else if (raw.gap !== undefined) r.fail(at('gap'), 'gap only works with below, above, leftOf or rightOf');
+  if (raw.size !== undefined) item.size = r.size(raw.size, at('size'));
+  if (raw.rotate !== undefined) item.rotate = r.number(raw.rotate, at('rotate'));
+  if (raw.opacity !== undefined) item.opacity = r.number(raw.opacity, at('opacity'), 0, 1);
+
+  // Timing.
+  if (raw.time !== undefined) {
+    item.time = r.time(raw.time, at('time'));
+    for (const key of ['after', 'with', 'delay'] as const) {
+      if (raw[key] !== undefined) r.fail(at(key), `use either "time" or "${key}", not both`);
+    }
+    if (raw.duration !== undefined && item.time?.end !== undefined) {
+      r.fail(at('duration'), 'use either an end time or "duration", not both');
+    }
+  }
+  if (raw.after !== undefined && raw.with !== undefined) r.fail(at('with'), 'use either "after" or "with", not both');
+  if (raw.after !== undefined) item.after = r.ref(raw.after, at('after'));
+  if (raw.with !== undefined) item.with = r.ref(raw.with, at('with'));
+  if (raw.delay !== undefined) item.delay = r.number(raw.delay, at('delay'), 0);
+  if (raw.duration !== undefined) item.duration = r.positive(raw.duration, at('duration'));
+  if (raw.in !== undefined) item.in = r.anim(raw.in, at('in'), 'in', kind);
+  if (raw.out !== undefined) item.out = r.anim(raw.out, at('out'), 'out', kind);
+
+  // Style.
+  if (raw.fill !== undefined) item.fill = r.color(raw.fill, at('fill'));
+  if (raw.border !== undefined) item.border = r.color(raw.border, at('border'));
+  if (raw.borderWidth !== undefined) item.borderWidth = r.number(raw.borderWidth, at('borderWidth'), 0);
+  if (raw.radius !== undefined) item.radius = r.number(raw.radius, at('radius'), 0);
+  if (raw.color !== undefined) item.color = r.color(raw.color, at('color'));
+  if (raw.thickness !== undefined) item.thickness = r.positive(raw.thickness, at('thickness'));
+  if (raw.fontSize !== undefined) item.fontSize = r.number(raw.fontSize, at('fontSize'), 8, 400);
+  if (raw.fontWeight !== undefined) item.fontWeight = r.fontWeight(raw.fontWeight, at('fontWeight'));
+  if (raw.align !== undefined) item.align = r.oneOf(raw.align, ALIGNS, at('align'), 'alignment');
+  if (raw.pill !== undefined) item.pill = typeof raw.pill === 'boolean' ? raw.pill : r.color(raw.pill, at('pill'));
+  if (raw.pillPadding !== undefined) item.pillPadding = r.number(raw.pillPadding, at('pillPadding'), 0, 200);
+  if (raw.route !== undefined) {
+    item.route = r.oneOf(raw.route, ROUTES, at('route'), 'route');
+    if (typeof raw[kind] !== 'string') r.fail(at('route'), 'route only applies to connected lines like "a -> b"');
+  }
+  return item;
+}
+
+function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): void {
+  switch (item.kind) {
+    case 'text': {
+      const content = r.text(value, path);
+      if (content !== undefined && !content.trim()) r.fail(path, "text can't be empty");
+      item.label = content;
+      break;
+    }
+    case 'box':
+    case 'circle':
+      item.label = value === null || value === undefined || typeof value === 'boolean' || value === '' ? null : r.text(value, path);
+      break;
+    case 'icon': {
+      const name = r.text(value, path);
+      if (name !== undefined && !getIconNode(name)) {
+        r.fail(path, `unknown icon "${name}"${didYouMean(name, ICON_NAMES)}; see lucide.dev/icons`);
+      }
+      item.icon = name;
+      break;
+    }
+    case 'line':
+    case 'arrow': {
+      if (typeof value === 'string') {
+        const match = CONNECTION.exec(value);
+        if (!match) r.fail(path, `${LINE_SHAPE}, got ${show(value)}`);
+        else if (match[1] === match[2]) r.fail(path, "a line can't connect an item to itself");
+        else item.connect = { from: match[1], to: match[2] };
+      } else if (Array.isArray(value) && value.length === 2) {
+        const a = r.point(value[0], [...path, 0]);
+        const b = r.point(value[1], [...path, 1]);
+        if (a && b) item.points = [a, b];
+      } else r.fail(path, `${LINE_SHAPE}, got ${show(value)}`);
+      break;
+    }
+  }
+}

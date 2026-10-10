@@ -1,0 +1,127 @@
+import type { AnimType, Easing, FontWeight, ItemType, Route, TextProps } from '../model/types';
+import type { Point } from '../model/lineGeometry';
+
+export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow'] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const KIND_TYPE: Record<Kind, ItemType> = {
+  text: 'text',
+  box: 'rect',
+  circle: 'circle',
+  icon: 'icon',
+  line: 'line',
+  arrow: 'arrow',
+};
+
+export const TYPE_KIND: Record<ItemType, Kind> = {
+  text: 'text',
+  rect: 'box',
+  circle: 'circle',
+  icon: 'icon',
+  line: 'line',
+  arrow: 'arrow',
+};
+
+export const PLACEMENTS = ['below', 'above', 'leftOf', 'rightOf'] as const;
+export type Placement = (typeof PLACEMENTS)[number];
+export const DEFAULT_GAP = 24;
+
+export const ANIM_TYPES: readonly AnimType[] = [
+  'none',
+  'fade',
+  'slideUp',
+  'slideDown',
+  'slideLeft',
+  'slideRight',
+  'pop',
+  'typewriter',
+  'draw',
+];
+export const EASING_NAMES: readonly Easing[] = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'back'];
+export const DEFAULT_ANIM_DURATION = 0.5;
+export const DEFAULT_EASING: Easing = 'easeOut';
+
+export const CANVAS_PRESETS: Record<string, [number, number]> = {
+  '9:16': [1080, 1920],
+  '16:9': [1920, 1080],
+  '1:1': [1080, 1080],
+  '4:5': [1080, 1350],
+};
+export const DEFAULT_LENGTH = 10;
+
+export const FONT_WEIGHTS: Record<string, FontWeight> = { regular: 400, medium: 500, semibold: 600, bold: 700 };
+export const WEIGHT_NAMES: Record<FontWeight, string> = { 400: 'regular', 500: 'medium', 600: 'semibold', 700: 'bold' };
+
+export interface SceneAnim {
+  type: AnimType;
+  duration?: number;
+  easing?: Easing;
+}
+
+/** One item as written in scene code, checked but not yet resolved into canvas coordinates. */
+export interface SceneItem {
+  kind: Kind;
+  id?: string;
+  name?: string;
+  /** text: its content; box and circle: the label (null for none). */
+  label?: string | null;
+  icon?: string;
+  connect?: { from: string; to: string };
+  points?: [Point, Point];
+  route?: Route;
+  at?: Point;
+  place?: { dir: Placement; ref: string; gap: number };
+  size?: [number, number];
+  rotate?: number;
+  opacity?: number;
+  time?: { start: number; end?: number };
+  after?: string;
+  with?: string;
+  delay?: number;
+  duration?: number;
+  in?: SceneAnim;
+  out?: SceneAnim;
+  fill?: string;
+  border?: string;
+  borderWidth?: number;
+  radius?: number;
+  color?: string;
+  thickness?: number;
+  fontSize?: number;
+  fontWeight?: FontWeight;
+  align?: TextProps['align'];
+  /** true for the default pill color, or a color. */
+  pill?: boolean | string;
+  pillPadding?: number;
+}
+
+export interface SceneDoc {
+  name?: string;
+  canvas: { width: number; height: number; background?: string; length?: number };
+  defaults: { in?: SceneAnim; out?: SceneAnim };
+  items: SceneItem[];
+}
+
+/** Where a problem is: keys and list indexes from the top of the scene. */
+export type Path = (string | number)[];
+
+export interface Problem {
+  path: Path;
+  message: string;
+}
+
+const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in', 'out', 'opacity'];
+const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
+const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
+
+/** Keys each kind accepts. */
+export const KEYS_FOR: Record<Kind, readonly string[]> = {
+  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding'],
+  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL],
+  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL],
+  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness'],
+  line: ['line', ...COMMON, 'route', 'color', 'thickness'],
+  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness'],
+};
+
+export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];
