@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { patchScene } from './patch';
+import { sceneToProject } from './index';
+import { serializeProject } from './serialize';
+import { sameProject } from './compare';
+import { createItem } from '../model/createItem';
+import { fitTextBox } from '../model/textFit';
+import type { Item, Project } from '../model/types';
+
+const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
+
+const SCENE = `# Index lookup
+version: 1
+canvas:
+  size: 9:16
+  length: 8
+items:
+  - id: title # the title
+    text: Without an index
+    at: [540, 360]
+    in: slideUp
+  - id: users
+    box: users
+    size: [360, 200]
+    at: [320, 960]
+  - id: db
+    icon: database # main store
+    rightOf: users
+    gap: 220
+  - arrow: users -> db
+    after: db
+`;
+
+function load(text: string): Project {
+  const { project, problems } = sceneToProject(text, measure);
+  if (!project) throw new Error(JSON.stringify(problems));
+  return project;
+}
+
+const edit = (project: Project, id: string, change: (item: Item) => Item): Project => ({
+  ...project,
+  items: project.items.map((item) => (item.id === id ? change(item) : item)),
+});
+
+const moved = (item: Item, dx: number, dy: number): Item => ({ ...item, x: item.x + dx, y: item.y + dy });
+
+/** Patches `text` toward `want` and checks the result describes exactly `want`. */
+function patched(want: Project, text = SCENE): string {
+  const out = patchScene(text, want, measure);
+  expect(sameProject(load(out), want)).toBe(true);
+  return out;
+}
+
+describe('patchScene', () => {
+  it('returns the text untouched when nothing differs', () => {
+    expect(patchScene(SCENE, load(SCENE), measure)).toBe(SCENE);
+  });
+
+  it('writes a moved item as "at" and keeps comments', () => {
+    const out = patched(edit(load(SCENE), 'title', (item) => moved(item, 100, 0)));
+    expect(out).toContain('# Index lookup');
+    expect(out).toContain('# the title');
+    expect(out).toContain('at: [640, 360]');
+  });
+
+  it('turns the helper of a moved item into a fixed position', () => {
+    const out = patched(edit(load(SCENE), 'db', (item) => moved(item, 0, 100)));
+    expect(out).not.toContain('rightOf');
+    expect(out).not.toContain('gap:');
+    expect(out).toContain('at: [800, 1060]');
+    expect(out).toContain('# main store');
+  });
+
+  it('pins items whose helper points at a moved item', () => {
+    const out = patched(edit(load(SCENE), 'users', (item) => moved(item, 0, 140)));
+    expect(out).toContain('at: [320, 1100]');
+    expect(out).toContain('at: [800, 960]');
+    expect(out).not.toContain('rightOf');
+  });
+
+  it('writes retimed items as "time"', () => {
+    const out = patched(edit(load(SCENE), 'arrow1', (item) => ({ ...item, start: 2, end: 6 })));
+    expect(out).not.toContain('after: db');
+    expect(out).toContain('time: 2 - 6');
+  });
+
+  it('adds new items with explicit ids and pins generated ids', () => {
+    const project = load(SCENE);
+    const box = createItem('rect', { center: { x: 540, y: 1500 }, time: 0, projectDuration: 8, existing: project.items, measure });
+    const out = patched({ ...project, items: [...project.items, box] });
+    expect(out).toContain('- id: arrow1');
+    expect(out).toContain('- id: box1');
+    expect(out.indexOf('id: box1')).toBeGreaterThan(out.indexOf('id: arrow1'));
+  });
+
+  it('removes items and fixes helpers that pointed at them', () => {
+    const project = load(SCENE);
+    const out = patched({ ...project, items: project.items.filter((item) => item.id !== 'users' && item.id !== 'arrow1') });
+    expect(out).not.toContain('id: users');
+    expect(out).not.toContain('rightOf');
+    expect(out).toContain('at: [800, 960]');
+  });
+
+  it('follows a new order', () => {
+    const project = load(SCENE);
+    const [title, ...rest] = project.items;
+    const out = patched({ ...project, items: [...rest, title] });
+    expect(out.indexOf('id: title')).toBeGreaterThan(out.indexOf('id: users'));
+  });
+
+  it('writes style, text and animation changes', () => {
+    let project = edit(load(SCENE), 'users', (item) => ({ ...item, style: { ...item.style, fill: '#ff0000' } }));
+    project = edit(project, 'title', (item) =>
+      fitTextBox({ ...item, text: { ...item.text!, content: 'With an index' }, animIn: { type: 'pop', duration: 0.4, easing: 'back' } }, measure),
+    );
+    const out = patched(project);
+    expect(out).toContain('fill: "#ff0000"');
+    expect(out).toContain('text: With an index');
+    expect(out).toContain('in: pop 0.4s back');
+  });
+
+  it('writes canvas changes', () => {
+    const out = patched({ ...load(SCENE), background: '#101010', duration: 12 });
+    expect(out).toContain('length: 12');
+    expect(out).toContain('background: "#101010"');
+  });
+
+  it("writes explicit animations when the code's defaults would differ", () => {
+    const text = SCENE.replace('items:\n', 'defaults:\n  in: pop\nitems:\n');
+    const project = load(text);
+    const box = createItem('rect', { center: { x: 540, y: 1500 }, time: 0, projectDuration: 8, existing: project.items, measure });
+    const out = patched({ ...project, items: [...project.items, box] }, text);
+    expect(out).toContain('in: fade 0.5s');
+  });
+
+  it('rewires connections', () => {
+    const out = patched(edit(load(SCENE), 'arrow1', (item) => ({ ...item, connect: { from: 'title', to: 'db', route: 'elbow' } })));
+    expect(out).toContain('arrow: title -> db');
+    expect(out).toContain('route: elbow');
+  });
+
+  it('falls back to fresh code when the current code is invalid', () => {
+    const project = load(SCENE);
+    expect(patchScene('items: [', project, measure)).toBe(serializeProject(project));
+  });
+});
