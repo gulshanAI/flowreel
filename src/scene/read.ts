@@ -13,6 +13,8 @@ import {
   HEAD_NAMES,
   KEYS_FOR,
   KINDS,
+  LOOP_KEYS,
+  TRIGGERS,
   PLACEMENTS,
   ROUTE_NAMES,
   SIDE_NAMES,
@@ -23,8 +25,11 @@ import {
   type SceneDoc,
   type SceneItem,
 } from './format';
+import type { Loop, LoopType } from '../model/types';
 import { didYouMean } from './suggest';
 import { parseLevel } from '../model/meter';
+import { round2 } from '../model/math';
+import { LOOP_DEFAULTS, LOOP_TYPES } from '../engine/loop';
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -42,6 +47,9 @@ const ALIGNS = ['left', 'center', 'right'] as const;
 const LINE_SHAPE = 'expected "a -> b" (ids, like users or users.right, or [x, y] points) or [[x1, y1], [x2, y2]]';
 const POINT_TEXT = /^\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]$/;
 const END_TEXT = new RegExp(`^(${ID})(?:\\.(\\w+))?$`);
+const SECONDS = /^\s*(\d*\.?\d+)\s*(s|ms)?\s*$/;
+const START_ITEM = new RegExp(`^\\s*(${ID})(?:\\s+(\\d*\\.?\\d+)\\s*(s|ms)?)?\\s*$`);
+const toSeconds = (amount: string, unit?: string) => Number(amount) / (unit === 'ms' ? 1000 : 1);
 
 /** Collects problems (with their paths) while checking plain values read from YAML or JSON. */
 class Reader {
@@ -192,6 +200,40 @@ class Reader {
     if (match[2] === undefined) return { item: match[1] };
     const side = this.oneOf(match[2], SIDE_NAMES, path, 'side');
     return side ? { item: match[1], side } : undefined;
+  }
+
+  /** A time in seconds: a number, or text like 1.2s, 500ms or 2. */
+  seconds(value: unknown, path: Path): number | undefined {
+    if (isNum(value) && value >= 0) return value;
+    const match = typeof value === 'string' ? SECONDS.exec(value) : null;
+    if (match) return toSeconds(match[1], match[2]);
+    return this.fail(path, `expected a time like 1.2s, got ${show(value)}`);
+  }
+
+  /** `pulse` or `pulse 0.4s`. */
+  loopValue(value: unknown, path: Path): { type: LoopType; duration?: number } | undefined {
+    if (typeof value !== 'string') return this.fail(path, `expected a loop like "pulse" or "pulse 0.4s", got ${show(value)}`);
+    const [word = '', time, ...rest] = value.trim().split(/\s+/);
+    const type = this.oneOf(word, LOOP_TYPES, path, 'loop');
+    if (!type) return undefined;
+    if (rest.length) return this.fail(path, `expected a loop like "pulse" or "pulse 0.4s", got ${show(value)}`);
+    if (time === undefined) return { type };
+    const match = SECONDS.exec(time);
+    const duration = match ? toSeconds(match[1], match[2]) : 0;
+    if (!match || duration <= 0) return this.fail(path, `"${time}" is not a duration like 0.5s`);
+    return { type, duration };
+  }
+
+  /** `2s` (after the item appears) or an item id, optionally with a delay: `alarm 0.5s`. */
+  loopStart(value: unknown, path: Path): Loop['start'] | undefined {
+    if (isNum(value) && value >= 0) return { delay: value };
+    if (typeof value === 'string') {
+      const time = SECONDS.exec(value);
+      if (time) return { delay: toSeconds(time[1], time[2]) };
+      const ref = START_ITEM.exec(value);
+      if (ref) return { item: ref[1], delay: ref[2] === undefined ? 0 : toSeconds(ref[2], ref[3]) };
+    }
+    return this.fail(path, `start is a time like 2s or an item id (like alarm, or "alarm 0.5s"), got ${show(value)}`);
   }
 
   bool(value: unknown, path: Path): boolean | undefined {
@@ -358,6 +400,7 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
     else item.level = level;
   }
   if (raw.warn !== undefined) item.warn = r.bool(raw.warn, at('warn'));
+  if (KEYS_FOR[kind].includes('loop')) readLoop(r, raw, at, item);
   if (raw.percent !== undefined) item.percent = r.bool(raw.percent, at('percent'));
   return item;
 }
@@ -395,4 +438,32 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
       break;
     }
   }
+}
+
+function readLoop(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneItem): void {
+  if (raw.loop === undefined) {
+    for (const key of LOOP_KEYS) if (key !== 'loop' && raw[key] !== undefined) r.fail(at(key), `${key} only works with loop`);
+    return;
+  }
+  const loop = r.loopValue(raw.loop, at('loop'));
+  if (!loop) return;
+  item.loop = loop;
+  const length = loop.duration ?? LOOP_DEFAULTS[loop.type].duration;
+  if (raw.on !== undefined) item.on = r.oneOf(raw.on, TRIGGERS, at('on'), 'trigger');
+  if (raw.every !== undefined) {
+    if (item.on === 'arrivals') r.fail(at('every'), "every doesn't apply with on: arrivals");
+    else {
+      const every = r.seconds(raw.every, at('every'));
+      if (every !== undefined && every < length) r.fail(at('every'), `every must be at least the loop's length (${round2(length)}s)`);
+      else item.every = every;
+    }
+  }
+  if (raw.repeat !== undefined) {
+    if (raw.repeat === 'forever') item.repeat = null;
+    else if (isNum(raw.repeat) && Number.isInteger(raw.repeat) && raw.repeat >= 1) item.repeat = raw.repeat;
+    else r.fail(at('repeat'), `repeat is a whole number of times (1 or more) or forever, got ${show(raw.repeat)}`);
+  }
+  if (raw.start !== undefined) item.start = r.loopStart(raw.start, at('start'));
+  if (raw.strength !== undefined) item.strength = r.number(raw.strength, at('strength'), 0.1, 5);
+  if (raw.loopColor !== undefined) item.loopColor = r.color(raw.loopColor, at('loopColor'));
 }

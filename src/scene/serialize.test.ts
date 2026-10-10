@@ -3,6 +3,7 @@ import { serializeProject } from './serialize';
 import { sceneToProject } from './index';
 import { sameProject } from './compare';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
+import { newLoop } from '../engine/loop';
 import { defaultProject } from '../model/defaults';
 import { fitTextBox } from '../model/textFit';
 import type { Item, ItemType, Project } from '../model/types';
@@ -36,6 +37,8 @@ function richProject(): Project {
   });
   add('line', { link: { from: { point: [100, 200] }, to: { point: [400, 200] }, route: 'straight', dash: false, heads: 'none' } });
   add('circle', { width: 180, height: 180, animOut: { type: 'none', duration: 0.5, easing: 'easeOut' } });
+  add('rect', { loop: { ...newLoop('pulse'), duration: 0.4, repeat: 3, start: { item: 'text1', delay: 0.5 }, strength: 2 } });
+  add('circle', { loop: { ...newLoop('ping'), on: 'arrivals', color: '#38bdf8' } });
   add('meter', { meter: { level: { steps: [[1, 20], [3, 80]] }, warn: true, percent: false, color: '#38bdf8' }, text: meterLabel('RAM', 32) });
   add('arrow', { link: { from: { item: box.id }, to: { point: [900, 1500] }, route: 'elbow', dash: false, heads: 'end', flow: { dots: 12, speed: 500, color: '#22c55e' } } });
   return project;
@@ -73,6 +76,14 @@ describe('serializeProject', () => {
     expect(text).toContain('flow: 12');
     expect(text).toContain('flowSpeed: 500');
     expect(text).toContain('flowColor: "#22c55e"');
+    expect(text).toContain('loop: pulse 0.4s');
+    expect(text).toContain('repeat: 3');
+    expect(text).toMatch(/start: text1 0\.5s/);
+    expect(text).toContain('strength: 2');
+    expect(text).toContain('loop: ping');
+    expect(text).toContain('on: arrivals');
+    expect(text).toContain('loopColor: "#38bdf8"');
+    expect(text).not.toContain('every:');
   });
 
   it('writes a default meter and flow briefly', () => {

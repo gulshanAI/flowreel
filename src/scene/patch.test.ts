@@ -5,6 +5,7 @@ import { serializeProject } from './serialize';
 import { sameProject } from './compare';
 import { createItem, linkLabel } from '../model/createItem';
 import { moveLink } from '../model/links';
+import { newLoop } from '../engine/loop';
 import { fitTextBox } from '../model/textFit';
 import type { Item, Project } from '../model/types';
 
@@ -175,6 +176,28 @@ describe('patchScene', () => {
     expect(out).toContain('fontSize: 34');
     const back = patched(edit(load(out), 'ram', (item) => ({ ...item, meter: { ...item.meter!, warn: false, percent: true, color: '#f5a524' } })), out);
     expect(back).not.toMatch(/warn|percent|color/);
+  });
+
+  it('writes loop changes, keeps comments and removes defaults', () => {
+    const on = patched(edit(load(SCENE), 'users', (item) => ({ ...item, loop: { ...newLoop('pulse'), repeat: 3 } })));
+    expect(on).toContain('loop: pulse');
+    expect(on).toContain('repeat: 3');
+    expect(on).not.toContain('every:');
+    expect(on).toContain('# main store');
+    const slower = patched(edit(load(on), 'users', (item) => ({ ...item, loop: { ...item.loop!, every: 3, repeat: null } })), on);
+    expect(slower).toContain('every: 3s');
+    expect(slower).not.toContain('repeat');
+    const off = patched(edit(load(slower), 'users', (item) => ({ ...item, loop: undefined })), slower);
+    expect(off).not.toMatch(/loop|every|repeat/);
+  });
+
+  it('drops a loop start that pointed at a removed item', () => {
+    const text = 'items:\n  - id: alarm\n    text: hot\n  - id: s # server\n    box: s\n    loop: shake\n    start: alarm 0.5s\n';
+    const project = load(text);
+    const removed = { ...project, items: [{ ...project.items[1], loop: { ...project.items[1].loop!, start: { delay: 0.5 } } }] };
+    const out = patched(removed, text);
+    expect(out).toContain('start: 0.5s');
+    expect(out).toContain('id: s # server');
   });
 
   it('moves free ends', () => {

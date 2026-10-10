@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, MeterLevel, Point, Route, Side, TextProps } from '../model/types';
+import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Point, Route, Side, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -83,6 +83,15 @@ export interface SceneItem {
   level?: MeterLevel;
   warn?: boolean;
   percent?: boolean;
+  /** Placed items: a continuous animation and its timing. */
+  loop?: { type: LoopType; duration?: number };
+  every?: number;
+  /** null = forever. */
+  repeat?: number | null;
+  start?: Loop['start'];
+  on?: Loop['on'];
+  strength?: number;
+  loopColor?: string;
   at?: Point;
   place?: { dir: Placement; ref: string; gap: number };
   size?: [number, number];
@@ -128,16 +137,18 @@ const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in'
 const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
 const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
 const FLOW = ['flow', 'flowSpeed', 'flowColor'];
+export const LOOP_KEYS = ['loop', 'every', 'repeat', 'start', 'on', 'strength', 'loopColor'] as const;
+export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
 /** Keys each kind accepts. */
 export const KEYS_FOR: Record<Kind, readonly string[]> = {
-  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding'],
-  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL],
-  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL],
-  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness'],
+  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOP_KEYS],
+  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOP_KEYS],
+  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOP_KEYS],
+  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOP_KEYS],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
-  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent'],
+  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOP_KEYS],
 };
 
 export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];

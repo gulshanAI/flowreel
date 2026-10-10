@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sameItem } from './compare';
 import { createItem, defaultLabel } from '../model/createItem';
+import { newLoop } from '../engine/loop';
 import type { Item, ItemType } from '../model/types';
 
 const make = (type: ItemType): Item =>
@@ -52,5 +53,14 @@ describe('sameItem', () => {
     const meter = createItem('meter', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
     expect(sameItem(meter, { ...meter, meter: { ...meter.meter!, warn: true } })).toBe(false);
     expect(sameItem(meter, { ...meter, meter: { ...meter.meter!, level: { from: 0, to: 100.001 } } })).toBe(true);
+  });
+
+  it('notices loop changes', () => {
+    const box = make('rect');
+    const looped = { ...box, loop: newLoop('pulse') };
+    expect(sameItem(box, looped)).toBe(false);
+    expect(sameItem(looped, { ...looped, loop: { ...looped.loop, repeat: 2 } })).toBe(false);
+    expect(sameItem(looped, { ...looped, loop: { ...looped.loop, start: { item: 'x', delay: 0 } } })).toBe(false);
+    expect(sameItem(looped, { ...looped, loop: { ...looped.loop, every: 1.2001 } })).toBe(true);
   });
 });

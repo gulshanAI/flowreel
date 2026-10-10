@@ -6,11 +6,12 @@ import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { LOOP_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { parseYaml } from './parse';
 import { readScene } from './read';
 import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem } from './compare';
+import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem, sameLoop } from './compare';
+import { ID_PATTERN } from '../model/ids';
 import {
   animText,
   canvasSizeValue,
@@ -18,6 +19,7 @@ import {
   colorValue,
   flowLeafArrays,
   linkValue,
+  loopValues,
   pillValue,
   sceneItemValue,
   serializeProject,
@@ -142,6 +144,10 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
       TIMING_KEYS.forEach((key) => node.delete(key));
       setValue(doc, node, 'time', timeText(item));
     }
+    // A loop that started with a removed item now starts on its own; the next pass writes its delay.
+    const start = node.get('start');
+    const ref = typeof start === 'string' ? start.trim().split(/\s+/)[0] : '';
+    if (ref && ID_PATTERN.test(ref) && !keep.has(ref)) node.delete('start');
   });
   return true;
 }
@@ -182,6 +188,15 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   patchStyle(set, have, want);
   patchText(set, remove, kind, have, want);
   if (want.type === 'meter') patchMeter(set, remove, have, want);
+  if (!sameLoop(have.loop, want.loop)) {
+    const before = loopValues(have);
+    const after = loopValues(want);
+    for (const key of LOOP_KEYS) {
+      if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+      if (after[key] === undefined) remove([key]);
+      else set(key, after[key]);
+    }
+  }
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
   if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);

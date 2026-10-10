@@ -1,4 +1,4 @@
-import type { Anim, Flow, Item, Link, LinkEnd, Meter, Project, TextProps } from '../model/types';
+import type { Anim, Flow, Item, Link, LinkEnd, Loop, Meter, Project, TextProps } from '../model/types';
 import { sameLevel } from '../model/meter';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
@@ -28,6 +28,21 @@ export function sameLink(a?: Link, b?: Link): boolean {
     a.dash === b.dash &&
     a.heads === b.heads &&
     sameFlow(a.flow, b.flow)
+  );
+}
+
+export function sameLoop(a?: Loop, b?: Loop): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a.type === b.type &&
+    near(a.duration, b.duration, 0.005) &&
+    near(a.every, b.every, 0.005) &&
+    a.repeat === b.repeat &&
+    a.start.item === b.start.item &&
+    near(a.start.delay, b.start.delay, 0.005) &&
+    a.on === b.on &&
+    near(a.strength, b.strength, 0.005) &&
+    a.color === b.color
   );
 }
 
@@ -73,6 +88,7 @@ export function sameItem(a: Item, b: Item): boolean {
     sameText(a.text, b.text, a.type === 'text') &&
     a.icon?.name === b.icon?.name &&
     sameMeter(a.meter, b.meter) &&
+    sameLoop(a.loop, b.loop) &&
     near(a.start, b.start, 0.005) &&
     near(a.end, b.end, 0.005) &&
     sameAnim(a.animIn, b.animIn) &&

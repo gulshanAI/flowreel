@@ -192,3 +192,30 @@ describe('readScene: flows and meters', () => {
     expect(messages({ items: [{ meter: 'RAM', level: 50, radius: 4 }] })[0]).toContain(`doesn't apply to meter items`);
   });
 });
+
+describe('readScene: loops', () => {
+  it('reads a loop with its timing', () => {
+    expect(item({ box: 'a', loop: 'pulse 0.4s', every: '1.5s', repeat: 3, start: 'alarm 0.5s', strength: 2, loopColor: '#38BDF8' })).toMatchObject({
+      loop: { type: 'pulse', duration: 0.4 },
+      every: 1.5,
+      repeat: 3,
+      start: { item: 'alarm', delay: 0.5 },
+      strength: 2,
+      loopColor: '#38bdf8',
+    });
+    expect(item({ box: 'a', loop: 'ping', on: 'arrivals', repeat: 'forever', start: '2s' })).toMatchObject({ loop: { type: 'ping' }, on: 'arrivals', repeat: null, start: { delay: 2 } });
+    expect(item({ box: 'a', loop: 'spin', start: 1.5 }).start).toEqual({ delay: 1.5 });
+  });
+
+  it('explains loop mistakes', () => {
+    expect(messages({ items: [{ box: 'a', loop: 'puls' }] })[0]).toContain('did you mean "pulse"');
+    expect(messages({ items: [{ box: 'a', every: '2s' }] })[0]).toBe('every only works with loop');
+    expect(messages({ items: [{ box: 'a', loop: 'pulse 1s', every: '0.5s' }] })[0]).toBe("every must be at least the loop's length (1s)");
+    expect(messages({ items: [{ box: 'a', loop: 'pulse', on: 'arrivals', every: '2s' }] })[0]).toBe("every doesn't apply with on: arrivals");
+    expect(messages({ items: [{ box: 'a', loop: 'pulse', repeat: 2.5 }] })[0]).toContain('whole number');
+    expect(messages({ items: [{ box: 'a', loop: 'pulse', on: 'arrival' }] })[0]).toContain('did you mean "arrivals"');
+    expect(messages({ items: [{ box: 'a', loop: 'pulse', strength: 9 }] })[0]).toContain('between 0.1 and 5');
+    expect(messages({ items: [{ box: 'a', loop: 'pulse', start: '-' }] })[0]).toContain('a time like 2s or an item id');
+    expect(messages({ items: [{ arrow: 'a -> b', loop: 'pulse' }] })[0]).toContain(`doesn't apply to arrow items`);
+  });
+});

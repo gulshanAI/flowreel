@@ -6,6 +6,7 @@ import { idBase, uniqueId } from '../model/ids';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
 import { phaseDurations } from '../engine/resolveItem';
+import { defaultEvery, LOOP_DEFAULTS, newLoop } from '../engine/loop';
 import {
   DEFAULT_ANIM_DURATION,
   DEFAULT_EASING,
@@ -97,6 +98,19 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
     };
   }
   if ((type === 'line' || type === 'arrow') && s.label) item.text = linkLabel(s.label, s.fontSize);
+  if (s.loop) {
+    const duration = s.loop.duration ?? LOOP_DEFAULTS[s.loop.type].duration;
+    item.loop = {
+      ...newLoop(s.loop.type),
+      duration,
+      every: s.every ?? defaultEvery(s.loop.type, duration),
+      repeat: s.repeat === undefined ? null : s.repeat,
+      start: s.start ?? { delay: 0 },
+      on: s.on ?? 'rhythm',
+      strength: s.strength ?? 1,
+      color: s.loopColor ?? PALETTE.accent,
+    };
+  }
   item.animIn = sceneAnim(s.in, scene.defaults.in, item.animIn, inAnimsFor(type));
   item.animOut = sceneAnim(s.out, scene.defaults.out, item.animOut, COMMON_ANIMS);
   return type === 'text' ? fitTextBox(item, measure) : item;
@@ -177,6 +191,11 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
         fail(['items', i, s.kind], `can't connect to the ${scene.items[j].kind} "${end.item}"; connect boxes, circles, text or icons`);
       }
     }
+  });
+
+  // Loops that start with another item need it to exist.
+  scene.items.forEach((s, i) => {
+    if (s.start?.item !== undefined) findRef(s.start.item, ['items', i, 'start']);
   });
 
   // Timing, following after/with to the items they refer to.

@@ -4,6 +4,7 @@ import { PALETTE } from '../model/defaults';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { levelText } from '../model/meter';
+import { defaultEvery, LOOP_DEFAULTS } from '../engine/loop';
 import { round2 } from '../model/math';
 import { CANVAS_PRESETS, DEFAULT_EASING, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { sameAnim } from './compare';
@@ -103,6 +104,25 @@ function meterValues(item: Item): Record<string, unknown> {
   return value;
 }
 
+const secondsText = (value: number) => `${round2(value)}s`;
+
+/** A loop's keys, only where they differ from its type's defaults (the type is always written). */
+export function loopValues(item: Item): Record<string, unknown> {
+  const loop = item.loop;
+  if (!loop) return {};
+  const value: Record<string, unknown> = {
+    loop: loop.duration === LOOP_DEFAULTS[loop.type].duration ? loop.type : `${loop.type} ${secondsText(loop.duration)}`,
+  };
+  if (loop.on === 'rhythm' && Math.abs(loop.every - defaultEvery(loop.type, loop.duration)) > 0.005) value.every = secondsText(loop.every);
+  if (loop.repeat !== null) value.repeat = loop.repeat;
+  if (loop.start.item !== undefined) value.start = loop.start.delay ? `${loop.start.item} ${secondsText(loop.start.delay)}` : loop.start.item;
+  else if (loop.start.delay) value.start = secondsText(loop.start.delay);
+  if (loop.on === 'arrivals') value.on = 'arrivals';
+  if (loop.strength !== 1) value.strength = round2(loop.strength);
+  if (loop.color !== PALETTE.accent) value.loopColor = colorValue(loop.color);
+  return value;
+}
+
 /** Look keys of a line or arrow, only where they differ from the defaults. */
 function linkValues(item: Item, link: Link): Record<string, unknown> {
   const value: Record<string, unknown> = {};
@@ -137,7 +157,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item));
+  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item));
   value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);

@@ -283,3 +283,16 @@ describe('resolveScene: flows and meters', () => {
     expect(problems).toEqual([]);
   });
 });
+
+describe('resolveScene: loops', () => {
+  it('builds a loop with defaults for its type', () => {
+    const { project } = load('items:\n  - id: s\n    box: s\n    loop: shake\n');
+    expect(project!.items[0].loop).toEqual({ type: 'shake', duration: 0.5, every: 1.5, repeat: null, start: { delay: 0 }, on: 'rhythm', strength: 1, color: '#f5a524' });
+    const long = load('items:\n  - id: s\n    box: s\n    loop: pulse 2s\n').project!.items[0].loop!;
+    expect(long).toMatchObject({ duration: 2, every: 2 });
+  });
+
+  it('checks the item a loop starts with', () => {
+    expect(load('items:\n  - id: s\n    box: s\n    loop: shake\n    start: alrm\n  - id: alarm\n    text: hot\n').problems[0].message).toContain('did you mean "alarm"');
+  });
+});
