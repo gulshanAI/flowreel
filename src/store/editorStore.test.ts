@@ -24,14 +24,14 @@ describe('items', () => {
     store.getState().addItem('circle');
     expect(items(store)[0].start).toBe(3.5);
     expect(store.getState().time).toBe(4);
-    expect(resolveItem(items(store)[0], 4)).toEqual(REST);
+    expect(resolveItem(items(store)[0], 4)).toEqual({ ...REST, age: expect.any(Number) });
   });
 
   it.each([10, 9.7])('addItem near the end (playhead %s) leaves the new item fully visible at the playhead', (time) => {
     const store = fresh();
     store.getState().setTime(time);
     store.getState().addItem('rect');
-    expect(resolveItem(items(store)[0], store.getState().time)).toEqual(REST);
+    expect(resolveItem(items(store)[0], store.getState().time)).toEqual({ ...REST, age: expect.any(Number) });
   });
 
   it('addItem at the very start moves the playhead to where the new item is fully in', () => {
@@ -39,7 +39,7 @@ describe('items', () => {
     store.getState().addItem('rect');
     expect(items(store)[0].start).toBe(0);
     expect(store.getState().time).toBe(0.5);
-    expect(resolveItem(items(store)[0], store.getState().time)).toEqual(REST);
+    expect(resolveItem(items(store)[0], store.getState().time)).toEqual({ ...REST, age: expect.any(Number) });
   });
 
   it('updateItem clamps timing into the project duration', () => {

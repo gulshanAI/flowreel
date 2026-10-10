@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { phaseDurations, resolveItem, REST } from './resolveItem';
+import { phaseDurations, resolveItem, REST, settledLength, settledTime } from './resolveItem';
 import { createItem } from '../model/createItem';
 import { POP_FROM, SLIDE_OFFSET } from '../model/defaults';
 import type { Anim, AnimType, Item } from '../model/types';
@@ -25,7 +25,7 @@ describe('visibility', () => {
   });
 
   it('is at rest between the in and out phases', () => {
-    expect(resolveItem(item(), 3)).toEqual(REST);
+    expect(resolveItem(item(), 3)).toEqual({ ...REST, age: 2 });
   });
 });
 
@@ -70,7 +70,7 @@ describe('in animations', () => {
   });
 
   it('none shows the item at rest immediately', () => {
-    expect(resolveItem(item({ animIn: anim('none') }), 1)).toEqual(REST);
+    expect(resolveItem(item({ animIn: anim('none') }), 1)).toEqual({ ...REST, age: 0 });
   });
 });
 
@@ -105,5 +105,23 @@ describe('easing and clamping', () => {
 
   it('ignores the duration of a "none" animation', () => {
     expect(phaseDurations(item({ animIn: anim('none', 3) }))).toEqual({ inDur: 0, outDur: 1 });
+  });
+});
+
+describe('age and the settled clock', () => {
+  it('reports how long the item has been on', () => {
+    expect(resolveItem(item(), 2.5).age).toBe(1.5);
+    expect(resolveItem(item(), 0.5).age).toBe(0);
+  });
+
+  it('counts settled time from the end of the in-animation', () => {
+    const it1 = item();
+    expect(settledTime(it1, resolveItem(it1, 1.5))).toBeCloseTo(-0.5);
+    expect(settledTime(it1, resolveItem(it1, 3))).toBeCloseTo(1);
+  });
+
+  it('measures the settled length between the in and out animations', () => {
+    expect(settledLength(item())).toBeCloseTo(2);
+    expect(settledLength(item({ start: 1, end: 2 }))).toBe(0);
   });
 });

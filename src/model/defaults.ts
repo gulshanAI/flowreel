@@ -22,6 +22,7 @@ export const PALETTE = {
   cardStroke: '#2c2c31',
   text: '#f4f4f5',
   pill: '#2e2e33',
+  accent: '#f5a524',
 };
 
 export const COMMON_ANIMS: AnimType[] = [

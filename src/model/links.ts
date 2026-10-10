@@ -1,4 +1,5 @@
-import type { Heads, Item, ItemType, Link, LinkEnd, Point, Route } from './types';
+import type { Flow, Heads, Item, ItemType, Link, LinkEnd, Point, Route } from './types';
+import { PALETTE } from './defaults';
 import { round2 } from './math';
 
 /** The item an end is attached to, if any. */
@@ -28,3 +29,8 @@ export function endCenter(end: LinkEnd, items: readonly Item[], fallback: Point)
   const item = items.find((other) => other.id === end.item);
   return item ? [item.x + item.width / 2, item.y + item.height / 2] : fallback;
 }
+
+/** Default speed of flow dots, in canvas pixels per second. */
+export const FLOW_SPEED = 360;
+
+export const newFlow = (dots: number): Flow => ({ dots, speed: FLOW_SPEED, color: PALETTE.accent });

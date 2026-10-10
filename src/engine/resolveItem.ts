@@ -16,10 +16,12 @@ export interface Resolved {
   textProgress: number;
   /** 0..1 fraction of a line's length drawn. */
   drawProgress: number;
+  /** Seconds since the item started (0 while hidden). */
+  age: number;
 }
 
-export const HIDDEN: Resolved = { visible: false, dx: 0, dy: 0, scale: 1, opacity: 0, textProgress: 0, drawProgress: 0 };
-export const REST: Resolved = { visible: true, dx: 0, dy: 0, scale: 1, opacity: 1, textProgress: 1, drawProgress: 1 };
+export const HIDDEN: Resolved = { visible: false, dx: 0, dy: 0, scale: 1, opacity: 0, textProgress: 0, drawProgress: 0, age: 0 };
+export const REST: Resolved = { visible: true, dx: 0, dy: 0, scale: 1, opacity: 1, textProgress: 1, drawProgress: 1, age: 0 };
 
 /** Direction of travel for each slide. */
 const SLIDE_DIRECTION: Partial<Record<AnimType, [number, number]>> = {
@@ -68,6 +70,20 @@ function applyPresence(type: AnimType, presence: number, phase: 'in' | 'out'): R
 
 export function resolveItem(item: Item, t: number): Resolved {
   if (t < item.start || t >= item.end) return HIDDEN;
+  return { ...presence(item, t), age: t - item.start };
+}
+
+/** Seconds since the item finished appearing (negative while it is still coming in). */
+export const settledTime = (item: Item, r: Resolved): number => r.age - phaseDurations(item).inDur;
+
+/** How long the item stays fully on screen, between its in and out animations. */
+export function settledLength(item: Item): number {
+  const { inDur, outDur } = phaseDurations(item);
+  return Math.max(0, item.end - item.start - inDur - outDur);
+}
+
+/** The in/out animation at time `t` within the item's visible range. */
+function presence(item: Item, t: number): Resolved {
   const { inDur, outDur } = phaseDurations(item);
   if (inDur > 0 && t < item.start + inDur) {
     const progress = ease(item.animIn.easing, (t - item.start) / inDur);

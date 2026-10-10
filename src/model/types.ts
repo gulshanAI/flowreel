@@ -43,6 +43,15 @@ export interface ItemStyle {
 export type Route = 'elbow' | 'curve' | 'straight';
 export type Heads = 'end' | 'start' | 'both' | 'none';
 
+/** Dots travelling along a line from its start to its end, like traffic. */
+export interface Flow {
+  /** About how many dots are on the line at once (1–50). */
+  dots: number;
+  /** Canvas pixels per second. */
+  speed: number;
+  color: string;
+}
+
 /** One end of a line or arrow: attached to an item (to one side, or the best side when none is set) or a free point. */
 export type LinkEnd = { item: string; side?: Side } | { point: Point };
 
@@ -53,6 +62,8 @@ export interface Link {
   route: Route;
   dash: boolean;
   heads: Heads;
+  /** Dots travelling along it; none when absent. */
+  flow?: Flow;
 }
 
 export interface Item {
