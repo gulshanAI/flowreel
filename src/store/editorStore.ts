@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
-import type { Item, ItemType, Project } from '../model/types';
+import type { Item, ItemType, Link, LinkEnd, Point, Project, Side } from '../model/types';
 import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
 import { phaseDurations } from '../engine/resolveItem';
@@ -8,7 +8,7 @@ import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
-import { linksTo } from '../model/links';
+import { defaultRoute, linksTo } from '../model/links';
 import { sceneToProject, stripCodeFence } from '../scene';
 import { patchScene } from '../scene/patch';
 import { serializeProject } from '../scene/serialize';
@@ -25,6 +25,10 @@ export interface EditorState {
   time: number;
   playing: boolean;
   addItem: (type: ItemType, opts?: { center?: { x: number; y: number }; iconName?: string }) => string;
+  /** Adds an arrow between two ends (items or points) and selects it; returns its id. */
+  connect: (from: LinkEnd, to: LinkEnd) => string;
+  /** Adds a box (a circle for circles, copying size and style) at `at`, connected from `from`; returns its id. */
+  connectToNew: (from: { item: string; side?: Side }, at: Point) => string | null;
   updateItem: (id: string, patch: Partial<Item>) => void;
   removeItem: (id: string) => void;
   duplicateItem: (id: string) => string | null;
@@ -57,6 +61,18 @@ function normalizeItem(item: Item, duration: number): Item {
   return next.type === 'text' ? fitTextBox(next) : next;
 }
 
+/**
+ * New items start one in-animation before the playhead, so they're fully in (visible and editable) there;
+ * where that can't hold (very start or end of the timeline) the playhead moves to where they are.
+ */
+function placeInTime(draft: Item, project: Project, time: number): { item: Item; time: number } {
+  const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
+  const { inDur, outDur } = phaseDurations(item);
+  const fullyIn = item.start + inDur;
+  const atRest = time >= fullyIn && time < item.end - outDur;
+  return { item, time: atRest ? time : fullyIn };
+}
+
 export function createEditorStore(initial: Project = defaultProject(), initialScene?: string) {
   return create<EditorState>()(
     temporal(
@@ -84,14 +100,36 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               existing: project.items,
               iconName: opts.iconName,
             });
-            // Start one in-animation early so the new item is fully in (visible and editable) at the playhead.
-            // Where that can't hold (very start or end of the timeline), move the playhead to where it is fully in.
-            const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
-            const { inDur, outDur } = phaseDurations(item);
-            const fullyIn = item.start + inDur;
-            const atRest = time >= fullyIn && time < item.end - outDur;
-            commit({ ...project, items: [...project.items, item] }, { selectedId: item.id, time: atRest ? time : fullyIn });
-            return item.id;
+            const placed = placeInTime(draft, project, time);
+            commit({ ...project, items: [...project.items, placed.item] }, { selectedId: placed.item.id, time: placed.time });
+            return placed.item.id;
+          },
+
+          connect: (from, to) => {
+            const { project, time } = get();
+            const draft = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: project.items });
+            const link: Link = { from, to, route: defaultRoute(from, to), dash: false, heads: 'end' };
+            const placed = placeInTime({ ...draft, link }, project, time);
+            commit({ ...project, items: [...project.items, placed.item] }, { selectedId: placed.item.id, time: placed.time });
+            return placed.item.id;
+          },
+
+          connectToNew: (from, at) => {
+            const { project, time } = get();
+            const source = project.items.find((item) => item.id === from.item);
+            if (!source) return null;
+            const type: ItemType = source.type === 'circle' ? 'circle' : 'rect';
+            let shape = createItem(type, { center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: project.items });
+            if (source.type === type) {
+              shape = { ...shape, width: source.width, height: source.height, x: at[0] - source.width / 2, y: at[1] - source.height / 2, style: { ...source.style } };
+            }
+            const placedShape = placeInTime(shape, project, time);
+            const items = [...project.items, placedShape.item];
+            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: items });
+            const link: Link = { from, to: { item: placedShape.item.id }, route: 'elbow', dash: false, heads: 'end' };
+            const placedArrow = placeInTime({ ...arrow, link }, project, time);
+            commit({ ...project, items: [...items, placedArrow.item] }, { selectedId: placedShape.item.id, time: placedShape.time });
+            return placedShape.item.id;
           },
 
           updateItem: (id, patch) => {

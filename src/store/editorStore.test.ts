@@ -304,3 +304,43 @@ describe('scene code', () => {
   });
 });
 
+
+describe('connecting', () => {
+  it('connect adds a rounded-elbow arrow between two items and selects it', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const b = store.getState().addItem('circle');
+    const id = store.getState().connect({ item: a, side: 'right' }, { item: b });
+    expect(items(store).at(-1)).toMatchObject({
+      id,
+      type: 'arrow',
+      link: { from: { item: a, side: 'right' }, to: { item: b }, route: 'elbow', dash: false, heads: 'end' },
+    });
+    expect(store.getState().selectedId).toBe(id);
+  });
+
+  it('connectToNew adds a copy of the box where the drag ended, connected, as one undo step', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    store.getState().updateItem(a, { width: 200, height: 100, style: { ...items(store)[0].style, fill: '#ff0000' } });
+    const before = store.temporal.getState().pastStates.length;
+    const id = store.getState().connectToNew({ item: a, side: 'bottom' }, [540, 1500])!;
+    const created = items(store).find((item) => item.id === id)!;
+    expect(created).toMatchObject({ type: 'rect', width: 200, height: 100, x: 440, y: 1450 });
+    expect(created.style.fill).toBe('#ff0000');
+    expect(items(store).at(-1)!.link).toMatchObject({ from: { item: a, side: 'bottom' }, to: { item: id } });
+    expect(store.getState().selectedId).toBe(id);
+    expect(store.temporal.getState().pastStates).toHaveLength(before + 1);
+  });
+
+  it('connectToNew makes a box when the source is text or an icon', () => {
+    const store = fresh();
+    const text = store.getState().addItem('text');
+    const id = store.getState().connectToNew({ item: text }, [540, 1500])!;
+    expect(items(store).find((item) => item.id === id)!.type).toBe('rect');
+  });
+
+  it('connectToNew ignores an unknown source', () => {
+    expect(fresh().getState().connectToNew({ item: 'nope' }, [0, 0])).toBeNull();
+  });
+});

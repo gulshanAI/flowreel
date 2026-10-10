@@ -1,31 +1,70 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type DragEvent } from 'react';
-import { Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { Arrow, Circle, Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
-import { describeItem, drawContext } from '../render/describe';
-import { moveLink } from '../model/links';
+import { describeItem, drawContext, linkPath } from '../render/describe';
+import { boundsOf, contains, inflate, sidePoint, SIDES } from '../render/geometry';
+import { flatten, pointAlong } from '../render/paths';
+import { routePath } from '../render/routing';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
 import { hasLibraryDrag, readLibraryDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
+import { linkLabel } from '../model/createItem';
+import { defaultRoute, moveLink, withEnd } from '../model/links';
+import { round2 } from '../model/math';
 import { NodeView } from './NodeView';
 import { dragPatch, transformPatch } from './transformMath';
 import { acceptBox } from './boundBox';
-import type { Item } from '../model/types';
+import type { Item, Link, LinkEnd, Point, Side } from '../model/types';
 
 const PADDING = 32;
 const ACCENT = '#f5a524';
+const DARK = '#111111';
+// Screen pixels; divided by the zoom so they look the same at any canvas size.
+const DOT_RADIUS = 6;
+const HANDLE_RADIUS = 7;
+const SNAP_DISTANCE = 18;
+const HOVER_MARGIN = 14;
+const HIT_BAND = 14;
+const MIN_DRAG = 3;
+const MIN_CREATE_DRAG = 30;
+
+/** What a dragged end would attach to: an item, at a side if the pointer is on one of its dots. */
+interface Target {
+  item: string;
+  side?: Side;
+}
+
+type Gesture =
+  | { kind: 'connect'; from: { item: string; side: Side }; pointer: Point; target?: Target; moved: number }
+  | { kind: 'end'; linkId: string; end: 'from' | 'to'; pointer: Point; target?: Target; moved: number };
+
+const asEnd = (target: Target): LinkEnd => (target.side ? { item: target.item, side: target.side } : { item: target.item });
+const roundPoint = ([x, y]: Point): Point => [round2(x), round2(y)];
+
+/** A line or arrow with one end moved; a route still at its default follows the default for the new ends. */
+function relink(link: Link, which: 'from' | 'to', end: LinkEnd): Link {
+  const next = withEnd(link, which, end);
+  const route = link.route === defaultRoute(link.from, link.to) ? defaultRoute(next.from, next.to) : link.route;
+  return { ...next, route };
+}
 
 function anchorsFor(item: Item): string[] {
   if (item.type === 'text' || item.type === 'icon') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
   return ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 }
 
+const setCursor = (event: Konva.KonvaEventObject<MouseEvent>, cursor: string) => {
+  const stage = event.target.getStage();
+  if (stage) stage.container().style.cursor = cursor;
+};
+
 export function EditorStage() {
   const project = useEditor((s) => s.project);
   const time = useEditor((s) => s.time);
   const selectedId = useEditor((s) => s.selectedId);
-  const { select, updateItem, addItem, setPlaying } = useEditor.getState();
+  const { select, updateItem, addItem, setPlaying, connect, connectToNew } = useEditor.getState();
   useSyncExternalStore(subscribeIconImages, iconImagesVersion);
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -36,11 +75,22 @@ export function EditorStage() {
       : 0;
   const originX = (size.width - project.width * scale) / 2;
   const originY = (size.height - project.height * scale) / 2;
+  /** Screen pixels in canvas units. */
+  const px = (screen: number) => screen / scale;
+
+  const ctx = useMemo(() => drawContext(project, getIconImage), [project]);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  const [labelEdit, setLabelEdit] = useState<{ id: string; value: string; x: number; y: number } | null>(null);
+  const cancelLabel = useRef(false);
 
   const groupRefs = useRef(new Map<string, Konva.Group>());
   const transformerRef = useRef<Konva.Transformer>(null);
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
-  const ctx = useMemo(() => drawContext(project, getIconImage), [project]);
+
+  // Gesture handlers run outside React's render; they read the latest values from here.
+  const live = useRef({ project, time, scale, originX, originY });
+  live.current = { project, time, scale, originX, originY };
 
   // Item groups mount/unmount as the playhead moves, so re-attach the transformer after every render.
   useEffect(() => {
@@ -51,16 +101,123 @@ export function EditorStage() {
     transformer.getLayer()?.batchDraw();
   });
 
-  const toProjectPoint = (clientX: number, clientY: number) => {
+  const toCanvas = (clientX: number, clientY: number): Point => {
     const rect = wrapRef.current!.getBoundingClientRect();
-    return { x: (clientX - rect.left - originX) / scale, y: (clientY - rect.top - originY) / scale };
+    const { originX: ox, originY: oy, scale: s } = live.current;
+    return [(clientX - rect.left - ox) / s, (clientY - rect.top - oy) / s];
+  };
+
+  /** The topmost visible item (not a line) under a canvas point, with a small margin around it. */
+  const itemAt = (point: Point, exclude?: string): Item | undefined => {
+    const { project: p, time: t, scale: s } = live.current;
+    for (let i = p.items.length - 1; i >= 0; i--) {
+      const item = p.items[i];
+      if (item.link || item.id === exclude || !resolveItem(item, t).visible) continue;
+      if (contains(inflate(boundsOf(item), HOVER_MARGIN / s), point)) return item;
+    }
+    return undefined;
+  };
+
+  const targetAt = (point: Point, exclude?: string): Target | undefined => {
+    const item = itemAt(point, exclude);
+    if (!item) return undefined;
+    const bounds = boundsOf(item);
+    const side = SIDES.find((s) => {
+      const [x, y] = sidePoint(bounds, s);
+      return Math.hypot(x - point[0], y - point[1]) <= SNAP_DISTANCE / live.current.scale;
+    });
+    return side ? { item: item.id, side } : { item: item.id };
+  };
+
+  const finishGesture = (g: Gesture) => {
+    if (g.moved < MIN_DRAG) return;
+    if (g.kind === 'connect') {
+      if (g.target) connect({ item: g.from.item, side: g.from.side }, asEnd(g.target));
+      else if (g.moved >= MIN_CREATE_DRAG) connectToNew(g.from, roundPoint(g.pointer));
+      return;
+    }
+    const item = live.current.project.items.find((other) => other.id === g.linkId);
+    if (!item?.link) return;
+    updateItem(item.id, { link: relink(item.link, g.end, g.target ? asEnd(g.target) : { point: roundPoint(g.pointer) }) });
+  };
+
+  /** Follows the mouse until release (commit) or Esc (cancel). The store only changes on commit: one undo step. */
+  const runGesture = (start: Gesture, event: MouseEvent) => {
+    setPlaying(false);
+    setHoverId(null);
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let exclude: string | undefined;
+    if (start.kind === 'connect') exclude = start.from.item;
+    else {
+      const link = live.current.project.items.find((item) => item.id === start.linkId)?.link;
+      const other = link && (start.end === 'from' ? link.to : link.from);
+      exclude = other && 'item' in other ? other.item : undefined;
+    }
+    let current = start;
+    setGesture(current);
+    const move = (e: MouseEvent) => {
+      const pointer = toCanvas(e.clientX, e.clientY);
+      const moved = Math.max(current.moved, Math.hypot(e.clientX - startX, e.clientY - startY));
+      current = { ...current, pointer, target: targetAt(pointer, exclude), moved };
+      setGesture(current);
+    };
+    const stop = (commit: boolean) => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key);
+      setGesture(null);
+      if (commit) finishGesture(current);
+    };
+    const up = () => stop(true);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') stop(false);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key);
+  };
+
+  const previewPath = useMemo((): Point[] => {
+    if (!gesture) return [];
+    if (gesture.kind === 'connect') {
+      const fromBounds = ctx.bounds(gesture.from.item);
+      if (!fromBounds) return [];
+      const targetBounds = gesture.target && ctx.bounds(gesture.target.item);
+      const to = targetBounds ? { bounds: targetBounds, side: gesture.target!.side } : { point: gesture.pointer };
+      return routePath({ from: { bounds: fromBounds, side: gesture.from.side }, to, route: 'elbow', obstacles: ctx.obstacles });
+    }
+    const item = project.items.find((other) => other.id === gesture.linkId);
+    if (!item?.link) return [];
+    const end = gesture.target ? asEnd(gesture.target) : { point: gesture.pointer };
+    return linkPath({ ...item, link: relink(item.link, gesture.end, end) }, ctx);
+  }, [gesture, ctx, project.items]);
+
+  const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx) : []), [selected, ctx, gesture]);
+  const hovered = !gesture && hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
+  const targetItem = gesture?.target ? project.items.find((item) => item.id === gesture.target!.item) : undefined;
+
+  const openLabelEditor = (item: Item) => {
+    const path = linkPath(item, ctx);
+    if (path.length < 2) return;
+    const [x, y] = pointAlong(path, 0.5);
+    setLabelEdit({ id: item.id, value: item.text?.content ?? '', x: originX + x * scale, y: originY + y * scale });
+  };
+
+  const commitLabel = (id: string, value: string) => {
+    const item = live.current.project.items.find((other) => other.id === id);
+    if (!item) return;
+    const content = value.trim();
+    if ((item.text?.content ?? '') === content) return;
+    updateItem(id, { text: content ? { ...(item.text ?? linkLabel('')), content } : undefined });
   };
 
   const onDrop = (event: DragEvent) => {
     const data = readLibraryDrag(event.dataTransfer);
     if (!data || scale === 0) return;
     event.preventDefault();
-    addItem(data.type, { center: toProjectPoint(event.clientX, event.clientY), iconName: data.iconName });
+    const [x, y] = toCanvas(event.clientX, event.clientY);
+    addItem(data.type, { center: { x, y }, iconName: data.iconName });
   };
 
   return (
@@ -79,6 +236,12 @@ export function EditorStage() {
           onMouseDown={(event) => {
             if (event.target === event.target.getStage()) select(null);
           }}
+          onMouseMove={(event) => {
+            if (gesture) return;
+            const id = itemAt(toCanvas(event.evt.clientX, event.evt.clientY))?.id ?? null;
+            if (id !== hoverId) setHoverId(id);
+          }}
+          onMouseLeave={() => setHoverId(null)}
         >
           <Layer>
             <Group x={originX} y={originY} scaleX={scale} scaleY={scale}>
@@ -106,6 +269,9 @@ export function EditorStage() {
                       }}
                       draggable={!item.link || ('point' in item.link.from && 'point' in item.link.to)}
                       onMouseDown={() => select(item.id)}
+                      onDblClick={() => {
+                        if (item.link) openLabelEditor(item);
+                      }}
                       onDragStart={() => {
                         setPlaying(false);
                         select(item.id);
@@ -133,7 +299,7 @@ export function EditorStage() {
                       }}
                     >
                       {hitPath ? (
-                        <Line points={hitPath} stroke="transparent" strokeWidth={1} hitStrokeWidth={14 / scale} />
+                        <Line points={hitPath} stroke="transparent" strokeWidth={1} hitStrokeWidth={px(HIT_BAND)} />
                       ) : (
                         <Rect {...hitBox} fill="transparent" />
                       )}
@@ -144,6 +310,83 @@ export function EditorStage() {
                   );
                 })}
               </Group>
+
+              {hovered &&
+                SIDES.map((side) => {
+                  const [x, y] = sidePoint(boundsOf(hovered), side);
+                  return (
+                    <Circle
+                      key={side}
+                      x={x}
+                      y={y}
+                      radius={px(DOT_RADIUS)}
+                      fill={ACCENT}
+                      stroke={DARK}
+                      strokeWidth={px(1.5)}
+                      onMouseEnter={(e) => setCursor(e, 'crosshair')}
+                      onMouseLeave={(e) => setCursor(e, 'default')}
+                      onMouseDown={(e) => {
+                        e.cancelBubble = true;
+                        runGesture({ kind: 'connect', from: { item: hovered.id, side }, pointer: [x, y], moved: 0 }, e.evt);
+                      }}
+                    />
+                  );
+                })}
+
+              {/* Drawn after the hover dots: an end handle sitting on an item's side wins over that item's dot. */}
+              {selectedPath.length >= 2 && (
+                <>
+                  <Line points={flatten(selectedPath)} stroke={ACCENT} strokeWidth={px(2)} opacity={0.7} lineCap="round" lineJoin="round" listening={false} />
+                  {(['from', 'to'] as const).map((end) => {
+                    const [x, y] = end === 'from' ? selectedPath[0] : selectedPath[selectedPath.length - 1];
+                    return (
+                      <Circle
+                        key={end}
+                        x={x}
+                        y={y}
+                        radius={px(HANDLE_RADIUS)}
+                        fill={DARK}
+                        stroke={ACCENT}
+                        strokeWidth={px(2)}
+                        onMouseEnter={(e) => setCursor(e, 'crosshair')}
+                        onMouseLeave={(e) => setCursor(e, 'default')}
+                        onMouseDown={(e) => {
+                          e.cancelBubble = true;
+                          runGesture({ kind: 'end', linkId: selected!.id, end, pointer: [x, y], moved: 0 }, e.evt);
+                        }}
+                      />
+                    );
+                  })}
+                </>
+              )}
+
+              {gesture && (
+                <Group listening={false}>
+                  {targetItem && (
+                    <>
+                      <Rect {...inflate(boundsOf(targetItem), px(6))} stroke={ACCENT} strokeWidth={px(2)} cornerRadius={px(8)} />
+                      {SIDES.map((side) => {
+                        const [x, y] = sidePoint(boundsOf(targetItem), side);
+                        const snapped = gesture.target?.side === side;
+                        return <Circle key={side} x={x} y={y} radius={px(snapped ? 8 : 5)} fill={snapped ? ACCENT : DARK} stroke={ACCENT} strokeWidth={px(1.5)} />;
+                      })}
+                    </>
+                  )}
+                  {previewPath.length >= 2 && (
+                    <Arrow
+                      points={flatten(previewPath)}
+                      stroke={ACCENT}
+                      fill={ACCENT}
+                      strokeWidth={px(2.5)}
+                      dash={[px(8), px(6)]}
+                      pointerLength={px(10)}
+                      pointerWidth={px(10)}
+                      lineCap="round"
+                      lineJoin="round"
+                    />
+                  )}
+                </Group>
+              )}
             </Group>
             <Transformer
               ref={transformerRef}
@@ -153,7 +396,7 @@ export function EditorStage() {
               rotateAnchorOffset={28}
               anchorSize={9}
               anchorStroke={ACCENT}
-              anchorFill="#111111"
+              anchorFill={DARK}
               borderStroke={ACCENT}
               boundBoxFunc={acceptBox}
               onMouseDown={(event) => {
@@ -162,6 +405,29 @@ export function EditorStage() {
             />
           </Layer>
         </Stage>
+      )}
+      {labelEdit && (
+        <input
+          className="label-editor"
+          style={{ left: labelEdit.x, top: labelEdit.y }}
+          autoFocus
+          value={labelEdit.value}
+          placeholder="Label"
+          aria-label="Line label"
+          onChange={(e) => setLabelEdit({ ...labelEdit, value: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              cancelLabel.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            if (!cancelLabel.current) commitLabel(labelEdit.id, labelEdit.value);
+            cancelLabel.current = false;
+            setLabelEdit(null);
+          }}
+        />
       )}
     </div>
   );
