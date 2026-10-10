@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL_HELP, levelAt, levelText, parseLevel, sameLevel, toSmooth, toSteps, warnColor } from './meter';
+import type { MeterLevel } from './types';
+import { LEVEL_HELP, levelAt, levelText, parseLevel, sameLevel, smoothLevel, toSmooth, toSteps, warnColor } from './meter';
 
 describe('levelAt', () => {
   it('fills smoothly over the settled length', () => {
@@ -88,11 +89,45 @@ describe('sameLevel, toSteps and toSmooth', () => {
   });
 
   it('switches between smooth and steps keeping the values', () => {
-    expect(toSteps({ from: 10, to: 90, over: 4 })).toEqual({ steps: [[0, 10], [4, 90]] });
-    expect(toSteps({ from: 10, to: 90 })).toEqual({ steps: [[0, 10], [3, 90]] });
-    expect(toSmooth({ steps: [[1, 20], [5, 95]] })).toEqual({ from: 0, to: 95, over: 5 });
-    expect(toSmooth({ steps: [[0, 30], [2, 60]] })).toEqual({ from: 30, to: 60, over: 2 });
-    expect(toSteps({ steps: [[1, 20]] })).toEqual({ steps: [[1, 20]] });
-    expect(toSmooth({ from: 1, to: 2 })).toEqual({ from: 1, to: 2 });
+    expect(toSteps({ from: 10, to: 90, over: 4 }, 7)).toEqual({ steps: [[0, 10], [4, 90]] });
+    expect(toSmooth({ steps: [[1, 20], [5, 95]] }, 7)).toEqual({ from: 0, to: 95, over: 5 });
+    expect(toSmooth({ steps: [[0, 30], [2, 60]] }, 7)).toEqual({ from: 30, to: 60, over: 2 });
+    expect(toSteps({ steps: [[1, 20]] }, 7)).toEqual({ steps: [[1, 20]] });
+    expect(toSmooth({ from: 1, to: 2 }, 7)).toEqual({ from: 1, to: 2 });
+  });
+
+  it('keeps "over the whole time on screen" through a round trip to steps', () => {
+    expect(toSteps({ from: 10, to: 90 }, 7.333)).toEqual({ steps: [[0, 10], [7.33, 90]] });
+    expect(toSmooth(toSteps({ from: 10, to: 90 }, 7.333), 7.333)).toEqual({ from: 10, to: 90 });
+  });
+
+  it('drops a fill time of zero instead of writing one', () => {
+    expect(toSmooth({ steps: [[0, 50]] }, 7)).toEqual({ from: 50, to: 50 });
+    expect(smoothLevel(0, 90, 0.004)).toEqual({ from: 0, to: 90 });
+    expect(smoothLevel(0, 90, 2.5)).toEqual({ from: 0, to: 90, over: 2.5 });
+  });
+
+  it('only produces levels that read back the same', () => {
+    const levels: MeterLevel[] = [
+      { from: 0, to: 90 },
+      { from: 0, to: 90, over: 0.004 },
+      { steps: [[0, 50]] },
+      { steps: [[1, 20], [3.333, 55]] },
+    ];
+    for (const length of [0, 0.004, 3, 7.333]) {
+      for (const level of levels) {
+        for (const made of [toSteps(level, length), toSmooth(level, length)]) {
+          expect(parseLevel(levelText(made)), JSON.stringify({ level, length, made })).toEqual(made);
+        }
+      }
+    }
+  });
+});
+
+describe('parseLevel guards what scene code can hold', () => {
+  it('rejects negative step times and times or fill times that round to nothing', () => {
+    expect(parseLevel([[-1, 50]])).toEqual({ error: "step times can't be negative" });
+    expect(parseLevel('1s 20%, 1.004s 30%')).toEqual({ error: 'step times must increase' });
+    expect(parseLevel('0% -> 90% 0.004s')).toEqual({ error: 'the fill time must be more than 0s' });
   });
 });

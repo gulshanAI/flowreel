@@ -44,8 +44,14 @@ const RANGE = { error: 'levels must be between 0% and 100%' };
 
 function smooth(from: number, to: number, over?: number): Parsed {
   if (outOfRange(from, to)) return RANGE;
-  if (over !== undefined && over <= 0) return { error: 'the fill time must be more than 0s' };
-  return over === undefined ? { from, to } : { from, to, over };
+  if (over !== undefined && round2(over) <= 0) return { error: 'the fill time must be more than 0s' };
+  return smoothLevel(from, to, over);
+}
+
+/** A smooth level as scene code can hold it: hundredths, and no fill time that rounds to nothing. */
+export function smoothLevel(from: number, to: number, over?: number): MeterLevel {
+  const time = over === undefined ? 0 : round2(over);
+  return time > 0 ? { from: round2(from), to: round2(to), over: time } : { from: round2(from), to: round2(to) };
 }
 
 function steps(items: unknown[]): Parsed {
@@ -57,6 +63,8 @@ function steps(items: unknown[]): Parsed {
     const match = typeof item === 'string' ? STEP.exec(item) : null;
     if (match) step = [Number(match[1]), Number(match[2])];
     if (!step) return shape(typeof item === 'string' ? item.trim() : item);
+    step = [round2(step[0]), round2(step[1])];
+    if (step[0] < 0) return { error: "step times can't be negative" };
     if (outOfRange(step[1])) return RANGE;
     if (out.length && step[0] <= out[out.length - 1][0]) return { error: 'step times must increase' };
     out.push(step);
@@ -95,16 +103,32 @@ export function sameLevel(a: MeterLevel, b: MeterLevel): boolean {
   return near(a.from, b.from) && near(a.to, b.to) && (a.over === undefined || near(a.over, b.over!));
 }
 
-/** The same fill as steps (a smooth level without its own time spans 3 s). */
-export function toSteps(level: MeterLevel): MeterLevel {
-  if ('steps' in level) return level;
-  return { steps: [[0, level.from], [level.over ?? 3, level.to]] };
+/** Steps rounded to hundredths, keeping only times that still increase. */
+function cleanSteps(steps: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [t, v] of steps) {
+    const step: [number, number] = [Math.max(0, round2(t)), round2(v)];
+    if (!out.length || step[0] > out[out.length - 1][0]) out.push(step);
+  }
+  return out;
+}
+
+/**
+ * The same fill as steps. A smooth level without its own time fills over `length`, the time the meter
+ * is fully on screen, so switching back with the same length restores it.
+ */
+export function toSteps(level: MeterLevel, length: number): MeterLevel {
+  if ('steps' in level) return { steps: cleanSteps(level.steps) };
+  const end = round2(level.over ?? length);
+  return { steps: cleanSteps([[0, level.from], [end > 0 ? end : 1, level.to]]) };
 }
 
 /** The same fill as a smooth level, from the first value (or empty) to the last, over the steps' time. */
-export function toSmooth(level: MeterLevel): MeterLevel {
-  if (!('steps' in level)) return level;
-  const first = level.steps[0];
-  const last = level.steps[level.steps.length - 1];
-  return { from: first[0] === 0 ? first[1] : 0, to: last[1], over: last[0] };
+export function toSmooth(level: MeterLevel, length: number): MeterLevel {
+  if (!('steps' in level)) return smoothLevel(level.from, level.to, level.over);
+  const steps = cleanSteps(level.steps);
+  const first = steps[0];
+  const last = steps[steps.length - 1];
+  const over = Math.abs(last[0] - round2(length)) < 0.005 ? undefined : last[0];
+  return smoothLevel(first[0] === 0 ? first[1] : 0, last[1], over);
 }

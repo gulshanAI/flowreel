@@ -3,7 +3,8 @@ import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd,
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
 import { defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
-import { levelText, parseLevel, toSmooth, toSteps } from '../model/meter';
+import { levelText, parseLevel, smoothLevel, toSmooth, toSteps } from '../model/meter';
+import { settledLength } from '../engine/resolveItem';
 import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
@@ -409,7 +410,7 @@ function MeterSection({ item, update }: { item: Item; update: (patch: Partial<It
         options={LEVEL_MODES}
         onChange={(mode) => {
           setError(null);
-          setMeter({ level: mode === 'steps' ? toSteps(level) : toSmooth(level) });
+          setMeter({ level: mode === 'steps' ? toSteps(level, settledLength(item)) : toSmooth(level, settledLength(item)) });
         }}
       />
       {'steps' in level ? (
@@ -429,15 +430,15 @@ function MeterSection({ item, update }: { item: Item; update: (patch: Partial<It
         </label>
       ) : (
         <div className="grid2">
-          <NumberField label="From" value={level.from} min={0} max={100} suffix="%" onChange={(from) => setMeter({ level: { ...level, from } })} />
-          <NumberField label="To" value={level.to} min={0} max={100} suffix="%" onChange={(to) => setMeter({ level: { ...level, to } })} />
+          <NumberField label="From" value={level.from} min={0} max={100} suffix="%" onChange={(from) => setMeter({ level: smoothLevel(from, level.to, level.over) })} />
+          <NumberField label="To" value={level.to} min={0} max={100} suffix="%" onChange={(to) => setMeter({ level: smoothLevel(level.from, to, level.over) })} />
           <NumberField
             label="Over"
             value={level.over ?? 0}
             min={0}
             step={0.1}
             suffix="s"
-            onChange={(over) => setMeter({ level: over > 0 ? { from: level.from, to: level.to, over } : { from: level.from, to: level.to } })}
+            onChange={(over) => setMeter({ level: smoothLevel(level.from, level.to, over) })}
           />
         </div>
       )}
