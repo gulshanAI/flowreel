@@ -1,4 +1,4 @@
-export type ItemType = 'rect' | 'circle' | 'line' | 'arrow' | 'text' | 'icon';
+export type ItemType = 'rect' | 'circle' | 'line' | 'arrow' | 'text' | 'icon' | 'meter';
 
 export type AnimType =
   | 'none'
@@ -66,6 +66,17 @@ export interface Link {
   flow?: Flow;
 }
 
+/** How full a meter is over time: smooth from one percentage to another, or steps that ease between values. */
+export type MeterLevel = { from: number; to: number; over?: number } | { steps: [number, number][] };
+
+/** A labelled bar that fills up: the level, warning colours, the live percentage and the bar colour. */
+export interface Meter {
+  level: MeterLevel;
+  warn: boolean;
+  percent: boolean;
+  color: string;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -82,6 +93,8 @@ export interface Item {
   text?: TextProps;
   /** Required for 'icon'. */
   icon?: { name: string };
+  /** Required for 'meter'. */
+  meter?: Meter;
   /** Lines and arrows: their ends and look (their box fields are unused). */
   link?: Link;
   start: number;

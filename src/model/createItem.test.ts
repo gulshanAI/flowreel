@@ -78,4 +78,12 @@ describe('fitTextBox', () => {
     expect(multi.width).toBe(4 * 64 * 0.5 + 2);
     expect(multi.height).toBe(Math.ceil(2 * 64 * 1.2));
   });
+
+  it('creates a meter with a label, a level and the accent bar', () => {
+    const meter = createItem('meter', base);
+    expect(meter).toMatchObject({ id: 'meter1', type: 'meter', width: 560, height: 96, x: 260, y: 912 });
+    expect(meter.text).toMatchObject({ content: 'Memory', fontSize: 28, fontWeight: 500 });
+    expect(meter.meter).toEqual({ level: { from: 0, to: 100 }, warn: false, percent: true, color: '#f5a524' });
+    expect(meter.style).toMatchObject({ fill: '#161618', stroke: '#2c2c31', strokeWidth: 2 });
+  });
 });

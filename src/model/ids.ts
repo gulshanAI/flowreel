@@ -10,6 +10,7 @@ const BASES: Record<ItemType, string> = {
   arrow: 'arrow',
   text: 'text',
   icon: 'icon',
+  meter: 'meter',
 };
 
 /** Base for new ids: the scene-code kind name, or the icon's own name for icons. */

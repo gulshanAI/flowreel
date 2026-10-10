@@ -349,6 +349,7 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
     }
     case 'box':
     case 'circle':
+    case 'meter':
       item.label = value === null || value === undefined || typeof value === 'boolean' || value === '' ? null : r.text(value, path);
       break;
     case 'icon': {

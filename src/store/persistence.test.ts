@@ -98,4 +98,27 @@ describe('persistence', () => {
     storage.setItem(STORAGE_KEY, JSON.stringify(project));
     expect(loadProject(storage)).not.toBeNull();
   });
+
+  it('round-trips meters and flowing arrows', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const meter = createItem('meter', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [meter] });
+    project.items.push(
+      { ...meter, meter: { ...meter.meter!, level: { steps: [[1, 20], [3, 80]] } } },
+      { ...arrow, link: { ...arrow.link!, flow: { dots: 8, speed: 360, color: '#f5a524' } } },
+    );
+    saveProject(project, storage);
+    expect(loadProject(storage)).toEqual(project);
+  });
+
+  it('rejects a meter without its level, and a broken flow', () => {
+    const storage = memoryStorage();
+    const meter = createItem('meter', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultProject(), items: [{ ...meter, meter: { ...meter.meter, level: 'full' } }] }));
+    expect(loadProject(storage)).toBeNull();
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultProject(), items: [{ ...arrow, link: { ...arrow.link, flow: { dots: 'many' } } }] }));
+    expect(loadProject(storage)).toBeNull();
+  });
 });

@@ -2,7 +2,7 @@ import type { Project } from '../model/types';
 
 export const STORAGE_KEY = 'motion-poc:project';
 
-const ITEM_TYPES = new Set(['rect', 'circle', 'line', 'arrow', 'text', 'icon']);
+const ITEM_TYPES = new Set(['rect', 'circle', 'line', 'arrow', 'text', 'icon', 'meter']);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
 
@@ -36,6 +36,19 @@ const ROUTE_NAMES = new Set(['elbow', 'curve', 'straight']);
 const HEAD_NAMES = new Set(['end', 'start', 'both', 'none']);
 const isPoint = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumber);
 
+const isPair = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumber);
+
+function isMeterLevel(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if ('steps' in value) return Array.isArray(value.steps) && value.steps.length > 0 && value.steps.every(isPair);
+  return isNumber(value.from) && isNumber(value.to) && (value.over === undefined || isNumber(value.over));
+}
+
+const isMeter = (value: unknown) =>
+  isObject(value) && isMeterLevel(value.level) && typeof value.warn === 'boolean' && typeof value.percent === 'boolean' && isString(value.color);
+
+const isFlow = (value: unknown) => isObject(value) && isNumber(value.dots) && isNumber(value.speed) && isString(value.color);
+
 /** `connect` from saves made before links (converted on load). */
 function isLegacyConnection(value: unknown): boolean {
   return (
@@ -59,7 +72,8 @@ function isLink(value: unknown): boolean {
     isLinkEnd(value.to) &&
     ROUTE_NAMES.has(value.route as string) &&
     typeof value.dash === 'boolean' &&
-    HEAD_NAMES.has(value.heads as string)
+    HEAD_NAMES.has(value.heads as string) &&
+    (value.flow === undefined || isFlow(value.flow))
   );
 }
 
@@ -76,7 +90,8 @@ function isItemLike(value: unknown): boolean {
     (value.connect === undefined || isLegacyConnection(value.connect)) &&
     (value.link === undefined || isLink(value.link)) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
-    (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name)))
+    (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
+    (value.type !== 'meter' || isMeter(value.meter))
   );
 }
 

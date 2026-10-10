@@ -25,6 +25,9 @@ export const PALETTE = {
   accent: '#f5a524',
 };
 
+/** Warning colours of a meter: fine, high (from 70 %), full (from 90 %). */
+export const WARN_COLORS = { ok: '#22c55e', high: '#f5a524', full: '#ef4444' };
+
 export const COMMON_ANIMS: AnimType[] = [
   'none',
   'fade',

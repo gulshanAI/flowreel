@@ -1,6 +1,6 @@
 import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Point, Route, Side, TextProps } from '../model/types';
 
-export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow'] as const;
+export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const KIND_TYPE: Record<Kind, ItemType> = {
@@ -10,6 +10,7 @@ export const KIND_TYPE: Record<Kind, ItemType> = {
   icon: 'icon',
   line: 'line',
   arrow: 'arrow',
+  meter: 'meter',
 };
 
 export const TYPE_KIND: Record<ItemType, Kind> = {
@@ -19,6 +20,7 @@ export const TYPE_KIND: Record<ItemType, Kind> = {
   icon: 'icon',
   line: 'line',
   arrow: 'arrow',
+  meter: 'meter',
 };
 
 export const PLACEMENTS = ['below', 'above', 'leftOf', 'rightOf'] as const;
@@ -126,6 +128,7 @@ export const KEYS_FOR: Record<Kind, readonly string[]> = {
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness'],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
+  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent'],
 };
 
 export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];

@@ -7,4 +7,5 @@ export const TYPE_ICON: Record<ItemType, string> = {
   arrow: 'move-right',
   text: 'type',
   icon: 'image',
+  meter: 'gauge',
 };

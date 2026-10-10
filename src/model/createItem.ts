@@ -1,4 +1,4 @@
-import type { Item, ItemType, TextProps } from './types';
+import type { Item, ItemType, Meter, TextProps } from './types';
 import { DEFAULT_ITEM_LENGTH, MIN_ITEM_LENGTH, PALETTE } from './defaults';
 import { fitTextBox, type MeasureText } from './textFit';
 import { clamp, round2 } from './math';
@@ -12,6 +12,7 @@ const SIZES: Record<ItemType, [number, number]> = {
   arrow: [320, 24],
   text: [400, 80],
   icon: [160, 160],
+  meter: [560, 96],
 };
 
 export interface CreateItemOptions {
@@ -51,11 +52,20 @@ export function linkLabel(content: string, fontSize = LINK_LABEL_SIZE): TextProp
   return { ...defaultLabel(), content, fontSize };
 }
 
+/** Default size of a meter's label. */
+export const METER_LABEL_SIZE = 28;
+
+export function meterLabel(content: string, fontSize = METER_LABEL_SIZE): TextProps {
+  return { ...defaultLabel(), content, fontSize };
+}
+
+export const defaultMeter = (): Meter => ({ level: { from: 0, to: 100 }, warn: false, percent: true, color: PALETTE.accent });
+
 export function createItem(type: ItemType, opts: CreateItemOptions): Item {
   const [width, height] = SIZES[type];
   const id = uniqueId(idBase(type, opts.iconName), new Set(opts.existing.map((item) => item.id)));
   const isStroke = type === 'line' || type === 'arrow' || type === 'icon';
-  const isShape = type === 'rect' || type === 'circle';
+  const isShape = type === 'rect' || type === 'circle' || type === 'meter';
   const item: Item = {
     id,
     type,
@@ -92,5 +102,9 @@ export function createItem(type: ItemType, opts: CreateItemOptions): Item {
     item.link = { from: { point: [x - width / 2, y] }, to: { point: [x + width / 2, y] }, route: 'straight', dash: false, heads: defaultHeads(type) };
   }
   if (type === 'icon') item.icon = { name: opts.iconName ?? 'database' };
+  if (type === 'meter') {
+    item.text = meterLabel('Memory');
+    item.meter = defaultMeter();
+  }
   return item;
 }
