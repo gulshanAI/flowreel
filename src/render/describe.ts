@@ -2,6 +2,7 @@ import type { Item, TextProps } from '../model/types';
 import type { Resolved } from '../engine/resolveItem';
 import { FONT_FAMILY, LINE_HEIGHT, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
+import { connectorPoints, partialPolyline, polylineBox, type Bounds } from './connectors';
 
 export type NodeKind = 'Rect' | 'Ellipse' | 'Line' | 'Arrow' | 'Text' | 'Image';
 
@@ -26,6 +27,8 @@ export interface ItemDesc {
   group: GroupDesc;
   /** In the group's local coordinates: the item box spans 0..width, 0..height. */
   children: NodeDesc[];
+  /** Hit area in the group's local coordinates; also the selection box in the editor. */
+  hitBox: { x: number; y: number; width: number; height: number };
 }
 
 export type IconLookup = (
@@ -34,6 +37,11 @@ export type IconLookup = (
   strokeWidth: number,
   size: number,
 ) => CanvasImageSource | undefined;
+
+/** Rest-pose bounds of other items, for connected lines and arrows. */
+export type BoundsLookup = (id: string) => Bounds | undefined;
+
+const CONNECTOR_HIT_PADDING = 12;
 
 /** Icons are rasterized in 32 px steps so resizing doesn't re-render them on every pixel. */
 export function iconRenderSize(item: Pick<Item, 'width' | 'height'>): number {
@@ -73,7 +81,45 @@ function textNode(text: TextProps, box: TextBox): NodeDesc {
   };
 }
 
-export function describeItem(item: Item, r: Resolved, getIcon: IconLookup): ItemDesc {
+function lineNode(item: Item, points: number[]): NodeDesc {
+  const { stroke, strokeWidth } = item.style;
+  const config: Record<string, unknown> = { points, stroke, strokeWidth, lineCap: 'round', lineJoin: 'round' };
+  if (item.type === 'arrow') {
+    const head = strokeWidth * 3 + 6;
+    Object.assign(config, { fill: stroke, pointerLength: head, pointerWidth: head });
+  }
+  return { kind: item.type === 'arrow' ? 'Arrow' : 'Line', config };
+}
+
+/** Connected lines and arrows draw in canvas coordinates between their items. */
+function describeConnector(item: Item, r: Resolved, getBounds: BoundsLookup): ItemDesc {
+  const { from, to, route } = item.connect!;
+  const fromBounds = getBounds(from);
+  const toBounds = getBounds(to);
+  const path = fromBounds && toBounds ? connectorPoints(fromBounds, toBounds, route) : [];
+  const box = polylineBox(path);
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const points = partialPolyline(path, clamp(r.drawProgress, 0, 1));
+  const pad = CONNECTOR_HIT_PADDING;
+  return {
+    group: {
+      x: cx + r.dx,
+      y: cy + r.dy,
+      offsetX: cx,
+      offsetY: cy,
+      rotation: 0,
+      scaleX: r.scale,
+      scaleY: r.scale,
+      opacity: clamp(item.opacity * r.opacity, 0, 1),
+    },
+    children: points.length >= 4 ? [lineNode(item, points)] : [],
+    hitBox: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
+  };
+}
+
+export function describeItem(item: Item, r: Resolved, getIcon: IconLookup, getBounds: BoundsLookup = () => undefined): ItemDesc {
+  if (item.connect) return describeConnector(item, r, getBounds);
   const { width: w, height: h } = item;
   const { fill, stroke, strokeWidth, cornerRadius } = item.style;
   const group: GroupDesc = {
@@ -111,19 +157,7 @@ export function describeItem(item: Item, r: Resolved, getIcon: IconLookup): Item
     case 'line':
     case 'arrow': {
       const length = w * clamp(r.drawProgress, 0, 1);
-      if (length <= 0) break;
-      const config: Record<string, unknown> = {
-        points: [0, h / 2, length, h / 2],
-        stroke,
-        strokeWidth,
-        lineCap: 'round',
-        lineJoin: 'round',
-      };
-      if (item.type === 'arrow') {
-        const head = strokeWidth * 3 + 6;
-        Object.assign(config, { fill: stroke, pointerLength: head, pointerWidth: head });
-      }
-      children.push({ kind: item.type === 'arrow' ? 'Arrow' : 'Line', config });
+      if (length > 0) children.push(lineNode(item, [0, h / 2, length, h / 2]));
       break;
     }
     case 'text': {
@@ -157,5 +191,5 @@ export function describeItem(item: Item, r: Resolved, getIcon: IconLookup): Item
       break;
     }
   }
-  return { group, children };
+  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h } };
 }

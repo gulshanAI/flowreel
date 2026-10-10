@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { describeItem, iconRenderSize, type IconLookup } from './describe';
+import { describeItem, iconRenderSize, type BoundsLookup, type IconLookup } from './describe';
+import type { Bounds } from './connectors';
 import { REST } from '../engine/resolveItem';
 import { createItem, defaultLabel } from '../model/createItem';
 import type { Item, ItemType } from '../model/types';
@@ -98,5 +99,45 @@ describe('describeItem icons', () => {
 
   it('rounds the render size up to 32 px buckets', () => {
     expect(iconRenderSize({ width: 100, height: 60 })).toBe(128);
+  });
+});
+
+describe('describeItem connectors', () => {
+  const boxes: Record<string, Bounds> = {
+    a: { x: 0, y: 0, width: 100, height: 50, round: false },
+    b: { x: 300, y: 0, width: 100, height: 50, round: false },
+  };
+  const lookup: BoundsLookup = (id) => boxes[id];
+  const connector = (to = 'b') => make('arrow', { connect: { from: 'a', to, route: 'straight' } });
+
+  it('draws from item to item', () => {
+    expect(describeItem(connector(), REST, noIcons, lookup).children[0]).toMatchObject({
+      kind: 'Arrow',
+      config: { points: [114, 25, 286, 25] },
+    });
+  });
+
+  it('pivots about the middle of its path', () => {
+    const { group } = describeItem(connector(), { ...REST, dy: 10 }, noIcons, lookup);
+    expect(group).toMatchObject({ x: 200, y: 35, offsetX: 200, offsetY: 25, rotation: 0 });
+  });
+
+  it('draws along the path with draw progress', () => {
+    const { children } = describeItem(connector(), { ...REST, drawProgress: 0.5 }, noIcons, lookup);
+    expect(children[0].config.points).toEqual([114, 25, 200, 25]);
+  });
+
+  it('draws nothing when an end is missing', () => {
+    expect(describeItem(connector('gone'), REST, noIcons, lookup).children).toEqual([]);
+  });
+
+  it('pads its hit box around the path', () => {
+    expect(describeItem(connector(), REST, noIcons, lookup).hitBox).toEqual({ x: 102, y: 13, width: 196, height: 24 });
+  });
+});
+
+describe('describeItem hit box', () => {
+  it('is the item box for placed items', () => {
+    expect(describeItem(make('rect', { width: 100, height: 50 }), REST, noIcons).hitBox).toEqual({ x: 0, y: 0, width: 100, height: 50 });
   });
 });
