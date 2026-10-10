@@ -4,7 +4,7 @@ import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
 import { describeItem, drawContext, linkPath } from '../render/describe';
-import { boundsOf, contains, inflate, sidePoint, SIDES } from '../render/geometry';
+import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
@@ -23,9 +23,11 @@ const ACCENT = '#f5a524';
 const DARK = '#111111';
 // Screen pixels; divided by the zoom so they look the same at any canvas size.
 const DOT_RADIUS = 6;
+/** Dots sit this far outside each side, clear of the transformer's resize handles on the side. */
+const DOT_OFFSET = 14;
 const HANDLE_RADIUS = 7;
 const SNAP_DISTANCE = 18;
-const HOVER_MARGIN = 14;
+const HOVER_MARGIN = DOT_OFFSET + DOT_RADIUS + 4;
 const HIT_BAND = 14;
 const MIN_DRAG = 3;
 const MIN_CREATE_DRAG = 30;
@@ -78,7 +80,12 @@ export function EditorStage() {
   /** Screen pixels in canvas units. */
   const px = (screen: number) => screen / scale;
 
-  const ctx = useMemo(() => drawContext(project, getIconImage), [project]);
+  // While an item is dragged, its arrows re-route from where it is now; the store changes once, on release.
+  const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
+  const ctx = useMemo(() => {
+    const items = moving ? project.items.map((item) => (item.id === moving.id ? { ...item, x: moving.x, y: moving.y } : item)) : project.items;
+    return drawContext({ ...project, items }, getIconImage);
+  }, [project, moving]);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [labelEdit, setLabelEdit] = useState<{ id: string; value: string; x: number; y: number } | null>(null);
@@ -138,6 +145,9 @@ export function EditorStage() {
     }
     const item = live.current.project.items.find((other) => other.id === g.linkId);
     if (!item?.link) return;
+    const other = g.end === 'from' ? item.link.to : item.link.from;
+    // Both ends on one item is refused: dropping on the other end's item changes nothing.
+    if (!g.target && 'item' in other && itemAt(g.pointer)?.id === other.item) return;
     updateItem(item.id, { link: relink(item.link, g.end, g.target ? asEnd(g.target) : { point: roundPoint(g.pointer) }) });
   };
 
@@ -194,7 +204,7 @@ export function EditorStage() {
   }, [gesture, ctx, project.items]);
 
   const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx) : []), [selected, ctx, gesture]);
-  const hovered = !gesture && hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
+  const hovered = !gesture && !moving && hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
   const targetItem = gesture?.target ? project.items.find((item) => item.id === gesture.target!.item) : undefined;
 
   const openLabelEditor = (item: Item) => {
@@ -237,7 +247,7 @@ export function EditorStage() {
             if (event.target === event.target.getStage()) select(null);
           }}
           onMouseMove={(event) => {
-            if (gesture) return;
+            if (gesture || moving) return;
             const id = itemAt(toCanvas(event.evt.clientX, event.evt.clientY))?.id ?? null;
             if (id !== hoverId) setHoverId(id);
           }}
@@ -274,9 +284,16 @@ export function EditorStage() {
                       }}
                       onDragStart={() => {
                         setPlaying(false);
+                        setHoverId(null);
                         select(item.id);
                       }}
+                      onDragMove={(event) => {
+                        if (item.link) return;
+                        const { x, y } = dragPatch(item, resolved, event.target.x(), event.target.y());
+                        setMoving({ id: item.id, x: x!, y: y! });
+                      }}
                       onDragEnd={(event) => {
+                        setMoving(null);
                         if (item.link) {
                           updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
                           return;
@@ -314,11 +331,12 @@ export function EditorStage() {
               {hovered &&
                 SIDES.map((side) => {
                   const [x, y] = sidePoint(boundsOf(hovered), side);
+                  const [nx, ny] = NORMAL[side];
                   return (
                     <Circle
                       key={side}
-                      x={x}
-                      y={y}
+                      x={x + nx * px(DOT_OFFSET)}
+                      y={y + ny * px(DOT_OFFSET)}
                       radius={px(DOT_RADIUS)}
                       fill={ACCENT}
                       stroke={DARK}
