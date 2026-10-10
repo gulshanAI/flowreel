@@ -1,8 +1,9 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
 import type { Anim, Item, ItemType, Link, LinkEnd, Point, Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
-import { createItem, defaultLabel, LINK_LABEL_SIZE } from '../model/createItem';
-import { defaultHeads, defaultRoute } from '../model/links';
+import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
+import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
+import { levelText } from '../model/meter';
 import { round2 } from '../model/math';
 import { CANVAS_PRESETS, DEFAULT_EASING, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { sameAnim } from './compare';
@@ -61,11 +62,12 @@ export function defaultsFor(type: ItemType): Item {
 function styleValues(item: Item, d: Item): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   const { style } = item;
-  if (item.type === 'rect' || item.type === 'circle') {
+  if (item.type === 'rect' || item.type === 'circle' || item.type === 'meter') {
     if (style.fill !== d.style.fill) value.fill = colorValue(style.fill);
     if (style.stroke !== d.style.stroke) value.border = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.borderWidth = round2(style.strokeWidth);
     if (item.type === 'rect' && style.cornerRadius !== d.style.cornerRadius) value.radius = round2(style.cornerRadius);
+    if (item.meter && item.meter.color !== PALETTE.accent) value.color = colorValue(item.meter.color);
   } else if (item.type !== 'text') {
     if (style.stroke !== d.style.stroke) value.color = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.thickness = round2(style.strokeWidth);
@@ -75,7 +77,7 @@ function styleValues(item: Item, d: Item): Record<string, unknown> {
 
 function textValues(item: Item): Record<string, unknown> {
   const text = item.text;
-  if (!text || item.link || (item.type !== 'text' && !text.content)) return {};
+  if (!text || item.link || item.meter || (item.type !== 'text' && !text.content)) return {};
   const base = item.type === 'text' ? defaultsFor('text').text! : defaultLabel();
   const value: Record<string, unknown> = {};
   if (text.color !== base.color) value.color = colorValue(text.color);
@@ -89,12 +91,29 @@ function textValues(item: Item): Record<string, unknown> {
   return value;
 }
 
+/** A meter's label size, level and switches, only where they differ from the defaults (the level is always written). */
+function meterValues(item: Item): Record<string, unknown> {
+  const meter = item.meter;
+  if (!meter) return {};
+  const value: Record<string, unknown> = {};
+  if (item.text?.content && item.text.fontSize !== METER_LABEL_SIZE) value.fontSize = round2(item.text.fontSize);
+  value.level = levelText(meter.level);
+  if (meter.warn) value.warn = true;
+  if (!meter.percent) value.percent = false;
+  return value;
+}
+
 /** Look keys of a line or arrow, only where they differ from the defaults. */
 function linkValues(item: Item, link: Link): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   if (link.route !== defaultRoute(link.from, link.to)) value.route = link.route;
   if (link.dash) value.dash = true;
   if (link.heads !== defaultHeads(item.type)) value.heads = link.heads;
+  if (link.flow) {
+    value.flow = link.flow.dots;
+    if (link.flow.speed !== FLOW_SPEED) value.flowSpeed = round2(link.flow.speed);
+    if (link.flow.color !== PALETTE.accent) value.flowColor = colorValue(link.flow.color);
+  }
   if (item.text?.content) {
     value.label = item.text.content;
     if (item.text.fontSize !== LINK_LABEL_SIZE) value.fontSize = round2(item.text.fontSize);
@@ -118,7 +137,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), textValues(item));
+  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item));
   value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);

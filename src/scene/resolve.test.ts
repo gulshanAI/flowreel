@@ -259,3 +259,27 @@ describe('sceneToProject', () => {
   });
 });
 
+describe('resolveScene: flows and meters', () => {
+  it('builds flows with defaults', () => {
+    const { project } = load('items:\n  - id: a\n    box: a\n  - id: b\n    box: b\n    at: [540, 1500]\n  - arrow: a -> b\n    flow: 6\n');
+    expect(project!.items[2].link!.flow).toEqual({ dots: 6, speed: 360, color: '#f5a524' });
+    const off = load('items:\n  - id: a\n    box: a\n  - id: b\n    box: b\n    at: [540, 1500]\n  - arrow: a -> b\n    flow: 0\n');
+    expect(off.project!.items[2].link!.flow).toBeUndefined();
+  });
+
+  it('builds a meter: label, level, bar colour, track style', () => {
+    const { project, problems } = load('items:\n  - id: ram\n    meter: RAM\n    level: 72%\n    color: "#38bdf8"\n    fill: "#000000"\n    fontSize: 32\n');
+    expect(problems).toEqual([]);
+    const ram = project!.items[0];
+    expect(ram).toMatchObject({ type: 'meter', width: 560, height: 96, x: 260, y: 912 });
+    expect(ram.text).toMatchObject({ content: 'RAM', fontSize: 32, color: '#f4f4f5' });
+    expect(ram.meter).toEqual({ level: { from: 72, to: 72 }, warn: false, percent: true, color: '#38bdf8' });
+    expect(ram.style.fill).toBe('#000000');
+    expect(load('items:\n  - meter: ""\n').project!.items[0].text).toBeUndefined();
+  });
+
+  it('places items next to a meter and connects arrows to it', () => {
+    const { problems } = load('items:\n  - id: ram\n    meter: RAM\n  - id: note\n    text: full\n    below: ram\n  - arrow: note -> ram\n');
+    expect(problems).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
-import type { Anim, Item, Link, LinkEnd, Project, TextProps } from '../model/types';
+import type { Anim, Flow, Item, Link, LinkEnd, Meter, Project, TextProps } from '../model/types';
+import { sameLevel } from '../model/meter';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
 export const near = (a: number, b: number, tolerance = 0.05): boolean => Math.abs(a - b) <= tolerance;
@@ -13,9 +14,26 @@ export function sameEnd(a: LinkEnd, b: LinkEnd): boolean {
   return 'point' in b && near(a.point[0], b.point[0]) && near(a.point[1], b.point[1]);
 }
 
+export function sameFlow(a?: Flow, b?: Flow): boolean {
+  if (!a || !b) return !a && !b;
+  return a.dots === b.dots && near(a.speed, b.speed) && a.color === b.color;
+}
+
 export function sameLink(a?: Link, b?: Link): boolean {
   if (!a || !b) return !a && !b;
-  return sameEnd(a.from, b.from) && sameEnd(a.to, b.to) && a.route === b.route && a.dash === b.dash && a.heads === b.heads;
+  return (
+    sameEnd(a.from, b.from) &&
+    sameEnd(a.to, b.to) &&
+    a.route === b.route &&
+    a.dash === b.dash &&
+    a.heads === b.heads &&
+    sameFlow(a.flow, b.flow)
+  );
+}
+
+export function sameMeter(a?: Meter, b?: Meter): boolean {
+  if (!a || !b) return !a && !b;
+  return sameLevel(a.level, b.level) && a.warn === b.warn && a.percent === b.percent && a.color === b.color;
 }
 
 export function sameGeometry(a: Item, b: Item): boolean {
@@ -54,6 +72,7 @@ export function sameItem(a: Item, b: Item): boolean {
     near(a.style.cornerRadius, b.style.cornerRadius) &&
     sameText(a.text, b.text, a.type === 'text') &&
     a.icon?.name === b.icon?.name &&
+    sameMeter(a.meter, b.meter) &&
     near(a.start, b.start, 0.005) &&
     near(a.end, b.end, 0.005) &&
     sameAnim(a.animIn, b.animIn) &&

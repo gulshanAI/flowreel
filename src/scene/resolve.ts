@@ -1,9 +1,9 @@
 import type { Anim, AnimType, Item, Project, TextProps } from '../model/types';
-import { COMMON_ANIMS, defaultProject, inAnimsFor } from '../model/defaults';
-import { createItem, defaultLabel, linkLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
+import { COMMON_ANIMS, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
 import { fitTextBox, type MeasureText } from '../model/textFit';
 import { idBase, uniqueId } from '../model/ids';
-import { defaultHeads, defaultRoute } from '../model/links';
+import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
 import { phaseDurations } from '../engine/resolveItem';
 import {
@@ -74,6 +74,16 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
     item.text = text;
   } else if (type === 'rect' || type === 'circle') {
     item.text = s.label ? { ...defaultLabel(), ...labelStyle(s), content: s.label } : undefined;
+  } else if (type === 'meter') {
+    // A meter's `color` is its bar; the label only takes a size.
+    item.text = s.label ? meterLabel(s.label, s.fontSize) : undefined;
+    item.meter = {
+      ...item.meter!,
+      ...(s.level && { level: s.level }),
+      ...(s.warn !== undefined && { warn: s.warn }),
+      ...(s.percent !== undefined && { percent: s.percent }),
+      ...(s.color !== undefined && { color: s.color }),
+    };
   }
   if (s.icon) item.icon = { name: s.icon };
   if (s.link) {
@@ -83,6 +93,7 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
       route: s.route ?? defaultRoute(s.link.from, s.link.to),
       dash: s.dash ?? false,
       heads: s.heads ?? defaultHeads(type),
+      ...(s.flow ? { flow: { dots: s.flow, speed: s.flowSpeed ?? FLOW_SPEED, color: s.flowColor ?? PALETTE.accent } } : {}),
     };
   }
   if ((type === 'line' || type === 'arrow') && s.label) item.text = linkLabel(s.label, s.fontSize);

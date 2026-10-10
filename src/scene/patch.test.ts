@@ -148,6 +148,35 @@ describe('patchScene', () => {
     expect(out).toContain('label: lookup');
   });
 
+  it('writes flow changes and removes them again', () => {
+    const on = patched(edit(load(SCENE), 'arrow1', (item) => ({ ...item, link: { ...item.link!, flow: { dots: 8, speed: 360, color: '#f5a524' } } })));
+    expect(on).toContain('flow: 8');
+    expect(on).not.toContain('flowSpeed');
+    expect(on).toContain('# main store');
+    const faster = patched(edit(load(on), 'arrow1', (item) => ({ ...item, link: { ...item.link!, flow: { ...item.link!.flow!, speed: 600, color: '#22c55e' } } })), on);
+    expect(faster).toContain('flowSpeed: 600');
+    expect(faster).toContain('flowColor: "#22c55e"');
+    const off = patched(edit(load(faster), 'arrow1', (item) => ({ ...item, link: { ...item.link!, flow: undefined } })), faster);
+    expect(off).not.toMatch(/flow/);
+  });
+
+  it('writes meter changes and keeps comments', () => {
+    const text = 'items:\n  - id: ram # memory\n    meter: RAM\n    level: 0% -> 90% # fills up\n';
+    const out = patched(
+      edit(load(text), 'ram', (item) => ({ ...item, meter: { ...item.meter!, level: { from: 0, to: 95, over: 4 }, warn: true, percent: false, color: '#38bdf8' }, text: { ...item.text!, content: 'Heap', fontSize: 34 } })),
+      text,
+    );
+    expect(out).toContain('level: 0% -> 95% 4s # fills up');
+    expect(out).toContain('id: ram # memory');
+    expect(out).toContain('meter: Heap');
+    expect(out).toContain('warn: true');
+    expect(out).toContain('percent: false');
+    expect(out).toContain('color: "#38bdf8"');
+    expect(out).toContain('fontSize: 34');
+    const back = patched(edit(load(out), 'ram', (item) => ({ ...item, meter: { ...item.meter!, warn: false, percent: true, color: '#f5a524' } })), out);
+    expect(back).not.toMatch(/warn|percent|color/);
+  });
+
   it('moves free ends', () => {
     const text = 'items:\n  - id: f\n    arrow: [[100, 1700], [400, 1700]]\n';
     const out = patched(edit(load(text), 'f', (item) => ({ ...item, link: moveLink(item.link!, 10, 0) })), text);

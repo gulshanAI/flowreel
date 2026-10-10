@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeProject } from './serialize';
 import { sceneToProject } from './index';
 import { sameProject } from './compare';
-import { createItem, defaultLabel, linkLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import { fitTextBox } from '../model/textFit';
 import type { Item, ItemType, Project } from '../model/types';
@@ -36,6 +36,8 @@ function richProject(): Project {
   });
   add('line', { link: { from: { point: [100, 200] }, to: { point: [400, 200] }, route: 'straight', dash: false, heads: 'none' } });
   add('circle', { width: 180, height: 180, animOut: { type: 'none', duration: 0.5, easing: 'easeOut' } });
+  add('meter', { meter: { level: { steps: [[1, 20], [3, 80]] }, warn: true, percent: false, color: '#38bdf8' }, text: meterLabel('RAM', 32) });
+  add('arrow', { link: { from: { item: box.id }, to: { point: [900, 1500] }, route: 'elbow', dash: false, heads: 'end', flow: { dots: 12, speed: 500, color: '#22c55e' } } });
   return project;
 }
 
@@ -62,6 +64,25 @@ describe('serializeProject', () => {
     expect(text).toContain('line: [[100, 200], [400, 200]]');
     expect(text).toContain('border: none');
     expect(text).toContain('out: none');
+    expect(text).toContain('meter: RAM');
+    expect(text).toMatch(/level: \[("1s 20%"|1s 20%), ("3s 80%"|3s 80%)\]/);
+    expect(text).toContain('warn: true');
+    expect(text).toContain('percent: false');
+    expect(text).toContain('color: "#38bdf8"');
+    expect(text).toContain('fontSize: 32');
+    expect(text).toContain('flow: 12');
+    expect(text).toContain('flowSpeed: 500');
+    expect(text).toContain('flowColor: "#22c55e"');
+  });
+
+  it('writes a default meter and flow briefly', () => {
+    const meter = createItem('meter', { center: { x: 540, y: 960 }, time: 0, projectDuration: 10, existing: [] });
+    const arrow = createItem('arrow', { center: { x: 540, y: 1400 }, time: 0, projectDuration: 10, existing: [meter] });
+    const text = serializeProject({ ...defaultProject(), items: [meter, { ...arrow, link: { ...arrow.link!, flow: { dots: 5, speed: 360, color: '#f5a524' } } }] });
+    expect(text).toContain('meter: Memory');
+    expect(text).toContain('level: 0% -> 100%');
+    expect(text).not.toMatch(/warn|percent|flowSpeed|flowColor|size: \[|fontSize/);
+    expect(text).toContain('flow: 5');
   });
 
   it('leaves out values that match the defaults', () => {

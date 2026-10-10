@@ -1,14 +1,16 @@
 import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { Item, Project } from '../model/types';
 import type { MeasureText } from '../model/textFit';
-import { defaultHeads, defaultRoute } from '../model/links';
-import { LINK_LABEL_SIZE } from '../model/createItem';
+import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
+import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
+import { PALETTE } from '../model/defaults';
+import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
 import { PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { parseYaml } from './parse';
 import { readScene } from './read';
 import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameEnd, sameItem } from './compare';
+import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem } from './compare';
 import {
   animText,
   canvasSizeValue,
@@ -179,6 +181,7 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   }
   patchStyle(set, have, want);
   patchText(set, remove, kind, have, want);
+  if (want.type === 'meter') patchMeter(set, remove, have, want);
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
   if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);
@@ -204,6 +207,21 @@ function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want:
   if (a?.heads !== b.heads) {
     if (b.heads === defaultHeads(want.type)) remove(['heads']);
     else set('heads', b.heads);
+  }
+  if (!sameFlow(a?.flow, b.flow)) {
+    const f = b.flow;
+    if (!f) remove(['flow', 'flowSpeed', 'flowColor']);
+    else {
+      if (a?.flow?.dots !== f.dots) set('flow', f.dots);
+      if ((a?.flow?.speed ?? FLOW_SPEED) !== f.speed) {
+        if (f.speed === FLOW_SPEED) remove(['flowSpeed']);
+        else set('flowSpeed', round2(f.speed));
+      }
+      if ((a?.flow?.color ?? PALETTE.accent) !== f.color) {
+        if (f.color === PALETTE.accent) remove(['flowColor']);
+        else set('flowColor', colorValue(f.color));
+      }
+    }
   }
   const before = have.text?.content ? have.text : undefined;
   const after = want.text?.content ? want.text : undefined;
@@ -234,7 +252,7 @@ function patchPlacement(set: Setter, remove: Remover, have: Item, want: Item): v
 function patchStyle(set: Setter, have: Item, want: Item): void {
   const a = have.style;
   const b = want.style;
-  if (want.type === 'rect' || want.type === 'circle') {
+  if (want.type === 'rect' || want.type === 'circle' || want.type === 'meter') {
     if (a.fill !== b.fill) set('fill', colorValue(b.fill));
     if (a.stroke !== b.stroke) set('border', colorValue(b.stroke));
     if (!near(a.strokeWidth, b.strokeWidth)) set('borderWidth', round2(b.strokeWidth));
@@ -245,8 +263,40 @@ function patchStyle(set: Setter, have: Item, want: Item): void {
   }
 }
 
+/** A meter's level, switches and bar colour; defaults are removed rather than written. */
+function patchMeter(set: Setter, remove: Remover, have: Item, want: Item): void {
+  const a = have.meter;
+  const b = want.meter;
+  if (!b) return;
+  if (!a || !sameLevel(a.level, b.level)) set('level', levelText(b.level));
+  if (a?.warn !== b.warn) {
+    if (b.warn) set('warn', true);
+    else remove(['warn']);
+  }
+  if (a?.percent !== b.percent) {
+    if (b.percent) remove(['percent']);
+    else set('percent', false);
+  }
+  if (a?.color !== b.color) {
+    if (b.color === PALETTE.accent) remove(['color']);
+    else set('color', colorValue(b.color));
+  }
+}
+
 function patchText(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
   if (want.type === 'line' || want.type === 'arrow') return;
+  if (want.type === 'meter') {
+    // A meter's label only has text and a size (its `color` is the bar).
+    const before = have.text?.content ? have.text : undefined;
+    const after = want.text?.content ? want.text : undefined;
+    if (before?.content !== after?.content) set(kind, after?.content ?? '');
+    if (!after) remove(['fontSize']);
+    else if ((before?.fontSize ?? METER_LABEL_SIZE) !== after.fontSize) {
+      if (after.fontSize === METER_LABEL_SIZE) remove(['fontSize']);
+      else set('fontSize', round2(after.fontSize));
+    }
+    return;
+  }
   const isText = want.type === 'text';
   const a = have.text && (isText || have.text.content) ? have.text : undefined;
   const b = want.text && (isText || want.text.content) ? want.text : undefined;

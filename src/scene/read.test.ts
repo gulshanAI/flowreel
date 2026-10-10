@@ -160,3 +160,35 @@ describe('readScene: style', () => {
     expect(item({ text: 'a', pill: '#333' }).pill).toBe('#333333');
   });
 });
+
+describe('readScene: flows and meters', () => {
+  it('reads a flowing arrow', () => {
+    expect(item({ arrow: 'a -> b', flow: 8, flowSpeed: 300, flowColor: '#38BDF8' })).toMatchObject({ flow: 8, flowSpeed: 300, flowColor: '#38bdf8' });
+  });
+
+  it('rejects odd flows', () => {
+    expect(messages({ items: [{ arrow: 'a -> b', flow: 2.5 }] })[0]).toContain('whole number');
+    expect(messages({ items: [{ arrow: 'a -> b', flow: 80 }] })[0]).toContain('between 0 and 50');
+    expect(messages({ items: [{ arrow: 'a -> b', flowSpeed: 300 }] })[0]).toBe('flowSpeed only works with flow');
+    expect(messages({ items: [{ box: 'a', flow: 3 }] })[0]).toContain(`doesn't apply to box items`);
+  });
+
+  it('reads a meter with its level and switches', () => {
+    expect(item({ meter: 'RAM', level: '0% -> 90% 4s', warn: true, percent: false, color: '#38bdf8' })).toMatchObject({
+      kind: 'meter',
+      label: 'RAM',
+      level: { from: 0, to: 90, over: 4 },
+      warn: true,
+      percent: false,
+      color: '#38bdf8',
+    });
+    expect(item({ meter: '' }).label).toBeNull();
+    expect(item({ meter: 'RAM', level: ['1s 20%', '3s 55%'] }).level).toEqual({ steps: [[1, 20], [3, 55]] });
+  });
+
+  it('explains a bad level or switch', () => {
+    expect(messages({ items: [{ meter: 'RAM', level: 'lots' }] })[0]).toContain('use a level like 0% -> 90%');
+    expect(messages({ items: [{ meter: 'RAM', warn: 'yes' }] })[0]).toContain('expected true or false');
+    expect(messages({ items: [{ meter: 'RAM', level: 50, radius: 4 }] })[0]).toContain(`doesn't apply to meter items`);
+  });
+});

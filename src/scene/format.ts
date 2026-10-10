@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Point, Route, Side, TextProps } from '../model/types';
+import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, MeterLevel, Point, Route, Side, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -75,6 +75,14 @@ export interface SceneItem {
   route?: Route;
   dash?: boolean;
   heads?: Heads;
+  /** Lines and arrows: dots on the line at once (0 = none), their speed and colour. */
+  flow?: number;
+  flowSpeed?: number;
+  flowColor?: string;
+  /** Meters. */
+  level?: MeterLevel;
+  warn?: boolean;
+  percent?: boolean;
   at?: Point;
   place?: { dir: Placement; ref: string; gap: number };
   size?: [number, number];
@@ -119,6 +127,7 @@ export interface Problem {
 const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in', 'out', 'opacity'];
 const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
 const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
+const FLOW = ['flow', 'flowSpeed', 'flowColor'];
 
 /** Keys each kind accepts. */
 export const KEYS_FOR: Record<Kind, readonly string[]> = {
@@ -126,8 +135,8 @@ export const KEYS_FOR: Record<Kind, readonly string[]> = {
   box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL],
   circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL],
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness'],
-  line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
-  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
+  line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
+  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
   meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent'],
 };
 

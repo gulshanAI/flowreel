@@ -24,6 +24,7 @@ import {
   type SceneItem,
 } from './format';
 import { didYouMean } from './suggest';
+import { parseLevel } from '../model/meter';
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -193,6 +194,10 @@ class Reader {
     return side ? { item: match[1], side } : undefined;
   }
 
+  bool(value: unknown, path: Path): boolean | undefined {
+    return typeof value === 'boolean' ? value : this.fail(path, `expected true or false, got ${show(value)}`);
+  }
+
   fontWeight(value: unknown, path: Path): FontWeight | undefined {
     if (value === 400 || value === 500 || value === 600 || value === 700) return value;
     if (typeof value === 'string' && value.toLowerCase() in FONT_WEIGHTS) return FONT_WEIGHTS[value.toLowerCase()];
@@ -334,9 +339,26 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (raw.pill !== undefined) item.pill = typeof raw.pill === 'boolean' ? raw.pill : r.color(raw.pill, at('pill'));
   if (raw.pillPadding !== undefined) item.pillPadding = r.number(raw.pillPadding, at('pillPadding'), 0, 200);
   if (raw.route !== undefined) item.route = r.oneOf(raw.route, ROUTE_NAMES, at('route'), 'route');
-  if (raw.dash !== undefined) item.dash = typeof raw.dash === 'boolean' ? raw.dash : r.fail(at('dash'), `expected true or false, got ${show(raw.dash)}`);
+  if (raw.dash !== undefined) item.dash = r.bool(raw.dash, at('dash'));
   if (raw.heads !== undefined) item.heads = r.oneOf(raw.heads, HEAD_NAMES, at('heads'), 'heads');
   if ((kind === 'line' || kind === 'arrow') && raw.label !== undefined) item.label = r.text(raw.label, at('label'));
+  if (raw.flow !== undefined) {
+    const dots = r.number(raw.flow, at('flow'), 0, 50);
+    if (dots !== undefined && !Number.isInteger(dots)) r.fail(at('flow'), 'flow is a whole number of dots, 0–50');
+    else item.flow = dots;
+  }
+  for (const key of ['flowSpeed', 'flowColor'] as const) {
+    if (raw[key] !== undefined && raw.flow === undefined) r.fail(at(key), `${key} only works with flow`);
+  }
+  if (raw.flowSpeed !== undefined && raw.flow !== undefined) item.flowSpeed = r.number(raw.flowSpeed, at('flowSpeed'), 40, 2000);
+  if (raw.flowColor !== undefined && raw.flow !== undefined) item.flowColor = r.color(raw.flowColor, at('flowColor'));
+  if (raw.level !== undefined) {
+    const level = parseLevel(raw.level);
+    if ('error' in level) r.fail(at('level'), level.error);
+    else item.level = level;
+  }
+  if (raw.warn !== undefined) item.warn = r.bool(raw.warn, at('warn'));
+  if (raw.percent !== undefined) item.percent = r.bool(raw.percent, at('percent'));
   return item;
 }
 

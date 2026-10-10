@@ -43,4 +43,14 @@ describe('sameItem', () => {
     const box = make('rect');
     expect(sameItem(box, { ...box, text: { ...defaultLabel(), content: '' } })).toBe(true);
   });
+
+  it('notices flow and meter changes', () => {
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    const flowing = { ...arrow, link: { ...arrow.link!, flow: { dots: 4, speed: 360, color: '#f5a524' } } };
+    expect(sameItem(arrow, flowing)).toBe(false);
+    expect(sameItem(flowing, { ...flowing, link: { ...flowing.link, flow: { dots: 5, speed: 360, color: '#f5a524' } } })).toBe(false);
+    const meter = createItem('meter', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    expect(sameItem(meter, { ...meter, meter: { ...meter.meter!, warn: true } })).toBe(false);
+    expect(sameItem(meter, { ...meter, meter: { ...meter.meter!, level: { from: 0, to: 100.001 } } })).toBe(true);
+  });
 });
