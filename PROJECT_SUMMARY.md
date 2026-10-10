@@ -1,0 +1,575 @@
+# Motion Graphic Editor: POC Summary
+
+Last updated: 2026-10-10
+Branches: `feat/motion-poc` (the POC) and `feat/scene-code` (scene code, built on top). Neither is merged
+into `main`, and the repo has no remote yet.
+
+## 1. Goal
+
+The long-term goal is a platform where anyone can make short motion-graphic videos that explain
+technical concepts, such as "how database indexing works". The visual style follows minimal, dark
+tech reels: white text, highlighted keyword "pills", simple cards, icons and arrows that animate in
+and out.
+
+This first step is a small **proof of concept (POC)** to test the core editing flow:
+
+> place items on a canvas → give each an in/out animation and a time range → preview → export an MP4
+
+## 2. Decisions made together
+
+| Question | Decision |
+|---|---|
+| What goes in the left "diagrams" panel? | **Basic shapes only**: Rectangle, Circle, Line, Arrow, Text, plus an icon library. Diagrams are built from these, not from pre-built tech blocks. |
+| How are rendering and export done? | **Option A: a canvas engine with MP4 export in the browser.** No server is needed. |
+| Rejected: Remotion | It needs a render server, and companies with more than 3 people need a paid license. |
+| Rejected: HTML elements + screen recording | Export would be a real-time recording, usually WebM, with uneven quality. |
+| Icon library | Lucide (about 2,100 icons). |
+| Assumptions accepted for the POC | Browser only; one user; no login or backend; autosave in the browser; one continuous timeline (no separate scenes); no audio; default canvas 1080×1920 (9:16). |
+
+## 3. What the POC does
+
+### Layout
+
+```
+┌───────────────────────────────────────────────────────────────────────┐
+│ Project name · Size · Background · Length · Undo/Redo · New · Export   │
+├──────────┬──────────────────────────────────────────┬─────────────────┤
+│ SHAPES   │                                          │ PROPERTIES      │
+│ ICONS    │        Canvas (scaled to fit)            │ of the selected │
+│ (search) │                                          │ item            │
+├──────────┴──────────────────────────────────────────┴─────────────────┤
+│ ▶ time   ruler + one bar per item (shaded in/out portions) + playhead  │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+### Features
+
+- **Left panel**
+  - Rectangle, Circle, Line, Arrow and Text. Click one to add it at the canvas center, or drag it onto the canvas.
+  - Searchable Lucide icons. Search matches icon names and tags; tech icons are listed first.
+- **Canvas**
+  - Click to select. Drag to move. Use the handles to resize and rotate.
+  - Clicking empty space deselects.
+  - An item shows only while the playhead is inside its time range.
+- **Properties panel**
+  - Layout: X, Y, width, height, rotation, opacity.
+  - Style: fill, border and corner radius for shapes; color and thickness for lines and icons.
+  - Text: content, size, weight, color and alignment, plus the highlight **pill** used in the reference.
+  - Rectangles and circles can carry a text label.
+  - Timing: start and end.
+  - In and out animation: type, duration and easing.
+  - Buttons to reorder layers, duplicate and delete.
+- **Animations**
+
+  | Type | In | Out |
+  |---|---|---|
+  | None | ✓ | ✓ |
+  | Fade | ✓ | ✓ |
+  | Slide up / down / left / right (60 px, with fade) | ✓ | ✓ |
+  | Pop (scale from 0.6, with fade) | ✓ | ✓ |
+  | Typewriter (text only) | ✓ | |
+  | Draw (line and arrow only) | ✓ | |
+
+  Easings: Linear, Ease in, Ease out, Ease in-out, Back (overshoot).
+- **Timeline**
+  - One row per item; the top row is the top layer.
+  - Drag a bar to move it in time. Drag either edge to change its start or end.
+  - Click or drag the ruler to scrub. Play and pause show the time as `mm:ss.cc`.
+- **Top bar**
+  - Size presets: 9:16 (1080×1920), 16:9, 1:1, 4:5. Custom sizes are rounded to even numbers and limited to 200–3840 px.
+  - Background color and video length (1–120 s).
+  - Undo/Redo, New project, and Export.
+- **Export**
+  - A dialog lets you choose 30 or 60 fps and shows a progress bar with Cancel.
+  - The result downloads as an H.264 `.mp4`, exactly the canvas size.
+- **Autosave**: the project is saved in browser storage (`motion-poc:project`) automatically.
+- **Keyboard shortcuts**: Space plays or pauses. Delete/Backspace removes the selected item. ⌘D duplicates. ⌘Z undoes and ⇧⌘Z redoes. Esc deselects.
+
+## 4. How to run it
+
+```bash
+npm install
+npm run dev        # editor at http://localhost:5173
+npm test           # unit tests
+npm run build      # type-check + production build
+npm run test:e2e   # exports a sample project in headless Chrome and checks the file with ffprobe
+```
+
+- Export needs a browser that can encode H.264 with WebCodecs: Chrome, Edge or Safari.
+- The E2E check also needs Google Chrome and ffmpeg/ffprobe installed.
+- The `localhost` link works only on the machine running `npm run dev`. Nothing is deployed yet.
+
+## 5. How it works
+
+### Architecture
+
+```
+            ┌──────────────── one shared drawing pipeline ────────────────┐
+ Project ──►│ resolveItem(item, t) ──► describeItem(item, resolved) ──►    │
+ (store)    │  how it looks at t        Konva node descriptions (pure)     │
+            └───────────────┬──────────────────────────────┬──────────────┘
+                            ▼                              ▼
+                 Editor canvas (react-konva)     Exporter (Konva, off-screen)
+                 interactive, scaled to fit      frame by frame at t = i / fps
+                                                           ▼
+                                           Mediabunny + WebCodecs → H.264 MP4
+```
+
+Both the editor and the exporter draw from the same two pure functions. That is why the preview
+and the exported video match.
+
+### Tech stack
+
+React 19, TypeScript 7, Vite 8, Konva 10 + react-konva, Zustand 5 + zundo (undo/redo),
+lucide-static, @fontsource/inter, Mediabunny (MP4), Vitest 5, Playwright (E2E with installed Chrome).
+
+### Folder structure
+
+```
+src/
+  model/      types, defaults, item creation, text box sizing
+  engine/     easing + resolveItem (animation at time t)
+  render/     describeItem (shared drawing description), fonts
+  store/      Zustand store, undo/redo gestures, localStorage persistence
+  icons/      Lucide data, SVG → image rasterising and cache
+  canvas/     editor stage, transform math, transformer bound-box check
+  panels/     library, icon picker, properties, top bar, form fields
+  timeline/   timeline UI, time formatting, pointer tracking
+  export/     frame schedule, off-screen scene drawing, MP4 encoder, export dialog
+  app/        layout, playback loop, keyboard shortcuts
+  ui/         small shared UI pieces
+e2e/export.e2e.mjs   end-to-end export check
+docs/superpowers/    design spec and implementation plan
+```
+
+About 3,300 lines of source, including tests.
+
+## 6. How we built it
+
+1. **Brainstormed** the scope and approach with you: basic shapes, canvas + browser MP4.
+2. **Wrote a design spec**: `docs/superpowers/specs/2026-10-09-motion-graphic-editor-poc-design.md`.
+3. **Wrote an implementation plan** of 8 tasks: `docs/superpowers/plans/2026-10-09-motion-graphic-editor-poc.md`.
+4. **Built each task test-first.** For each, I wrote a failing test, made it pass, checked it in Chrome, and committed.
+5. **Had an independent final review** of the whole branch.
+6. **Fixed its findings test-first** and re-ran every check.
+
+### Commit history
+
+| Commit | Change |
+|---|---|
+| `f893b14` | Design spec |
+| `7144df3` | Implementation plan |
+| `a1a2b0c` | Project scaffold + item model |
+| `a24e1b2` | Easing + animation engine |
+| `a1e2ac2` | Editor store, undo gestures, autosave |
+| `ea7485c` | Lucide icons + shared scene description |
+| `87c5758` | App shell + interactive canvas |
+| `0816a8a` | Shape/icon library, properties panel, top bar |
+| `6004088` | Timeline: scrubbing, bar drag/resize, playback |
+| `ab4dd8e` | MP4 export + end-to-end check |
+| `47e1f13` | Fixes from the final review |
+
+## 7. Verification
+
+- **Unit tests:** 115 passing across 12 files. They cover the animation engine, easing, store and undo, persistence, icons, drawing descriptions, transform math, number input parsing, the timeline helpers and the export frame schedule.
+- **Type-check and build:** both clean.
+- **End-to-end export** (headless Chrome at 2× screen scale):
+  - The MP4 is H.264, **1080×1920, 30 fps, 90 frames, 3.000 s**.
+  - The exported frame at 2.5 s matches the editor screenshot.
+  - A strip of frames shows slide, typewriter, pop, draw and fade all encoded correctly.
+- **Manual browser checks:**
+  - Adding items by click and by drag-and-drop; icon search.
+  - Selecting, dragging, resizing and rotating; undo.
+  - Editing properties, including the text pill and the size presets.
+  - Timeline bar move and resize, each as a single undo step; scrubbing; playback.
+
+## 8. Final review: issues found and fixed
+
+| Severity | Problem | Fix |
+|---|---|---|
+| Critical | Lines and arrows could not be rotated or resized with the canvas handles on laptop screens: their box was under 8 screen pixels tall and Konva rejected every change. | Only boxes that *shrink* below 8 px are refused now. Verified: an arrow rotates to 98° and widens from 320 to 526. |
+| Important | A malformed or old saved project (for example, text without `pill`) gave a blank page on every reload. | Saved projects are now validated deeply and fall back to a fresh project. |
+| Important | An item added at the end of the timeline (for example, right after playback stops) was invisible. | The playhead now moves to where the new item is fully visible. |
+| Important | A color-picker drag or typing created one undo step per keystroke or input event and could wipe the 100-step history. | Edits made while a field has focus become one undo step, and these edit groups can nest. |
+
+## 9. Decisions made during the build
+
+- **New items start 0.5 s before the playhead.** Otherwise a new item sits at the first frame of its fade-in and is invisible. At the very start or end of the timeline, the playhead moves to where the item is fully visible instead.
+- **The properties panel shows tips when nothing is selected.** Project settings live in the top bar.
+- **Clicking an empty spot in a timeline row moves the playhead.** Clicking the row's name selects the item.
+- **Housekeeping:** the work is on the branch `feat/motion-poc`. `.vitest` is git-ignored because a local hook writes test reports there. There's an empty inline favicon so the browser logs no 404.
+
+## 10. Known limitations (deferred)
+
+- Grabbing a resize or rotate handle during playback doesn't pause playback.
+- A timeline drag can stay "open" if its bar is deleted mid-drag. Undo then stops recording until the page reloads.
+- Typewriter text that is centered and spans several lines jumps when typing finishes.
+- Keyboard shortcuts still work behind the Export dialog.
+- Autosave waits 300 ms, so closing the tab right after an edit can lose that edit.
+- Only the Latin character set of Inter is preloaded; other scripts may use a fallback font.
+- Exporting a very large canvas on a HiDPI screen uses a lot of memory.
+- The "unsupported browser" message also appears when the encoder rejects a resolution.
+- Changing an icon doesn't rename the item in the timeline.
+- Loaded projects aren't re-checked against the canvas size and length limits.
+- The E2E check extracts a frame but doesn't automatically check the icon and text pixels.
+- There's no in-app "reset project" button for unexpected crashes.
+- The "Semibold" label is cut off in the weight dropdown.
+- The JavaScript bundle is about 960 kB (260 kB gzipped), mostly icon data.
+
+## 11. Out of scope for the POC
+
+Accounts and backend, sharing, multiple scenes, audio/voiceover, templates and pre-built tech blocks,
+grouping, multi-select, snapping/guides, keyframes beyond in/out, mobile layout. (Saving and loading
+scenes as YAML/JSON files was added later with scene code; see §14.)
+
+## 12. Possible next steps toward the full platform
+
+These are suggestions only; none have been agreed.
+
+- **Scenes:** build a video from several scenes, like the frames in the reference image.
+- **Reusable building blocks:** saved groups or templates, such as a table card or code block made from shapes.
+- **Editing:** multi-select, grouping, alignment and snapping guides.
+- **Audio:** voiceover and background music tracks in the timeline and export.
+- **Saving and sharing:** accounts and cloud storage (files can already be saved and opened as scene code).
+- **Import from Mermaid:** paste a Mermaid flowchart, lay it out automatically, then animate it (researched in §14).
+- **Animation:** more types (scale/rotate keyframes, motion along a path, number count-up).
+
+## 13. Status
+
+All five branches are complete and verified. Each is built on the one before it:
+`feat/motion-poc` (the POC), then `feat/scene-code`, then `feat/smart-arrows` (§15), then
+`feat/flow-and-meter` (§16), then `feat/loops` (§17).
+**Pending your decision:** merge into `main` locally, push and open a pull request (a remote needs
+to be added first), or keep the branches as they are for now.
+
+## 14. Scene code (added 2026-10-10)
+
+### What it is
+
+Every scene is also editable **scene code**: YAML, with JSON accepted too. A technical person or any
+AI can write it, and the canvas follows. Canvas edits flow back into the code. The idea is the same
+as Mermaid's "diagram as text", with our icons, free positions and timeline animations added.
+
+```yaml
+# How an index speeds up a lookup
+canvas: { size: 9:16, length: 8 }
+items:
+  - id: title
+    text: Without an index…
+    at: [540, 360]            # centre point
+    in: slideUp
+  - id: scan
+    text: full table scan
+    pill: true
+    below: title              # placed relative to another item
+    after: title              # starts once the title has appeared
+    in: typewriter 0.6s
+  - id: users
+    box: users
+    at: [320, 960]
+  - id: db
+    icon: database
+    rightOf: users
+    gap: 220
+  - arrow: users -> db        # stays connected when either box moves
+    in: draw 0.6s
+```
+
+### Research and decisions
+
+- Mermaid describes structure only. Its layout engine places the boxes, and it has no timeline
+  (only a looping edge animation). It can't describe free positions or timed animations, so we
+  chose **our own format** (approach A). A Mermaid import can be added later; Excalidraw shows how,
+  by rendering with Mermaid and reading the positions back.
+- Canvas → code **patches only the changed values**: comments and order are kept. A helper like
+  `below:` becomes a fixed `at:` once its item is moved.
+- Arrows written `a -> b` are **connected**: they redraw edge to edge, straight or `route: elbow`,
+  whenever either item moves.
+
+### What was built
+
+- **Code tab** (Properties | Code) with a CodeMirror editor:
+  - live apply 0.4 s after typing stops;
+  - problems with line numbers and "did you mean" hints, while the canvas keeps the last valid version;
+  - Copy, Copy as JSON, Download `.scene.yaml`, Open file, and an **AI guide** button.
+- **Connected arrows and lines.** The Properties panel has a Connect section (From, To, Route,
+  Disconnect). Deleting a box removes the arrows attached to it.
+- **Readable ids** (`box1`, `text2`, `database1`). Old saves are converted automatically.
+- **Undo/redo and autosave** cover both the canvas and the exact code text.
+- **For AI and tools:**
+  - `docs/scene-format.md`: the format reference and the AI writing rules;
+  - `public/scene.schema.json`: a JSON Schema, which also gives VS Code validation;
+  - `skills/motion-scene/SKILL.md`: a ready-to-install Claude skill, regenerated with `npm run sync:skill`;
+  - `examples/*.scene.yaml`.
+
+### Verification
+
+- **Unit tests:** 246 passing across 24 files.
+- **End to end:** an automated run in Chrome checks three things:
+  - pasting the example builds 5 timeline rows;
+  - dragging a box updates the code and keeps its comment;
+  - a typo shows the "did you mean" hint, and export gives a valid 8 s, 240-frame MP4.
+- **Independent review:** 4 important issues found and fixed, each with a test.
+  - Clearing a text field, or scaling text very large, wiped comments.
+  - YAML anchors made edits fail.
+  - JSON input collapsed onto one line after a canvas edit.
+  - Unquoted ": " in text gave a cryptic error.
+  - Also fixed: code pasted together with its Markdown ```` ``` ```` fence is now accepted.
+
+### Known limitations (deferred)
+
+- Comments next to a helper key are dropped when that helper is converted to a fixed value.
+- Inside the code editor, Cmd+Z can also undo a change that came from the canvas.
+- Some error messages could be friendlier: an id starting with a digit, `fontWeight: "600"` written
+  as a string, and `delay: 0.3s` with a unit.
+- An invisible connector (its two items overlap) can still be clicked near the canvas corner.
+- Disconnecting an elbow arrow makes a diagonal line.
+- An item can't be placed next to a free line.
+- The JSON Schema is a bit looser than the editor's own checks.
+- There's no notice when a canvas edit replaces invalid code (undo restores it).
+- The app's download size grew to about 560 kB compressed; the Code tab could be loaded on demand.
+
+## 15. Smart arrows (added 2026-10-10)
+
+### What it is
+
+Connecting items now works like Eraser:
+- hover a shape and four dots appear just outside its sides;
+- drag from a dot onto another shape and the arrow attaches;
+- move either shape and the arrow re-routes, live, while you drag.
+
+Arrows are rounded elbows by default and steer around other shapes. A curve or a straight line can be
+chosen per arrow.
+
+### Decisions made together
+
+- **Connecting:** hover dots, plus draggable arrow ends (attach, re-attach, detach).
+- **Look:** a rounded elbow by default.
+- **Extras:** all four are in:
+  - labels on arrows;
+  - dashed lines and arrowheads (end, start, both or none);
+  - routing around other shapes;
+  - dropping on empty canvas creates a connected box.
+
+### What was built
+
+- **One link model.** Every line and arrow has `link: { from, to, route, dash, heads }`. Each end is
+  either an item (optionally pinned to a side) or a free point. Old saves are converted when they
+  load.
+- **Routing engine** (`src/render/routing.ts`, pure and cached):
+  - picks facing sides automatically;
+  - elbow routes try an obvious Z or L first, then an A* search around obstacles, then round the
+    corners;
+  - close items get short stubs and narrow lanes, so arrows never loop or cut through a neighbour.
+- **Canvas:**
+  - hover dots and a live dashed preview that highlights the target (a side snaps when the pointer is
+    near its dot);
+  - drop on empty canvas to create a connected copy of the source, kept clear of it;
+  - a selected arrow shows end handles you can drag;
+  - double-click an arrow to label it;
+  - Esc cancels;
+  - every gesture is one undo step.
+- **Properties panel:** From and To (item or free point, plus a side), Route, Line (solid or dashed),
+  Heads, and Label with its size.
+- **Scene code:**
+  ```yaml
+  - arrow: users -> db               # sides picked automatically
+  - arrow: users.right -> db.left    # pinned sides
+  - arrow: users -> [600, 900]       # one free end
+  - arrow: api.right -> cache.bottom
+    route: curve                     # elbow (default) | curve | straight
+    dash: true
+    heads: both                      # end (default) | start | both | none
+    label: lookup
+  ```
+  The guide, JSON Schema, Claude skill and examples are updated. The new examples are
+  `examples/request-flow.scene.yaml` and `examples/https.scene.yaml`.
+
+### Verification
+
+- **Unit tests:** 290 passing across 27 files.
+- **End to end:** an automated run in Chrome checks the arrow gestures:
+  - connect from a dot, including the dot of a box that is selected;
+  - drop to create a box;
+  - double-click to add a label;
+  - re-attach an end;
+  - an end dropped on its own start item is refused;
+  - the arrow follows a box while it is being dragged;
+  - a valid 6 s MP4 exports.
+
+  The export and scene-code E2E runs still pass.
+- **Independent review:** found 1 critical and 5 important issues. All are fixed, each with a test
+  that failed first.
+  - Arrows between items at the default 24 px gap drew loops.
+  - An arrow cut straight through a box sitting close between its ends.
+  - Dragging from a dot on a selected box resized the box.
+  - A connect drag released on or near its source made a junk box.
+  - While a box was being dragged, its arrow and dots stayed behind.
+  - An unquoted `[x, y] -> id` gave a cryptic message.
+  - An end dropped on its own start item became a stray point.
+
+### Known limitations (deferred)
+
+- A tiny wobble while dragging an arrow end can pin a side.
+- Duplicating an arrow places the copy exactly on top of the original.
+- The routing search slows down with very many shapes (over 100). Normal scenes take about 1 ms.
+- A comment on a `route`, `dash` or `heads` line is dropped when the canvas sets it back to its
+  default.
+
+## 16. Flowing arrows and meters (added 2026-10-10)
+
+### What it is
+
+To show traffic, such as many users sending requests to a server while its memory fills up:
+
+- **Flowing arrows.** Give an arrow `flow: 8` and dots travel along it from start to end, about 8 at
+  a time. Their spacing is uneven, in clusters and gaps like real requests, but repeatable, so the
+  editor and the MP4 always match.
+- **Meter.** A new item with a label, a live percentage, and a capsule bar that fills over time. It
+  can be smooth (`0% -> 90%`, or `0% -> 90% 4s`) or in steps (`[1s 20%, 3s 55%, 5s 95%]`). With
+  `warn: true` it turns green → amber (70%) → red (90%). A meter taller than it is wide fills from
+  the bottom, like a RAM stick.
+
+### Decisions made together
+
+- Dots: **bursty traffic** only (no evenly spaced option).
+- Filler: a separate **meter item** (boxes don't fill up).
+- Fill timing: **smooth, with optional steps**.
+- Colours: **optional warning colours** (one bar colour by default).
+
+### What was built
+
+- **Engines:**
+  - `src/render/flow.ts`: dot positions at a given time. A seeded random generator gives
+    exponential gaps, clamped so dots never overlap, and dots fade in and out at the ends.
+  - `src/model/meter.ts`: the level over time, warning colours, and reading and writing levels.
+  - Both run on a **settled clock**: time since the item finished appearing.
+- **Drawing:** shared by the editor and the exporter.
+  - Glowing dots are drawn between the line and its label.
+  - Meter layout: the header shrinks or hides on short meters, and the bar never spills out.
+- **Editor:**
+  - a **Meter** button in Shapes;
+  - meter Properties: Track, Border, Bar colour, Label and Size, Level (Smooth: From/To/Over, or
+    Steps: free text), Warning colours, Show %;
+  - arrow Properties: **Flow** (dots, 0 = off), Speed, and Dot colour.
+- **Scene code:**
+  ```yaml
+  - arrow: u2 -> server
+    flow: 8              # dots on the arrow at once (1–50)
+    flowSpeed: 300       # px/s, default 360
+  - id: ram
+    meter: RAM
+    below: server
+    level: [1s 25%, 3s 55%, 5s 80%, 6.5s 98%]
+    warn: true
+  ```
+- **Docs and AI support:** the guide, JSON Schema and Claude skill are updated, and there's a new
+  `examples/traffic.scene.yaml`.
+
+### Verification
+
+- **Unit tests:** 355 passing across 30 files.
+- **End to end:** 4 automated runs in Chrome. The new flow run checks:
+  - amber dots along the arrow;
+  - the meter green early and red late;
+  - Flow and Steps set from Properties write the code;
+  - a bad step list shows a message and keeps the old level;
+  - the exported MP4's frames contain the dots.
+- **Independent review:** found 2 important issues, and I raised a third to important. All are
+  fixed, each with a test that failed first.
+  - Some panel actions wrote meter levels that scene code rejects, which wiped comments (Steps →
+    Smooth, a tiny "Over" value, step times too close together or negative).
+  - Short meters showed no bar.
+  - Switching Smooth → Steps → Smooth changed the fill time.
+
+### Known limitations (deferred)
+
+- On meters narrower than about 180 px, the label and percentage overlap.
+- Setting Flow to 0 and back forgets a custom dot speed and colour.
+- The JSON Schema and the editor disagree in a few edge cases.
+- Hand-edited saves are checked less strictly than scene code.
+- Very dense flows (hundreds of glowing dots) slow down playback in the editor. Export is
+  unaffected.
+- Clearing a meter label and retyping it resets its size.
+
+## 17. Loop animations (added 2026-10-10)
+
+### What it is
+
+Any box, circle, text, icon or meter can repeat a **continuous animation** while it's on screen,
+with every part of it adjustable. The idea came from "the server pops each time a request reaches
+it".
+
+| Loop | One cycle |
+|---|---|
+| `pulse` | swells about 10% and settles |
+| `ping` | a ring grows out of the outline and fades |
+| `shake` | a quick side-to-side jitter |
+| `blink` | dims almost out and back |
+| `bounce` | hops up and lands |
+| `float` | drifts up and down, seamlessly |
+| `spin` | one full turn, seamlessly |
+
+### Decisions made together
+
+- **Trigger:** its own rhythm (`every`), **or** `on: arrivals`, which starts one cycle per flow dot
+  reaching the item.
+- **Types:** all seven.
+- **Start:** after it appears plus a delay, **or** when another item appears (`start: overloaded`).
+
+### What was built
+
+- **Engine:** `src/engine/loop.ts` (pure). It works out which cycles are running at any moment and
+  folds their effect into the same "how the item looks now" result as the in/out animations: scale,
+  offset, opacity, rotation and ping rings.
+- **Arrivals:** worked out from the same repeatable dot pattern as the drawing, so a pulse lands
+  exactly when a dot reaches the item, in the editor and in the MP4.
+- **Drawing:** the editor and the exporter share one path (`frameAt`). Ping rings are drawn just
+  behind the item, outside its selection box.
+- **Editing mid-loop:** moving or resizing never saves a loop's movement as part of the item.
+  Resizing pauses playback, and a drag keeps its timing still.
+- **Properties:** a Loop section with Type, Length, Every, Repeat (0 = forever), Trigger (Rhythm or
+  Arriving dots), Start, Delay, Strength and Ring colour.
+- **Scene code:**
+  ```yaml
+  - id: server
+    box: Server
+    loop: pulse 0.35s    # type and optional cycle length
+    on: arrivals         # one pop per request that reaches it
+  - id: ram
+    meter: RAM
+    loop: shake
+    every: 0.7s
+    start: overloaded    # when that item appears
+    repeat: 3            # or forever (the default)
+  ```
+- **Docs and AI support:** the guide (a Loops section and rule 11), JSON Schema and Claude skill
+  are updated. The traffic example now pops the server on every request and shakes RAM when
+  overloaded.
+
+### Verification
+
+- **Unit tests:** 391 passing.
+- **End to end:** 5 automated runs in Chrome. The new loops run checks:
+  - a pulse peaks and settles;
+  - a server reacts to arriving dots;
+  - the Loop section writes the code;
+  - a drag in the middle of a bounce keeps both axes;
+  - a resize during playback widens the box;
+  - the MP4 exports.
+- **Independent review:** found 4 important issues, and I raised a fifth to important. All are
+  fixed, each with a test that failed first.
+  - Resizing during playback didn't take.
+  - Dragging an item mid-loop on arrivals lost one axis.
+  - Two edits wiped scene-code comments: switching to "Arriving dots", and values like 0.125.
+  - Deleting an item left a loop waiting for an arrow deleted with it.
+  - The traffic example didn't show distinct pops.
+
+### Known limitations (deferred)
+
+- The JSON Schema accepts `"pulse 0s"` and `every` together with `on: arrivals`.
+- Under very heavy traffic, ping rings disappear before they finish fading.
+- The Start menu lists items by name, while the code uses ids.
+- Export recomputes dot arrival times every frame (fine at normal densities).
+- Extreme settings, around 120k simultaneous cycles, would overflow a calculation.
+
