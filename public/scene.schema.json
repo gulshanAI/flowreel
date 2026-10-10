@@ -610,6 +610,21 @@
           "type": "number",
           "minimum": 8,
           "maximum": 400
+        },
+        "flow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "About how many dots travel along it at once, arriving unevenly like real traffic; 0 for none."
+        },
+        "flowSpeed": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 2000,
+          "description": "Dot speed in pixels per second (default 360); needs flow."
+        },
+        "flowColor": {
+          "$ref": "#/$defs/color"
         }
       }
     },
@@ -665,6 +680,107 @@
       },
       "unevaluatedProperties": false
     },
+    "level": {
+      "description": "How full a meter is over time: 72%, 0% -> 90% (over the time it is on screen), 0% -> 90% 4s, or steps like [1s 20%, 3s 55%] that ease from one value to the next (starting empty unless the first step is at 0s).",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*(100(\\.0+)?|\\d{1,2}(\\.\\d+)?)\\s*%?\\s*((->|→)\\s*(100(\\.0+)?|\\d{1,2}(\\.\\d+)?)\\s*%?(\\s+\\d*\\.?\\d+\\s*s)?)?\\s*$"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\s*\\d*\\.?\\d+\\s*s\\s+(100(\\.0+)?|\\d{1,2}(\\.\\d+)?)\\s*%?\\s*$"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "meterItem": {
+      "type": "object",
+      "required": [
+        "meter"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        }
+      ],
+      "properties": {
+        "meter": {
+          "description": "The label (\"\" for none).",
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "description": "Bar colour (warn overrides it).",
+          "$ref": "#/$defs/color"
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 400
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "warn": {
+          "description": "Green, then amber from 70%, then red from 90%.",
+          "type": "boolean"
+        },
+        "percent": {
+          "description": "Show the live percentage (default true).",
+          "type": "boolean"
+        },
+        "in": {
+          "$ref": "#/$defs/animCommon"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
+      },
+      "unevaluatedProperties": false
+    },
     "item": {
       "oneOf": [
         {
@@ -684,6 +800,9 @@
         },
         {
           "$ref": "#/$defs/arrowItem"
+        },
+        {
+          "$ref": "#/$defs/meterItem"
         }
       ]
     }

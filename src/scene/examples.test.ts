@@ -33,6 +33,8 @@ describe('examples, guide and schema agree', () => {
     ['a named color', { items: [{ box: 'b', fill: 'red' }] }],
     ['an unknown canvas size', { canvas: { size: 'big' } }],
     ['an unknown arrow side', { items: [{ arrow: 'a.middle -> b' }] }],
+    ['a flow that is not a whole number', { items: [{ arrow: 'a -> b', flow: 2.5 }] }],
+    ['a meter level above 100%', { items: [{ meter: 'RAM', level: '0% -> 120%' }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
@@ -43,6 +45,13 @@ describe('examples, guide and schema agree', () => {
     expect(flow).toContain('label:');
     expect(flow).toMatch(/arrow: \w+\.\w+ -> \w+\.\w+/);
     expect(sceneToProject(flow).project?.items.some((item) => item.link?.route === 'curve')).toBe(true);
+  });
+
+  it('shows traffic with flowing arrows and a warning meter in an example', () => {
+    const traffic = Object.entries(examples).find(([path]) => path.endsWith('traffic.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(traffic).project!;
+    expect(project.items.filter((item) => item.link?.flow).length).toBeGreaterThanOrEqual(3);
+    expect(project.items.some((item) => item.type === 'meter' && item.meter!.warn)).toBe(true);
   });
 
   it('gives the Claude skill a valid YAML header', () => {

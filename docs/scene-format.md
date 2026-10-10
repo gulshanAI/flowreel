@@ -74,6 +74,7 @@ Every entry under `items` has exactly one **kind** key:
 | `icon` | `icon: database` | Any icon name from lucide.dev/icons, such as `server`, `cpu`, `cloud`, `lock`. |
 | `arrow` | `arrow: users -> db` | Joins two items and follows them (see "Lines and arrows"). `[[x1, y1], [x2, y2]]` draws between two points. |
 | `line` | `line: users -> db` | Like `arrow`, without an arrowhead. |
+| `meter` | `meter: RAM` | A labelled bar that fills up over time (see "Meters"); `meter: ""` for no label. |
 
 - `id`: a name other items can refer to. Letters, digits, `_` and `-`; it must start with a letter
   or `_`. Give an id to every item that something else refers to. Items without one get `box1`,
@@ -95,14 +96,14 @@ Every entry under `items` has exactly one **kind** key:
 
 | Key | Applies to | Meaning |
 |---|---|---|
-| `color` | text, box and circle labels, icon, line, arrow | text color, or stroke color for icons and lines |
-| `fontSize` | text, labels | default 64 for text, 36 for labels |
+| `color` | text, box and circle labels, icon, line, arrow, meter | text color, stroke color for icons and lines, or the bar color of a meter |
+| `fontSize` | text, labels | default 64 for text, 36 for labels, 28 for line and meter labels |
 | `fontWeight` | text, labels | `regular`, `medium`, `semibold`, `bold` (or 400–700); default semibold for text, medium for labels |
 | `align` | text, labels | `left`, `center`, `right` |
 | `pill` | text | `true` (default pill color) or a color: a rounded highlight behind the text |
 | `pillPadding` | text | default 16 |
-| `fill` | box, circle | fill color, `none` for transparent |
-| `border`, `borderWidth` | box, circle | outline color and width |
+| `fill` | box, circle, meter | fill color (a meter's track), `none` for transparent |
+| `border`, `borderWidth` | box, circle, meter | outline color and width |
 | `radius` | box | corner radius (default 16; half the height makes a capsule) |
 | `thickness` | icon, line, arrow | stroke width (icons 1.5, lines 4) |
 | `route` | line, arrow | `elbow` (rounded right angles), `curve` or `straight` |
@@ -132,7 +133,44 @@ Quote text that contains `: ` or ` #`, or that starts with one of `- [ { * & ! |
 - `dash: true` draws a dashed line.
 - `label: HTTPS request` puts text in the middle of the line, in the line's colour. `fontSize` sets
   its size (default 28).
-- Lines and arrows connect boxes, circles, text and icons, not other lines.
+- Lines and arrows connect boxes, circles, text, icons and meters, not other lines.
+
+### Flowing arrows
+
+```yaml
+- arrow: user1 -> server
+  flow: 8               # about 8 dots on the arrow at once, arriving unevenly like real requests
+  flowSpeed: 300        # pixels per second (default 360)
+  flowColor: "#f5a524"  # default the accent
+```
+
+- Dots travel from the arrow's start to its end once it has drawn in, fading in and out at the
+  ends. More dots means busier traffic; several flowing arrows into one item read as many users.
+- `flow` is a whole number from 1 to 50 (`0` for none). The pattern is fixed per arrow, so the editor
+  and the video always match.
+
+## Meters
+
+```yaml
+- id: ram
+  meter: RAM            # the label ("" for none)
+  size: [560, 96]       # wider than tall fills left to right; taller than wide fills from the bottom
+  below: server
+  level: 0% -> 90%      # smooth, while it is on screen
+  warn: true            # green, then amber from 70%, then red from 90%
+```
+
+- `level`:
+  - `72%` stays put;
+  - `0% -> 90%` fills while the meter is on screen;
+  - `0% -> 90% 4s` fills over 4 s once it has appeared;
+  - `[1s 20%, 3s 55%, 5s 95%]` reaches each value at that time, easing in between. Times count from
+    when the meter has appeared, and it starts empty unless a step is at `0s`.
+
+  Levels are 0–100 %, and up to 20 steps. Without `level`, a meter fills from 0% to 100%.
+- `percent: false` hides the live percentage.
+- `color` sets the bar color (`warn` overrides it). `fill` and `border` style the track. `fontSize`
+  sizes the label.
 
 ## Timing
 
@@ -186,6 +224,8 @@ changes this for every item that doesn't set its own (where the type fits the it
    `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
 9. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
    a short `label` saying what flows.
+10. Show traffic with `flow` on arrows (more dots = busier), and resources filling up with a `meter`;
+    use `warn: true` when it should read as pressure.
 
 ## A second example
 

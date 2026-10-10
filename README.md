@@ -38,3 +38,5 @@ follows. Edit the canvas and only the matching values in the code change; commen
 - Examples: `examples/*.scene.yaml`.
 - Arrows: hover an item and drag from one of its dots to another item to connect them. Move either item
   and the arrow re-routes. Select an arrow to drag its ends, and double-click it to add a label.
+- Flowing arrows and meters: give an arrow `flow: 8` and dots travel along it like live requests, and a
+  `meter` (Shapes → Meter, or `meter: RAM` with `level: 0% -> 90%` and `warn: true`) fills up over time.
