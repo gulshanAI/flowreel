@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chooseSides, elbowPath, roundCorners, routePath, type RouteEnd } from './routing';
-import { crossesBox, inflate, type Bounds } from './geometry';
+import { contains, crossesBox, inflate, type Bounds } from './geometry';
 import type { Point, Side } from '../model/types';
 
 const box = (x: number, y: number, width = 100, height = 50): Bounds => ({ x, y, width, height, round: false });
@@ -100,6 +100,40 @@ describe('elbowPath', () => {
     const path = elbowPath(right([110, 25]), left([590, 25]), ring);
     expect(path[0]).toEqual([110, 25]);
     expect(path[path.length - 1]).toEqual([590, 25]);
+  });
+});
+
+describe('elbow routes between close items', () => {
+  // Boxes placed with below: at the default 24 px gap.
+  const users = box(360, 200, 360, 200);
+  const api = box(360, 424, 360, 200);
+  const elbow = (from: Bounds, to: Bounds, obstacles: Bounds[]) => routePath({ from: at(from), to: at(to), route: 'elbow', obstacles });
+  const pointsOf = (path: Point[]) => path.flatMap((p, i): Point[] => (i === 0 ? [p] : [[(path[i - 1][0] + p[0]) / 2, (path[i - 1][1] + p[1]) / 2], p]));
+
+  it('draws a short straight arrow across the default gap', () => {
+    expect(elbow(users, api, [users, api])).toEqual([
+      [540, 410],
+      [540, 414],
+    ]);
+  });
+
+  it('stays inside a narrow gap when the items are offset', () => {
+    const offset = box(460, 440, 360, 200);
+    const path = elbow(users, offset, [users, offset]);
+    expect(path[0]).toEqual([540, 410]);
+    expect(path[path.length - 1]).toEqual([640, 430]);
+    for (let i = 1; i < path.length; i++) {
+      expect(path[i][1]).toBeGreaterThanOrEqual(path[i - 1][1]);
+      expect(path[i][1]).toBeLessThanOrEqual(430);
+    }
+  });
+
+  it('goes around an item between them, even at the default gap', () => {
+    const db = box(360, 648, 360, 200);
+    const path = elbow(users, db, [users, api, db]);
+    expect(path[0]).toEqual([540, 410]);
+    expect(path[path.length - 1]).toEqual([540, 638]);
+    for (const p of pointsOf(path)) expect(contains(api, p)).toBe(false);
   });
 });
 

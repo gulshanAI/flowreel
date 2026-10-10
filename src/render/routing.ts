@@ -148,13 +148,42 @@ function curvePath(a: Port, b: Port): Point[] {
 
 /** Right-angle path between two ports, around obstacles; corners are not rounded yet. */
 export function elbowPath(a: Port, b: Port, obstacles: Box[]): Point[] {
-  const start = a.dir ? add(a.point, a.dir, STUB) : a.point;
-  const end = b.dir ? add(b.point, b.dir, STUB) : b.point;
+  // An item that holds a port surrounds that end (a container), so it isn't in the way.
+  const kept = obstacles.filter((o) => !contains(o, a.point) && !contains(o, b.point));
+  const start = stubEnd(a, b, kept);
+  const end = stubEnd(b, a, kept);
   const arrive: Point | undefined = b.dir ? [-b.dir[0], -b.dir[1]] : undefined;
-  // An item whose padded box holds a stub surrounds that end (a container), so it isn't in the way.
-  const blocks = obstacles.map((o) => inflate(o, MARGIN)).filter((o) => !contains(o, start) && !contains(o, end));
+  // Full room around each item, but never so much that it swallows a stub: close neighbours leave a narrow lane.
+  const blocks = kept.map((o) => inflate(o, Math.min(MARGIN, distanceTo(o, start), distanceTo(o, end))));
   const middle = simpleRoute(start, a.dir, end, arrive, blocks) ?? gridRoute(start, a.dir, end, arrive, blocks) ?? zRoute(start, a.dir, end);
   return simplify([a.point, ...middle, b.point]);
+}
+
+/**
+ * Where the straight run out of a port ends: STUB long, but at most halfway to the other port when it lies
+ * ahead, and halfway to the first item straight ahead, so close items never get crossing or buried stubs.
+ */
+function stubEnd(port: Port, other: Port, obstacles: Box[]): Point {
+  const dir = port.dir;
+  if (!dir) return port.point;
+  let length = STUB;
+  const ahead = dot(sub(other.point, port.point), dir);
+  if (ahead > 0) length = Math.min(length, ahead / 2);
+  const [x, y] = port.point;
+  for (const o of obstacles) {
+    const inLine = dir[0] === 0 ? x > o.x && x < o.x + o.width : y > o.y && y < o.y + o.height;
+    if (!inLine) continue;
+    const face = dir[0] === 1 ? o.x - x : dir[0] === -1 ? x - (o.x + o.width) : dir[1] === 1 ? o.y - y : y - (o.y + o.height);
+    if (face >= 0) length = Math.min(length, face / 2);
+  }
+  return add(port.point, dir, length);
+}
+
+/** How far a point is outside a box (the larger of the two axis distances; 0 inside). */
+function distanceTo(o: Box, [x, y]: Point): number {
+  const dx = Math.max(o.x - x, 0, x - (o.x + o.width));
+  const dy = Math.max(o.y - y, 0, y - (o.y + o.height));
+  return Math.max(dx, dy);
 }
 
 const crossesAny = (path: Point[], blocks: Box[]) => path.some((p, i) => i > 0 && blocks.some((box) => crossesBox(path[i - 1], p, box)));
@@ -176,7 +205,7 @@ function simpleRoute(start: Point, leave: Point | undefined, end: Point, arrive:
   if (path.length >= 2) {
     const first = sub(path[1], path[0]);
     const last = sub(path[path.length - 1], path[path.length - 2]);
-    if ((leave && dot(first, leave) <= 0) || (arrive && dot(last, arrive) <= 0)) return undefined;
+    if ((leave && dot(first, leave) < 0) || (arrive && dot(last, arrive) < 0)) return undefined;
   }
   return crossesAny(path, blocks) ? undefined : path;
 }
