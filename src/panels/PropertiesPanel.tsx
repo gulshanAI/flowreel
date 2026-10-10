@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
-import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Route, Side, TextProps } from '../model/types';
+import { useEffect, useMemo, useState } from 'react';
+import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Meter, Route, Side, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
-import { defaultLabel, linkLabel } from '../model/createItem';
-import { defaultRoute, endCenter, withEnd } from '../model/links';
+import { defaultLabel, linkLabel, meterLabel } from '../model/createItem';
+import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
+import { levelText, parseLevel, toSmooth, toSteps } from '../model/meter';
 import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
@@ -49,6 +50,7 @@ function ItemProperties({ item }: { item: Item }) {
   };
   const isLine = item.type === 'line' || item.type === 'arrow';
   const isShape = item.type === 'rect' || item.type === 'circle';
+  const isMeter = item.type === 'meter';
   const isConnector = !!item.link;
   const nameGesture = useEditGesture();
 
@@ -121,6 +123,19 @@ function ItemProperties({ item }: { item: Item }) {
           </div>
         </Section>
       )}
+
+      {isMeter && item.meter && (
+        <Section title="Style">
+          <div className="grid2">
+            <ColorField label="Track" value={item.style.fill} allowNone onChange={(fill) => setStyle({ fill })} />
+            <ColorField label="Border" value={item.style.stroke} allowNone onChange={(stroke) => setStyle({ stroke })} />
+            <NumberField label="Border W" value={item.style.strokeWidth} min={0} onChange={(strokeWidth) => setStyle({ strokeWidth })} />
+            <ColorField label="Bar" value={item.meter.color} onChange={(color) => update({ meter: { ...item.meter!, color } })} />
+          </div>
+        </Section>
+      )}
+
+      {isMeter && item.meter && <MeterSection item={item} update={update} />}
 
       {isLine && item.link && <ArrowSection item={item} update={update} />}
 
@@ -312,6 +327,17 @@ function ArrowSection({ item, update }: { item: Item; update: (patch: Partial<It
         <SelectField label="Line" value={link.dash ? 'dashed' : 'solid'} options={LINE_OPTIONS} onChange={(style) => setLink({ dash: style === 'dashed' })} />
         {item.type === 'arrow' && <SelectField label="Heads" value={link.heads} options={HEAD_OPTIONS} onChange={(heads) => setLink({ heads })} />}
       </div>
+      <div className="grid2">
+        <NumberField
+          label="Flow"
+          value={link.flow?.dots ?? 0}
+          min={0}
+          max={50}
+          onChange={(dots) => setLink({ flow: dots >= 1 ? { ...(link.flow ?? newFlow(dots)), dots: Math.round(dots) } : undefined })}
+        />
+        {link.flow && <NumberField label="Speed" value={link.flow.speed} min={40} max={2000} step={20} onChange={(speed) => setLink({ flow: { ...link.flow!, speed } })} />}
+        {link.flow && <ColorField label="Dots" value={link.flow.color} onChange={(color) => setLink({ flow: { ...link.flow!, color } })} />}
+      </div>
       <LabelField item={item} update={update} />
     </Section>
   );
@@ -335,5 +361,95 @@ function LabelField({ item, update }: { item: Item; update: (patch: Partial<Item
       </label>
       {label && <NumberField label="Size" value={label.fontSize} min={8} max={400} onChange={(fontSize) => update({ text: { ...label, fontSize } })} />}
     </div>
+  );
+}
+
+const LEVEL_MODES: { value: 'smooth' | 'steps'; label: string }[] = [
+  { value: 'smooth', label: 'Smooth' },
+  { value: 'steps', label: 'Steps' },
+];
+
+function MeterSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const meter = item.meter!;
+  const level = meter.level;
+  const setMeter = (patch: Partial<Meter>) => update({ meter: { ...meter, ...patch } });
+  const stepsText = 'steps' in level ? (levelText(level) as string[]).join(', ') : '';
+  const [draft, setDraft] = useState(stepsText);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setDraft(stepsText), [stepsText]);
+  const gesture = useEditGesture();
+  const label = item.text;
+  const commitSteps = () => {
+    const parsed = parseLevel(draft);
+    if ('error' in parsed) setError(parsed.error);
+    else {
+      setError(null);
+      setMeter({ level: parsed });
+    }
+  };
+  return (
+    <Section title="Meter">
+      <div className="grid2">
+        <label className="field">
+          <span className="field-label">Label</span>
+          <input
+            className="field-text"
+            value={label?.content ?? ''}
+            placeholder="none"
+            aria-label="Meter label"
+            onChange={(e) => update({ text: e.target.value ? { ...(label ?? meterLabel('')), content: e.target.value } : undefined })}
+            {...gesture}
+          />
+        </label>
+        {label && <NumberField label="Size" value={label.fontSize} min={8} max={400} onChange={(fontSize) => update({ text: { ...label, fontSize } })} />}
+      </div>
+      <SelectField
+        label="Level"
+        value={'steps' in level ? 'steps' : 'smooth'}
+        options={LEVEL_MODES}
+        onChange={(mode) => {
+          setError(null);
+          setMeter({ level: mode === 'steps' ? toSteps(level) : toSmooth(level) });
+        }}
+      />
+      {'steps' in level ? (
+        <label className="field">
+          <span className="field-label">Steps</span>
+          <input
+            className="field-text"
+            value={draft}
+            aria-label="Steps"
+            placeholder="1s 20%, 3s 55%"
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitSteps}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitSteps();
+            }}
+          />
+        </label>
+      ) : (
+        <div className="grid2">
+          <NumberField label="From" value={level.from} min={0} max={100} suffix="%" onChange={(from) => setMeter({ level: { ...level, from } })} />
+          <NumberField label="To" value={level.to} min={0} max={100} suffix="%" onChange={(to) => setMeter({ level: { ...level, to } })} />
+          <NumberField
+            label="Over"
+            value={level.over ?? 0}
+            min={0}
+            step={0.1}
+            suffix="s"
+            onChange={(over) => setMeter({ level: over > 0 ? { from: level.from, to: level.to, over } : { from: level.from, to: level.to } })}
+          />
+        </div>
+      )}
+      {error && <p className="field-error">{error}</p>}
+      <label className="toggle-row">
+        <input type="checkbox" checked={meter.warn} onChange={(e) => setMeter({ warn: e.target.checked })} />
+        Warning colours
+      </label>
+      <label className="toggle-row">
+        <input type="checkbox" checked={meter.percent} onChange={(e) => setMeter({ percent: e.target.checked })} />
+        Show %
+      </label>
+    </Section>
   );
 }

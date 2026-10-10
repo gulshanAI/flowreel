@@ -8,6 +8,7 @@ import { startLibraryDrag } from './libraryDrag';
 const SHAPES: { type: ItemType; label: string }[] = [
   { type: 'rect', label: 'Rectangle' },
   { type: 'circle', label: 'Circle' },
+  { type: 'meter', label: 'Meter' },
   { type: 'line', label: 'Line' },
   { type: 'arrow', label: 'Arrow' },
   { type: 'text', label: 'Text' },
