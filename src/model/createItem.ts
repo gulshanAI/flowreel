@@ -2,6 +2,7 @@ import type { Item, ItemType, TextProps } from './types';
 import { DEFAULT_ITEM_LENGTH, MIN_ITEM_LENGTH, PALETTE } from './defaults';
 import { fitTextBox, type MeasureText } from './textFit';
 import { clamp, round2 } from './math';
+import { idBase, uniqueId } from './ids';
 
 const SIZES: Record<ItemType, [number, number]> = {
   rect: [360, 200],
@@ -10,15 +11,6 @@ const SIZES: Record<ItemType, [number, number]> = {
   arrow: [320, 24],
   text: [400, 80],
   icon: [160, 160],
-};
-
-const NAMES: Record<ItemType, string> = {
-  rect: 'Rectangle',
-  circle: 'Circle',
-  line: 'Line',
-  arrow: 'Arrow',
-  text: 'Text',
-  icon: 'Icon',
 };
 
 export interface CreateItemOptions {
@@ -53,13 +45,13 @@ export function defaultLabel(): TextProps {
 
 export function createItem(type: ItemType, opts: CreateItemOptions): Item {
   const [width, height] = SIZES[type];
-  const count = opts.existing.filter((item) => item.type === type).length + 1;
+  const id = uniqueId(idBase(type, opts.iconName), new Set(opts.existing.map((item) => item.id)));
   const isStroke = type === 'line' || type === 'arrow' || type === 'icon';
   const isShape = type === 'rect' || type === 'circle';
   const item: Item = {
-    id: crypto.randomUUID(),
+    id,
     type,
-    name: type === 'icon' ? (opts.iconName ?? NAMES.icon) : `${NAMES[type]} ${count}`,
+    name: id,
     x: opts.center.x - width / 2,
     y: opts.center.y - height / 2,
     width,

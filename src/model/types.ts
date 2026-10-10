@@ -37,6 +37,14 @@ export interface ItemStyle {
   cornerRadius: number;
 }
 
+export type Route = 'straight' | 'elbow';
+
+export interface Connection {
+  from: string;
+  to: string;
+  route: Route;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -53,6 +61,8 @@ export interface Item {
   text?: TextProps;
   /** Required for 'icon'. */
   icon?: { name: string };
+  /** Lines and arrows only: drawn between two items and following them; the box fields are then unused. */
+  connect?: Connection;
   start: number;
   end: number;
   animIn: Anim;

@@ -64,4 +64,13 @@ describe('persistence', () => {
     storage.setItem(STORAGE_KEY, JSON.stringify(project));
     expect(loadProject(storage)).toBeNull();
   });
+
+  it('rejects a connection without both ends', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    project.items.push({ ...arrow, connect: { from: 'a' } as never });
+    storage.setItem(STORAGE_KEY, JSON.stringify(project));
+    expect(loadProject(storage)).toBeNull();
+  });
 });

@@ -1,4 +1,6 @@
 import { createEditorStore } from './editorStore';
 import { loadProject } from './persistence';
+import { migrateIds } from '../model/ids';
 
-export const useEditor = createEditorStore(loadProject() ?? undefined);
+const saved = loadProject();
+export const useEditor = createEditorStore(saved ? migrateIds(saved) : undefined);

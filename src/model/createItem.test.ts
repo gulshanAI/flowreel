@@ -10,14 +10,15 @@ describe('createItem', () => {
     const item = createItem('rect', base);
     expect(item.x + item.width / 2).toBe(540);
     expect(item.y + item.height / 2).toBe(960);
-    expect(item).toMatchObject({ type: 'rect', start: 0, end: 3, name: 'Rectangle 1' });
+    expect(item).toMatchObject({ type: 'rect', start: 0, end: 3, id: 'box1', name: 'box1' });
     expect(item.animIn.type).toBe('fade');
   });
 
-  it('numbers names per type', () => {
+  it('gives readable ids, numbered per kind, and uses them as names', () => {
     const first = createItem('circle', base);
     const second = createItem('circle', { ...base, existing: [first] });
-    expect(second.name).toBe('Circle 2');
+    expect([first.id, second.id]).toEqual(['circle1', 'circle2']);
+    expect(second.name).toBe('circle2');
   });
 
   it('gives lines and arrows the draw animation by default', () => {
@@ -28,7 +29,7 @@ describe('createItem', () => {
   it('keeps the requested icon name', () => {
     const item = createItem('icon', { ...base, iconName: 'server' });
     expect(item.icon).toEqual({ name: 'server' });
-    expect(item.name).toBe('server');
+    expect(item).toMatchObject({ id: 'server1', name: 'server1' });
   });
 
   it('sizes text items to their content', () => {

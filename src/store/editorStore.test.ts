@@ -98,6 +98,24 @@ describe('items', () => {
     store.getState().moveLayer(a, 'up');
     expect(items(store).map((i) => i.id)).toEqual([b, a]);
   });
+  it('removeItem also removes lines and arrows connected to it', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const b = store.getState().addItem('circle');
+    const arrow = store.getState().addItem('arrow');
+    store.getState().updateItem(arrow, { connect: { from: a, to: b, route: 'straight' } });
+    store.getState().select(arrow);
+    store.getState().removeItem(b);
+    expect(items(store).map((item) => item.id)).toEqual([a]);
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it('duplicateItem names the copy after its new readable id', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    expect(store.getState().duplicateItem(id)).toBe('box2');
+    expect(items(store)[1].name).toBe('box2');
+  });
 });
 
 describe('project settings', () => {

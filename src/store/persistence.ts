@@ -31,6 +31,15 @@ function isTextProps(value: unknown): boolean {
   );
 }
 
+function isConnection(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isString(value.from) &&
+    isString(value.to) &&
+    (value.route === 'straight' || value.route === 'elbow')
+  );
+}
+
 /** Deep enough that rendering a loaded item can't hit a missing nested field (e.g. from an older save). */
 function isItemLike(value: unknown): boolean {
   if (!isObject(value)) return false;
@@ -41,6 +50,7 @@ function isItemLike(value: unknown): boolean {
     isStyle(value.style) &&
     isAnim(value.animIn) &&
     isAnim(value.animOut) &&
+    (value.connect === undefined || isConnection(value.connect)) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name)))
   );
