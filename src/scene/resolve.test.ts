@@ -252,5 +252,10 @@ describe('sceneToProject', () => {
   it('explains text with an unquoted colon', () => {
     expect(load('items:\n  - text: Relational: SQL\n').problems[0].message).toContain('in quotes');
   });
+
+  it('explains an arrow that starts at an unquoted point', () => {
+    const message = load('items:\n  - id: db\n    box: db\n  - arrow: [600, 900] -> db\n').problems[0].message;
+    expect(message).toContain('arrow: "[600, 900] -> db"');
+  });
 });
 
