@@ -4,13 +4,17 @@ import './styles.css';
 import { App } from './app/App';
 import { ensureFonts } from './render/fonts';
 import { useEditor } from './store/useEditor';
-import { saveProject } from './store/persistence';
+import { saveProject, saveSceneText } from './store/persistence';
 
 let saveTimer: number | undefined;
 useEditor.subscribe((state, previous) => {
-  if (state.project === previous.project) return;
+  if (state.project === previous.project && state.sceneText === previous.sceneText) return;
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => saveProject(state.project), 300);
+  saveTimer = window.setTimeout(() => {
+    const { project, sceneText } = useEditor.getState();
+    saveProject(project);
+    saveSceneText(sceneText);
+  }, 300);
 });
 
 // Render only once Inter is loaded: canvas text and text-box measuring both depend on it.

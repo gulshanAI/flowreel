@@ -95,3 +95,21 @@ export function saveProject(project: Project, storage: Pick<Storage, 'setItem'> 
     // Storage full or blocked: autosave is best effort.
   }
 }
+
+export const SCENE_KEY = 'motion-poc:scene';
+
+export function loadSceneText(storage: Pick<Storage, 'getItem'> | null = browserStorage()): string | null {
+  try {
+    return storage?.getItem(SCENE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSceneText(text: string, storage: Pick<Storage, 'setItem'> | null = browserStorage()): void {
+  try {
+    storage?.setItem(SCENE_KEY, text);
+  } catch {
+    // Storage full or blocked: autosave is best effort.
+  }
+}

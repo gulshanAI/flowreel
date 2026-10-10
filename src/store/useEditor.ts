@@ -1,6 +1,10 @@
 import { createEditorStore } from './editorStore';
-import { loadProject } from './persistence';
+import { loadProject, loadSceneText } from './persistence';
 import { migrateIds } from '../model/ids';
 
 const saved = loadProject();
-export const useEditor = createEditorStore(saved ? migrateIds(saved) : undefined);
+const project = saved ? migrateIds(saved) : undefined;
+// Saved code belongs to the saved project, unless that project had to be migrated (older saves have no code).
+const sceneText = saved && project === saved ? (loadSceneText() ?? undefined) : undefined;
+
+export const useEditor = createEditorStore(project, sceneText);

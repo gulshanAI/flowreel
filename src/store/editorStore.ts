@@ -8,6 +8,9 @@ import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
+import { sceneToProject } from '../scene';
+import { patchScene } from '../scene/patch';
+import { serializeProject } from '../scene/serialize';
 
 const HISTORY_LIMIT = 100;
 
@@ -15,6 +18,8 @@ export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' 
 
 export interface EditorState {
   project: Project;
+  /** The project as scene code; kept in step with `project` both ways. */
+  sceneText: string;
   selectedId: string | null;
   time: number;
   playing: boolean;
@@ -29,6 +34,13 @@ export interface EditorState {
   togglePlaying: () => void;
   updateProject: (patch: ProjectSettings) => void;
   resetProject: () => void;
+  /** Applies scene code: valid code replaces the project; invalid code is only kept as text. */
+  applySceneText: (text: string) => void;
+}
+
+interface History {
+  project: Project;
+  sceneText: string;
 }
 
 function normalizeItem(item: Item, duration: number): Item {
@@ -46,105 +58,120 @@ function normalizeItem(item: Item, duration: number): Item {
 
 const isAttachedTo = (id: string, item: Item) => item.connect?.from === id || item.connect?.to === id;
 
-export function createEditorStore(initial: Project = defaultProject()) {
+export function createEditorStore(initial: Project = defaultProject(), initialScene?: string) {
   return create<EditorState>()(
     temporal(
-      (set, get) => ({
-        project: initial,
-        selectedId: null,
-        time: 0,
-        playing: false,
+      (set, get) => {
+        /** Every project change from the editor also patches the scene code. */
+        const commit = (project: Project, extra: Partial<EditorState> = {}) => {
+          const current = get();
+          const sceneText = project === current.project ? current.sceneText : patchScene(current.sceneText, project);
+          set({ ...extra, project, sceneText });
+        };
 
-        addItem: (type, opts = {}) => {
-          const { project, time } = get();
-          const draft = createItem(type, {
-            center: opts.center ?? { x: project.width / 2, y: project.height / 2 },
-            time,
-            projectDuration: project.duration,
-            existing: project.items,
-            iconName: opts.iconName,
-          });
-          // Start one in-animation early so the new item is fully in (visible and editable) at the playhead.
-          // Where that can't hold (very start or end of the timeline), move the playhead to where it is fully in.
-          const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
-          const { inDur, outDur } = phaseDurations(item);
-          const fullyIn = item.start + inDur;
-          const atRest = time >= fullyIn && time < item.end - outDur;
-          set({
-            project: { ...project, items: [...project.items, item] },
-            selectedId: item.id,
-            time: atRest ? time : fullyIn,
-          });
-          return item.id;
-        },
+        return {
+          project: initial,
+          sceneText: initialScene ?? serializeProject(initial),
+          selectedId: null,
+          time: 0,
+          playing: false,
 
-        updateItem: (id, patch) =>
-          set(({ project }) => ({
-            project: {
+          addItem: (type, opts = {}) => {
+            const { project, time } = get();
+            const draft = createItem(type, {
+              center: opts.center ?? { x: project.width / 2, y: project.height / 2 },
+              time,
+              projectDuration: project.duration,
+              existing: project.items,
+              iconName: opts.iconName,
+            });
+            // Start one in-animation early so the new item is fully in (visible and editable) at the playhead.
+            // Where that can't hold (very start or end of the timeline), move the playhead to where it is fully in.
+            const item = { ...draft, ...itemTiming(Math.max(0, time - draft.animIn.duration), project.duration) };
+            const { inDur, outDur } = phaseDurations(item);
+            const fullyIn = item.start + inDur;
+            const atRest = time >= fullyIn && time < item.end - outDur;
+            commit({ ...project, items: [...project.items, item] }, { selectedId: item.id, time: atRest ? time : fullyIn });
+            return item.id;
+          },
+
+          updateItem: (id, patch) => {
+            const { project } = get();
+            commit({
               ...project,
-              items: project.items.map((item) =>
-                item.id === id ? normalizeItem({ ...item, ...patch }, project.duration) : item,
-              ),
-            },
-          })),
+              items: project.items.map((item) => (item.id === id ? normalizeItem({ ...item, ...patch }, project.duration) : item)),
+            });
+          },
 
-        removeItem: (id) =>
-          set(({ project, selectedId }) => {
+          removeItem: (id) => {
+            const { project, selectedId } = get();
             // Lines and arrows connected to the removed item go with it.
             const items = project.items.filter((item) => item.id !== id && !isAttachedTo(id, item));
-            return {
-              project: { ...project, items },
-              selectedId: items.some((item) => item.id === selectedId) ? selectedId : null,
-            };
-          }),
+            commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
+          },
 
-        duplicateItem: (id) => {
-          const { project } = get();
-          const index = project.items.findIndex((item) => item.id === id);
-          if (index < 0) return null;
-          const source = project.items[index];
-          const copyId = uniqueId(idBase(source.type, source.icon?.name), new Set(project.items.map((item) => item.id)));
-          const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24 };
-          const items = [...project.items];
-          items.splice(index + 1, 0, copy);
-          set({ project: { ...project, items }, selectedId: copy.id });
-          return copy.id;
-        },
+          duplicateItem: (id) => {
+            const { project } = get();
+            const index = project.items.findIndex((item) => item.id === id);
+            if (index < 0) return null;
+            const source = project.items[index];
+            const copyId = uniqueId(idBase(source.type, source.icon?.name), new Set(project.items.map((item) => item.id)));
+            const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24 };
+            const items = [...project.items];
+            items.splice(index + 1, 0, copy);
+            commit({ ...project, items }, { selectedId: copy.id });
+            return copy.id;
+          },
 
-        moveLayer: (id, direction) =>
-          set(({ project }) => {
+          moveLayer: (id, direction) => {
+            const { project } = get();
             const items = [...project.items];
             const from = items.findIndex((item) => item.id === id);
             const to = direction === 'up' ? from + 1 : from - 1;
-            if (from < 0 || to < 0 || to >= items.length) return {};
+            if (from < 0 || to < 0 || to >= items.length) return;
             [items[from], items[to]] = [items[to], items[from]];
-            return { project: { ...project, items } };
-          }),
+            commit({ ...project, items });
+          },
 
-        select: (id) => set({ selectedId: id }),
-        setTime: (time) => set(({ project }) => ({ time: clamp(time, 0, project.duration) })),
-        setPlaying: (playing) => set({ playing }),
-        togglePlaying: () => set(({ playing }) => ({ playing: !playing })),
+          select: (id) => set({ selectedId: id }),
+          setTime: (time) => set(({ project }) => ({ time: clamp(time, 0, project.duration) })),
+          setPlaying: (playing) => set({ playing }),
+          togglePlaying: () => set(({ playing }) => ({ playing: !playing })),
 
-        updateProject: (patch) =>
-          set(({ project, time }) => {
+          updateProject: (patch) => {
+            const { project, time } = get();
             const next: Project = { ...project, ...patch };
             next.width = normalizeCanvasSide(next.width, project.width);
             next.height = normalizeCanvasSide(next.height, project.height);
-            next.duration = Number.isFinite(next.duration)
-              ? round2(clamp(next.duration, DURATION_MIN, DURATION_MAX))
-              : project.duration;
-            if (next.duration !== project.duration) {
-              next.items = project.items.map((item) => normalizeItem(item, next.duration));
-            }
-            return { project: next, time: Math.min(time, next.duration) };
-          }),
+            next.duration = Number.isFinite(next.duration) ? round2(clamp(next.duration, DURATION_MIN, DURATION_MAX)) : project.duration;
+            if (next.duration !== project.duration) next.items = project.items.map((item) => normalizeItem(item, next.duration));
+            commit(next, { time: Math.min(time, next.duration) });
+          },
 
-        resetProject: () => set({ project: defaultProject(), selectedId: null, time: 0, playing: false }),
-      }),
+          resetProject: () => {
+            const project = defaultProject();
+            set({ project, sceneText: serializeProject(project), selectedId: null, time: 0, playing: false });
+          },
+
+          applySceneText: (text) => {
+            const { project } = sceneToProject(text);
+            if (!project) {
+              set({ sceneText: text });
+              return;
+            }
+            const { selectedId, time } = get();
+            set({
+              project,
+              sceneText: text,
+              selectedId: project.items.some((item) => item.id === selectedId) ? selectedId : null,
+              time: Math.min(time, project.duration),
+            });
+          },
+        };
+      },
       {
-        partialize: (state) => ({ project: state.project }),
-        equality: (past, current) => past.project === current.project,
+        partialize: (state): History => ({ project: state.project, sceneText: state.sceneText }),
+        equality: (past, current) => past.project === current.project && past.sceneText === current.sceneText,
         limit: HISTORY_LIMIT,
       },
     ),
@@ -153,17 +180,18 @@ export function createEditorStore(initial: Project = defaultProject()) {
 
 export type EditorStore = ReturnType<typeof createEditorStore>;
 
-let gestureStart: Project | null = null;
+let gestureStart: History | null = null;
 let gestureDepth = 0;
 
 /**
- * Starts a continuous edit (a timeline drag, typing in a focused field); intermediate updates are not
- * recorded. Gestures nest (a field can still be focused when a drag starts), and only the outermost
- * one records.
+ * Starts a continuous edit (a timeline drag, typing in a focused field or the code editor); intermediate
+ * updates are not recorded. Gestures nest (a field can still be focused when a drag starts), and only the
+ * outermost one records.
  */
 export function beginGesture(store: EditorStore): void {
   if (gestureDepth++ > 0) return;
-  gestureStart = store.getState().project;
+  const { project, sceneText } = store.getState();
+  gestureStart = { project, sceneText };
   store.temporal.getState().pause();
 }
 
@@ -173,9 +201,10 @@ export function endGesture(store: EditorStore): void {
   store.temporal.getState().resume();
   const before = gestureStart;
   gestureStart = null;
-  if (!before || before === store.getState().project) return;
+  const { project, sceneText } = store.getState();
+  if (!before || (before.project === project && before.sceneText === sceneText)) return;
   store.temporal.setState((history) => ({
-    pastStates: [...history.pastStates, { project: before }].slice(-HISTORY_LIMIT),
+    pastStates: [...history.pastStates, before].slice(-HISTORY_LIMIT),
     futureStates: [],
   }));
 }

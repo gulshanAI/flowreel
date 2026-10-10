@@ -218,3 +218,72 @@ describe('undo/redo', () => {
     expect(items(store)[0].x).toBe(originalX);
   });
 });
+
+describe('scene code', () => {
+  const SCENE = '# my scene\nitems:\n  - id: a\n    box: A\n    at: [540, 960]\n';
+
+  it('starts with code describing the project', () => {
+    const text = fresh().getState().sceneText;
+    expect(text).toContain('canvas:');
+    expect(text).toContain('items: []');
+  });
+
+  it('patches the code when the canvas changes', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    expect(store.getState().sceneText).toContain(`id: ${id}`);
+  });
+
+  it('applies valid code to the project', () => {
+    const store = fresh();
+    store.getState().applySceneText(SCENE);
+    expect(items(store).map((item) => item.id)).toEqual(['a']);
+    expect(store.getState().sceneText).toBe(SCENE);
+  });
+
+  it('keeps the project when the code is invalid', () => {
+    const store = fresh();
+    store.getState().addItem('rect');
+    const before = store.getState().project;
+    store.getState().applySceneText('items:\n  - text: [oops');
+    expect(store.getState().project).toBe(before);
+    expect(store.getState().sceneText).toBe('items:\n  - text: [oops');
+  });
+
+  it('keeps comments in the code when the canvas changes', () => {
+    const store = fresh();
+    store.getState().applySceneText(SCENE);
+    store.getState().updateItem('a', { x: 10 });
+    expect(store.getState().sceneText).toContain('# my scene');
+    expect(store.getState().sceneText).toContain('at: [190, 960]');
+  });
+
+  it('undo restores both the project and the exact code', () => {
+    const store = fresh();
+    store.getState().applySceneText(SCENE);
+    store.getState().updateItem('a', { x: 10 });
+    store.temporal.getState().undo();
+    expect(store.getState().sceneText).toBe(SCENE);
+    expect(items(store)[0].x).toBe(360);
+  });
+
+  it('keeps the selection when applied code still has the item', () => {
+    const store = fresh();
+    store.getState().applySceneText(SCENE);
+    store.getState().select('a');
+    store.getState().applySceneText(SCENE.replace('box: A', 'box: B'));
+    expect(store.getState().selectedId).toBe('a');
+  });
+
+  it('records a whole typing session as one undo step', () => {
+    const store = fresh();
+    const original = store.getState().sceneText;
+    beginGesture(store);
+    store.getState().applySceneText('items:\n  - id: a\n    box: A\n');
+    store.getState().applySceneText('items:\n  - id: a\n    box: AB\n');
+    endGesture(store);
+    store.temporal.getState().undo();
+    expect(store.getState().sceneText).toBe(original);
+  });
+});
+

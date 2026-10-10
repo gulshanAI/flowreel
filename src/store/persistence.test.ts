@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadProject, saveProject, STORAGE_KEY } from './persistence';
+import { loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } from './persistence';
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 
@@ -72,5 +72,12 @@ describe('persistence', () => {
     project.items.push({ ...arrow, connect: { from: 'a' } as never });
     storage.setItem(STORAGE_KEY, JSON.stringify(project));
     expect(loadProject(storage)).toBeNull();
+  });
+
+  it('round-trips the scene code', () => {
+    const storage = memoryStorage();
+    saveSceneText('items: []\n', storage);
+    expect(loadSceneText(storage)).toBe('items: []\n');
+    expect(loadSceneText(memoryStorage())).toBeNull();
   });
 });
