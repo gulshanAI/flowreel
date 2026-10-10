@@ -64,12 +64,29 @@ describe('readScene: items', () => {
     expect(messages({ items: [{ icon: 'databse' }] })[0]).toContain('did you mean "database"');
   });
 
-  it('reads connected and free lines', () => {
-    expect(item({ arrow: 'users -> db' }).connect).toEqual({ from: 'users', to: 'db' });
-    expect(item({ line: [[0, 0], [100, 50]] }).points).toEqual([[0, 0], [100, 50]]);
+  it('reads lines between items, sides and points', () => {
+    expect(item({ arrow: 'users -> db' }).link).toEqual({ from: { item: 'users' }, to: { item: 'db' } });
+    expect(item({ arrow: 'users.right -> db.left' }).link).toEqual({ from: { item: 'users', side: 'right' }, to: { item: 'db', side: 'left' } });
+    expect(item({ arrow: 'users -> [600, 900]' }).link).toEqual({ from: { item: 'users' }, to: { point: [600, 900] } });
+    expect(item({ line: [[0, 0], [100, 50]] }).link).toEqual({ from: { point: [0, 0] }, to: { point: [100, 50] } });
+  });
+
+  it('rejects broken line ends', () => {
     expect(messages({ items: [{ arrow: 'a -> a' }] })[0]).toContain('itself');
     expect(messages({ items: [{ arrow: 'nonsense' }] })[0]).toContain('"a -> b"');
-    expect(messages({ items: [{ line: [[0, 0], [1, 1]], route: 'elbow' }] })[0]).toContain('connected');
+    expect(messages({ items: [{ arrow: 'a.rigth -> b' }] })[0]).toContain('did you mean "right"');
+    expect(messages({ items: [{ arrow: 'a -> 12 34' }] })[0]).toContain('is not an item id');
+  });
+
+  it('reads route, dash, heads and label', () => {
+    expect(item({ arrow: 'a -> b', route: 'curve', dash: true, heads: 'both', label: 'HTTPS' })).toMatchObject({
+      route: 'curve',
+      dash: true,
+      heads: 'both',
+      label: 'HTTPS',
+    });
+    expect(messages({ items: [{ arrow: 'a -> b', heads: 'tail' }] })[0]).toContain('unknown heads');
+    expect(messages({ items: [{ text: 'a', label: 'x' }] })[0]).toBe('"label" doesn\'t apply to text items');
   });
 
   it('rejects duplicate ids', () => {

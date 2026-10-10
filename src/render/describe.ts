@@ -1,8 +1,10 @@
-import type { Item, TextProps } from '../model/types';
+import type { Item, Link, LinkEnd, Point, Project, TextProps } from '../model/types';
 import type { Resolved } from '../engine/resolveItem';
-import { FONT_FAMILY, LINE_HEIGHT, pillPadding } from '../model/textFit';
+import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
-import { connectorPoints, partialPolyline, polylineBox, type Bounds } from './connectors';
+import { boundsOf, type Bounds, type Box } from './geometry';
+import { flatten, partialPath, pathBox, pointAlong } from './paths';
+import { routePath, type RouteEnd } from './routing';
 
 export type NodeKind = 'Rect' | 'Ellipse' | 'Line' | 'Arrow' | 'Text' | 'Image';
 
@@ -25,10 +27,12 @@ export interface GroupDesc {
 /** Konva-agnostic drawing description shared by the editor (react-konva) and the exporter (Konva). */
 export interface ItemDesc {
   group: GroupDesc;
-  /** In the group's local coordinates: the item box spans 0..width, 0..height. */
+  /** Placed items: local coordinates, the box spans 0..width, 0..height. Lines: canvas coordinates. */
   children: NodeDesc[];
-  /** Hit area in the group's local coordinates; also the selection box in the editor. */
+  /** Hit area in the group's coordinates; also the selection box in the editor. */
   hitBox: { x: number; y: number; width: number; height: number };
+  /** Lines and arrows: the whole path, for a hit band along it. */
+  hitPath?: number[];
 }
 
 export type IconLookup = (
@@ -38,14 +42,47 @@ export type IconLookup = (
   size: number,
 ) => CanvasImageSource | undefined;
 
-/** Rest-pose bounds of other items, for connected lines and arrows. */
+/** Rest-pose bounds of other items, for lines and arrows attached to them. */
 export type BoundsLookup = (id: string) => Bounds | undefined;
 
-const CONNECTOR_HIT_PADDING = 12;
+/** What drawing needs besides the item itself. */
+export interface DrawContext {
+  icon: IconLookup;
+  bounds: BoundsLookup;
+  /** Items that elbow lines route around. */
+  obstacles: Box[];
+  /** Canvas colour, behind line labels. */
+  background: string;
+}
+
+export function drawContext(project: Project, icon: IconLookup): DrawContext {
+  const bounds = new Map<string, Bounds>();
+  for (const item of project.items) if (!item.link) bounds.set(item.id, boundsOf(item));
+  return { icon, bounds: (id) => bounds.get(id), obstacles: [...bounds.values()], background: project.background };
+}
+
+const LINK_HIT_PADDING = 12;
+const LABEL_PAD_X = 10;
+const LABEL_PAD_Y = 4;
 
 /** Icons are rasterized in 32 px steps so resizing doesn't re-render them on every pixel. */
 export function iconRenderSize(item: Pick<Item, 'width' | 'height'>): number {
   return Math.min(2048, Math.ceil(Math.max(item.width, item.height, 1) / 32) * 32);
+}
+
+/** The whole path of a line or arrow; empty when an attached item is missing or the ends overlap. */
+export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacles'>): Point[] {
+  const link = item.link;
+  if (!link) return [];
+  const end = (e: LinkEnd): RouteEnd | undefined => {
+    if ('point' in e) return { point: e.point };
+    const bounds = ctx.bounds(e.item);
+    if (!bounds) return undefined;
+    return e.side ? { bounds, side: e.side } : { bounds };
+  };
+  const from = end(link.from);
+  const to = end(link.to);
+  return from && to ? routePath({ from, to, route: link.route, obstacles: ctx.obstacles }) : [];
 }
 
 interface TextBox {
@@ -81,27 +118,63 @@ function textNode(text: TextProps, box: TextBox): NodeDesc {
   };
 }
 
-function lineNode(item: Item, points: number[]): NodeDesc {
+function lineNode(item: Item, link: Link, points: number[]): NodeDesc {
   const { stroke, strokeWidth } = item.style;
   const config: Record<string, unknown> = { points, stroke, strokeWidth, lineCap: 'round', lineJoin: 'round' };
-  if (item.type === 'arrow') {
-    const head = strokeWidth * 3 + 6;
-    Object.assign(config, { fill: stroke, pointerLength: head, pointerWidth: head });
-  }
-  return { kind: item.type === 'arrow' ? 'Arrow' : 'Line', config };
+  if (link.dash) config.dash = [strokeWidth * 3, strokeWidth * 2.5];
+  if (link.heads === 'none') return { kind: 'Line', config };
+  const head = strokeWidth * 3 + 6;
+  Object.assign(config, {
+    fill: stroke,
+    pointerLength: head,
+    pointerWidth: head,
+    pointerAtBeginning: link.heads === 'start' || link.heads === 'both',
+    pointerAtEnding: link.heads === 'end' || link.heads === 'both',
+  });
+  return { kind: 'Arrow', config };
 }
 
-/** Connected lines and arrows draw in canvas coordinates between their items. */
-function describeConnector(item: Item, r: Resolved, getBounds: BoundsLookup): ItemDesc {
-  const { from, to, route } = item.connect!;
-  const fromBounds = getBounds(from);
-  const toBounds = getBounds(to);
-  const path = fromBounds && toBounds ? connectorPoints(fromBounds, toBounds, route) : [];
-  const box = polylineBox(path);
+/** A label on a background-coloured chip that cuts the line, centred on `at`. */
+function labelNodes(item: Item, [x, y]: Point, background: string): NodeDesc[] {
+  const label = item.text!;
+  const lines = label.content.split('\n');
+  const textWidth = Math.max(...lines.map((line) => measureTextWidth(line, label.fontSize, label.fontWeight)));
+  const width = textWidth + 2 * LABEL_PAD_X + 2;
+  const height = lines.length * label.fontSize * LINE_HEIGHT + 2 * LABEL_PAD_Y;
+  const box = { x: x - width / 2, y: y - height / 2, width, height };
+  return [
+    { kind: 'Rect', config: { ...box, fill: background, cornerRadius: 6 } },
+    {
+      kind: 'Text',
+      config: {
+        ...box,
+        text: label.content,
+        fontSize: label.fontSize,
+        fontFamily: FONT_FAMILY,
+        fontStyle: String(label.fontWeight),
+        fill: item.style.stroke,
+        align: 'center',
+        verticalAlign: 'middle',
+        lineHeight: LINE_HEIGHT,
+        wrap: 'none',
+      },
+    },
+  ];
+}
+
+/** Lines and arrows draw in canvas coordinates along their routed path. */
+function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
+  const link = item.link!;
+  const path = linkPath(item, ctx);
+  const box = pathBox(path);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
-  const points = partialPolyline(path, clamp(r.drawProgress, 0, 1));
-  const pad = CONNECTOR_HIT_PADDING;
+  const progress = clamp(r.drawProgress, 0, 1);
+  const shown = partialPath(path, progress);
+  const children: NodeDesc[] = [];
+  if (shown.length >= 2) children.push(lineNode(item, link, flatten(shown)));
+  if (item.text?.content && path.length >= 2 && progress >= 0.5) children.push(...labelNodes(item, pointAlong(path, 0.5), ctx.background));
+  const pad = LINK_HIT_PADDING;
   return {
     group: {
       x: cx + r.dx,
@@ -113,13 +186,14 @@ function describeConnector(item: Item, r: Resolved, getBounds: BoundsLookup): It
       scaleY: r.scale,
       opacity: clamp(item.opacity * r.opacity, 0, 1),
     },
-    children: points.length >= 4 ? [lineNode(item, points)] : [],
+    children,
     hitBox: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
+    hitPath: path.length >= 2 ? flatten(path) : undefined,
   };
 }
 
-export function describeItem(item: Item, r: Resolved, getIcon: IconLookup, getBounds: BoundsLookup = () => undefined): ItemDesc {
-  if (item.connect) return describeConnector(item, r, getBounds);
+export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
+  if (item.link) return describeLink(item, r, ctx);
   const { width: w, height: h } = item;
   const { fill, stroke, strokeWidth, cornerRadius } = item.style;
   const group: GroupDesc = {
@@ -154,12 +228,6 @@ export function describeItem(item: Item, r: Resolved, getIcon: IconLookup, getBo
       });
       pushLabel();
       break;
-    case 'line':
-    case 'arrow': {
-      const length = w * clamp(r.drawProgress, 0, 1);
-      if (length > 0) children.push(lineNode(item, [0, h / 2, length, h / 2]));
-      break;
-    }
     case 'text': {
       if (!item.text) break;
       const pad = pillPadding(item);
@@ -186,10 +254,13 @@ export function describeItem(item: Item, r: Resolved, getIcon: IconLookup, getBo
       break;
     }
     case 'icon': {
-      const image = item.icon ? getIcon(item.icon.name, stroke, strokeWidth, iconRenderSize(item)) : undefined;
+      const image = item.icon ? ctx.icon(item.icon.name, stroke, strokeWidth, iconRenderSize(item)) : undefined;
       if (image) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image } });
       break;
     }
+    default:
+      // Lines and arrows without a link (none after migration) draw nothing.
+      break;
   }
   return { group, children, hitBox: { x: 0, y: 0, width: w, height: h } };
 }

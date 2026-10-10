@@ -3,6 +3,7 @@ import { DEFAULT_ITEM_LENGTH, MIN_ITEM_LENGTH, PALETTE } from './defaults';
 import { fitTextBox, type MeasureText } from './textFit';
 import { clamp, round2 } from './math';
 import { idBase, uniqueId } from './ids';
+import { defaultHeads } from './links';
 
 const SIZES: Record<ItemType, [number, number]> = {
   rect: [360, 200],
@@ -43,6 +44,13 @@ export function defaultLabel(): TextProps {
   };
 }
 
+/** Default size of a line's or arrow's label. */
+export const LINK_LABEL_SIZE = 28;
+
+export function linkLabel(content: string, fontSize = LINK_LABEL_SIZE): TextProps {
+  return { ...defaultLabel(), content, fontSize };
+}
+
 export function createItem(type: ItemType, opts: CreateItemOptions): Item {
   const [width, height] = SIZES[type];
   const id = uniqueId(idBase(type, opts.iconName), new Set(opts.existing.map((item) => item.id)));
@@ -78,6 +86,10 @@ export function createItem(type: ItemType, opts: CreateItemOptions): Item {
       pill: { enabled: false, color: PALETTE.pill, padding: 16 },
     };
     return fitTextBox(item, opts.measure);
+  }
+  if (type === 'line' || type === 'arrow') {
+    const { x, y } = opts.center;
+    item.link = { from: { point: [x - width / 2, y] }, to: { point: [x + width / 2, y] }, route: 'straight', dash: false, heads: defaultHeads(type) };
   }
   if (type === 'icon') item.icon = { name: opts.iconName ?? 'database' };
   return item;

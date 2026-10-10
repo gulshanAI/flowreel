@@ -1,20 +1,21 @@
 import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { Item, Project } from '../model/types';
 import type { MeasureText } from '../model/textFit';
-import { pointsFromBox } from '../model/lineGeometry';
+import { defaultHeads, defaultRoute } from '../model/links';
+import { LINK_LABEL_SIZE } from '../model/createItem';
 import { round2 } from '../model/math';
 import { PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { parseYaml } from './parse';
 import { readScene } from './read';
 import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameGeometry, sameItem } from './compare';
+import { near, sameAnim, sameCanvas, sameEnd, sameItem } from './compare';
 import {
   animText,
   canvasSizeValue,
   centerOf,
   colorValue,
-  connectionText,
   flowLeafArrays,
+  linkValue,
   pillValue,
   sceneItemValue,
   serializeProject,
@@ -188,15 +189,31 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
 }
 
 function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
-  if (want.connect) {
-    if (have.connect?.from !== want.connect.from || have.connect?.to !== want.connect.to) set(kind, connectionText(want));
-    if (have.connect?.route !== want.connect.route) {
-      if (want.connect.route === 'straight') remove(['route']);
-      else set('route', want.connect.route);
-    }
-  } else if (have.connect || !sameGeometry(have, want)) {
-    set(kind, pointsFromBox(want));
-    remove(['route']);
+  const a = have.link;
+  const b = want.link;
+  if (!b) return;
+  if (!a || !sameEnd(a.from, b.from) || !sameEnd(a.to, b.to)) set(kind, linkValue(b));
+  if (a?.route !== b.route) {
+    if (b.route === defaultRoute(b.from, b.to)) remove(['route']);
+    else set('route', b.route);
+  }
+  if (a?.dash !== b.dash) {
+    if (b.dash) set('dash', true);
+    else remove(['dash']);
+  }
+  if (a?.heads !== b.heads) {
+    if (b.heads === defaultHeads(want.type)) remove(['heads']);
+    else set('heads', b.heads);
+  }
+  const before = have.text?.content ? have.text : undefined;
+  const after = want.text?.content ? want.text : undefined;
+  if (before?.content !== after?.content) {
+    if (after) set('label', after.content);
+    else remove(['label', 'fontSize']);
+  }
+  if (after && (before?.fontSize ?? LINK_LABEL_SIZE) !== after.fontSize) {
+    if (after.fontSize === LINK_LABEL_SIZE) remove(['fontSize']);
+    else set('fontSize', round2(after.fontSize));
   }
 }
 
@@ -229,6 +246,7 @@ function patchStyle(set: Setter, have: Item, want: Item): void {
 }
 
 function patchText(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
+  if (want.type === 'line' || want.type === 'arrow') return;
   const isText = want.type === 'text';
   const a = have.text && (isText || have.text.content) ? have.text : undefined;
   const b = want.text && (isText || want.text.content) ? want.text : undefined;

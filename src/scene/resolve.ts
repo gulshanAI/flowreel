@@ -1,9 +1,9 @@
 import type { Anim, AnimType, Item, Project, TextProps } from '../model/types';
 import { COMMON_ANIMS, defaultProject, inAnimsFor } from '../model/defaults';
-import { createItem, defaultLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel } from '../model/createItem';
 import { fitTextBox, type MeasureText } from '../model/textFit';
 import { idBase, uniqueId } from '../model/ids';
-import { boxFromPoints } from '../model/lineGeometry';
+import { defaultHeads, defaultRoute } from '../model/links';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
 import { phaseDurations } from '../engine/resolveItem';
 import {
@@ -76,8 +76,16 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
     item.text = s.label ? { ...defaultLabel(), ...labelStyle(s), content: s.label } : undefined;
   }
   if (s.icon) item.icon = { name: s.icon };
-  if (s.connect) item.connect = { from: s.connect.from, to: s.connect.to, route: s.route ?? 'straight' };
-  if (s.points) Object.assign(item, boxFromPoints(s.points[0], s.points[1]));
+  if (s.link) {
+    item.link = {
+      from: s.link.from,
+      to: s.link.to,
+      route: s.route ?? defaultRoute(s.link.from, s.link.to),
+      dash: s.dash ?? false,
+      heads: s.heads ?? defaultHeads(type),
+    };
+  }
+  if ((type === 'line' || type === 'arrow') && s.label) item.text = linkLabel(s.label, s.fontSize);
   item.animIn = sceneAnim(s.in, scene.defaults.in, item.animIn, inAnimsFor(type));
   item.animOut = sceneAnim(s.out, scene.defaults.out, item.animOut, COMMON_ANIMS);
   return type === 'text' ? fitTextBox(item, measure) : item;
@@ -118,8 +126,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     const s = scene.items[i];
     const me = items[i];
     let center: [number, number] = [project.width / 2, project.height / 2];
-    if (s.points) center = [me.x + me.width / 2, me.y + me.height / 2];
-    else if (s.at) center = s.at;
+    if (s.at) center = s.at;
     else if (s.place) {
       const path = ['items', i, s.place.dir];
       const j = findRef(s.place.ref, path);
@@ -143,19 +150,20 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     return center;
   };
   items.forEach((item, i) => {
-    if (item.connect) return;
+    if (item.link) return;
     const [cx, cy] = centerOf(i);
     item.x = cx - item.width / 2;
     item.y = cy - item.height / 2;
   });
 
-  // Connections must join two placed items.
+  // Lines join placed items (boxes, circles, text, icons), not other lines.
   scene.items.forEach((s, i) => {
-    if (!s.connect) return;
-    for (const ref of [s.connect.from, s.connect.to]) {
-      const j = findRef(ref, ['items', i, s.kind]);
+    if (!s.link) return;
+    for (const end of [s.link.from, s.link.to]) {
+      if (!('item' in end)) continue;
+      const j = findRef(end.item, ['items', i, s.kind]);
       if (j !== undefined && isLineKind(scene.items[j])) {
-        fail(['items', i, s.kind], `can't connect to the ${scene.items[j].kind} "${ref}"; connect boxes, circles, text or icons`);
+        fail(['items', i, s.kind], `can't connect to the ${scene.items[j].kind} "${end.item}"; connect boxes, circles, text or icons`);
       }
     }
   });

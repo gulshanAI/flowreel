@@ -39,10 +39,10 @@ describe('migrateIds', () => {
     const arrow: Item = {
       ...make('arrow'),
       id: 'f0f0f0f0-1111-4111-8111-111111111111',
-      connect: { from: box.id, to: 'box1', route: 'straight' },
+      link: { from: { item: box.id }, to: { item: 'box1' }, route: 'straight', dash: false, heads: 'end' },
     };
     const out = migrateIds({ ...defaultProject(), items: [box, other, arrow] });
     expect(out.items.map((item) => item.id)).toEqual(['box2', 'box1', 'arrow1']);
-    expect(out.items[2].connect).toEqual({ from: 'box2', to: 'box1', route: 'straight' });
+    expect(out.items[2].link).toMatchObject({ from: { item: 'box2' }, to: { item: 'box1' } });
   });
 });

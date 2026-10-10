@@ -1,4 +1,4 @@
-import type { ItemType, Project } from './types';
+import type { ItemType, LinkEnd, Project } from './types';
 
 export const ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,12 +40,13 @@ export function migrateIds(project: Project): Project {
     renamed.set(item.id, id);
   }
   const rename = (id: string) => renamed.get(id) ?? id;
+  const renameEnd = (end: LinkEnd): LinkEnd => ('item' in end ? { ...end, item: rename(end.item) } : end);
   return {
     ...project,
     items: project.items.map((item) => ({
       ...item,
       id: rename(item.id),
-      ...(item.connect ? { connect: { ...item.connect, from: rename(item.connect.from), to: rename(item.connect.to) } } : {}),
+      ...(item.link ? { link: { ...item.link, from: renameEnd(item.link.from), to: renameEnd(item.link.to) } } : {}),
     })),
   };
 }

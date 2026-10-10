@@ -39,6 +39,10 @@ describe('createItem', () => {
     expect(item.height).toBe(77);
     expect(item.x + item.width / 2).toBeCloseTo(540);
   });
+  it('gives lines and arrows free ends either side of the centre', () => {
+    expect(createItem('arrow', base).link).toEqual({ from: { point: [380, 960] }, to: { point: [700, 960] }, route: 'straight', dash: false, heads: 'end' });
+    expect(createItem('line', base).link!.heads).toBe('none');
+  });
 });
 
 describe('itemTiming', () => {

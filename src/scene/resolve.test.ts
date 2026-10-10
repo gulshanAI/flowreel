@@ -212,16 +212,16 @@ describe('kinds and style', () => {
     });
   });
 
-  it('turns free line points into a line box', () => {
+  it('keeps free line points as free ends, straight by default', () => {
     const p = ok('items:\n  - line: [[100, 200], [400, 200]]\n');
-    expect(byId(p, 'line1')).toMatchObject({ x: 100, y: 188, width: 300, height: 24, rotation: 0 });
+    expect(byId(p, 'line1').link).toEqual({ from: { point: [100, 200] }, to: { point: [400, 200] }, route: 'straight', dash: false, heads: 'none' });
   });
 });
 
 describe('connectors', () => {
   it('connects two items', () => {
     const p = ok('items:\n  - id: a\n    box: A\n  - id: b\n    circle: B\n  - arrow: a -> b\n    route: elbow\n');
-    expect(byId(p, 'arrow1').connect).toEqual({ from: 'a', to: 'b', route: 'elbow' });
+    expect(byId(p, 'arrow1').link).toEqual({ from: { item: 'a' }, to: { item: 'b' }, route: 'elbow', dash: false, heads: 'end' });
   });
 
   it('rejects unknown ends and lines as ends', () => {
@@ -229,6 +229,12 @@ describe('connectors', () => {
     expect(load('items:\n  - id: a\n    box: A\n  - id: l\n    line: [[0, 0], [1, 1]]\n  - arrow: a -> l\n').problems[0].message).toContain(
       "can't connect to the line",
     );
+  });
+
+  it('reads sides, a free end, the look and a label', () => {
+    const p = ok('items:\n  - id: a\n    box: A\n  - arrow: a.bottom -> [540, 1500]\n    dash: true\n    heads: both\n    label: request\n    fontSize: 32\n');
+    expect(byId(p, 'arrow1').link).toEqual({ from: { item: 'a', side: 'bottom' }, to: { point: [540, 1500] }, route: 'elbow', dash: true, heads: 'both' });
+    expect(byId(p, 'arrow1').text).toMatchObject({ content: 'request', fontSize: 32 });
   });
 });
 

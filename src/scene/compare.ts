@@ -1,4 +1,4 @@
-import type { Anim, Connection, Item, Project, TextProps } from '../model/types';
+import type { Anim, Item, Link, LinkEnd, Project, TextProps } from '../model/types';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
 export const near = (a: number, b: number, tolerance = 0.05): boolean => Math.abs(a - b) <= tolerance;
@@ -8,9 +8,14 @@ export function sameAnim(a: Anim, b: Anim): boolean {
   return a.type === b.type && near(a.duration, b.duration, 0.005) && a.easing === b.easing;
 }
 
-export function sameConnect(a?: Connection, b?: Connection): boolean {
+export function sameEnd(a: LinkEnd, b: LinkEnd): boolean {
+  if ('item' in a) return 'item' in b && a.item === b.item && a.side === b.side;
+  return 'point' in b && near(a.point[0], b.point[0]) && near(a.point[1], b.point[1]);
+}
+
+export function sameLink(a?: Link, b?: Link): boolean {
   if (!a || !b) return !a && !b;
-  return a.from === b.from && a.to === b.to && a.route === b.route;
+  return sameEnd(a.from, b.from) && sameEnd(a.to, b.to) && a.route === b.route && a.dash === b.dash && a.heads === b.heads;
 }
 
 export function sameGeometry(a: Item, b: Item): boolean {
@@ -41,7 +46,7 @@ export function sameItem(a: Item, b: Item): boolean {
     a.id === b.id &&
     a.type === b.type &&
     a.name === b.name &&
-    (a.connect || b.connect ? sameConnect(a.connect, b.connect) : sameGeometry(a, b)) &&
+    (a.link || b.link ? sameLink(a.link, b.link) : sameGeometry(a, b)) &&
     near(a.opacity, b.opacity, 0.005) &&
     a.style.fill === b.style.fill &&
     a.style.stroke === b.style.stroke &&

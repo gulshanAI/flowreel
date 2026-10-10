@@ -69,7 +69,7 @@ describe('persistence', () => {
     const storage = memoryStorage();
     const project = defaultProject();
     const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
-    project.items.push({ ...arrow, connect: { from: 'a' } as never });
+    project.items.push({ ...arrow, link: undefined, connect: { from: 'a' } } as never);
     storage.setItem(STORAGE_KEY, JSON.stringify(project));
     expect(loadProject(storage)).toBeNull();
   });
@@ -79,5 +79,23 @@ describe('persistence', () => {
     saveSceneText('items: []\n', storage);
     expect(loadSceneText(storage)).toBe('items: []\n');
     expect(loadSceneText(memoryStorage())).toBeNull();
+  });
+
+  it('rejects a link with a broken end', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    project.items.push({ ...arrow, link: { ...arrow.link!, to: { item: 3 } as never } });
+    storage.setItem(STORAGE_KEY, JSON.stringify(project));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('accepts connections saved before links (migrated on load)', () => {
+    const storage = memoryStorage();
+    const project = defaultProject();
+    const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    project.items.push({ ...arrow, link: undefined, connect: { from: 'a', to: 'b', route: 'straight' } } as never);
+    storage.setItem(STORAGE_KEY, JSON.stringify(project));
+    expect(loadProject(storage)).not.toBeNull();
   });
 });

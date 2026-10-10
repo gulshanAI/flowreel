@@ -104,7 +104,7 @@ describe('items', () => {
     const a = store.getState().addItem('rect');
     const b = store.getState().addItem('circle');
     const arrow = store.getState().addItem('arrow');
-    store.getState().updateItem(arrow, { connect: { from: a, to: b, route: 'straight' } });
+    store.getState().updateItem(arrow, { link: { from: { item: a }, to: { item: b }, route: 'elbow', dash: false, heads: 'end' } });
     store.getState().select(arrow);
     store.getState().removeItem(b);
     expect(items(store).map((item) => item.id)).toEqual([a]);

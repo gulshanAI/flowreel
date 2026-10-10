@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { Anim, AnimType, FontWeight, Item, ItemStyle, Route, TextProps } from '../model/types';
+import { useMemo } from 'react';
+import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Route, Side, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
-import { defaultLabel } from '../model/createItem';
-import { boxFromPoints } from '../model/lineGeometry';
-import { boundsOf, connectorPoints } from '../render/connectors';
+import { defaultLabel, linkLabel } from '../model/createItem';
+import { defaultRoute, endCenter, withEnd } from '../model/links';
+import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
@@ -49,7 +49,7 @@ function ItemProperties({ item }: { item: Item }) {
   };
   const isLine = item.type === 'line' || item.type === 'arrow';
   const isShape = item.type === 'rect' || item.type === 'circle';
-  const isConnector = !!item.connect;
+  const isConnector = !!item.link;
   const nameGesture = useEditGesture();
 
   return (
@@ -122,7 +122,7 @@ function ItemProperties({ item }: { item: Item }) {
         </Section>
       )}
 
-      {isLine && <ConnectSection item={item} update={update} />}
+      {isLine && item.link && <ArrowSection item={item} update={update} />}
 
       {item.type === 'icon' && item.icon && (
         <Section title={`Icon · ${item.icon.name}`}>
@@ -237,54 +237,103 @@ function AnimSection({ title, anim, types, onChange }: { title: string; anim: An
   );
 }
 
-const ROUTES: { value: Route; label: string }[] = [
-  { value: 'straight', label: 'Straight' },
-  { value: 'elbow', label: 'Elbow' },
+const SIDE_OPTIONS: { value: Side | ''; label: string }[] = [
+  { value: '', label: 'Auto' },
+  { value: 'top', label: 'Top' },
+  { value: 'right', label: 'Right' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'left', label: 'Left' },
 ];
 
-function ConnectSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
-  const items = useEditor((s) => s.project.items);
-  const [ends, setEnds] = useState({ from: item.connect?.from ?? '', to: item.connect?.to ?? '' });
-  useEffect(() => setEnds({ from: item.connect?.from ?? '', to: item.connect?.to ?? '' }), [item.connect?.from, item.connect?.to]);
-  const targets = items.filter((other) => other.id !== item.id && other.type !== 'line' && other.type !== 'arrow');
-  const options = [{ value: '', label: '—' }, ...targets.map((other) => ({ value: other.id, label: other.name }))];
+const ROUTE_OPTIONS: { value: Route; label: string }[] = [
+  { value: 'elbow', label: 'Elbow' },
+  { value: 'curve', label: 'Curve' },
+  { value: 'straight', label: 'Straight' },
+];
 
-  const choose = (end: 'from' | 'to', id: string) => {
-    const next = { ...ends, [end]: id };
-    setEnds(next);
-    if (next.from && next.to && next.from !== next.to) {
-      update({ connect: { from: next.from, to: next.to, route: item.connect?.route ?? 'straight' } });
-    }
+const HEAD_OPTIONS: { value: Heads; label: string }[] = [
+  { value: 'end', label: 'End' },
+  { value: 'start', label: 'Start' },
+  { value: 'both', label: 'Both' },
+  { value: 'none', label: 'None' },
+];
+
+const LINE_OPTIONS: { value: 'solid' | 'dashed'; label: string }[] = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'dashed', label: 'Dashed' },
+];
+
+function ArrowSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const link = item.link!;
+  const project = useEditor((s) => s.project);
+  const path = useMemo(() => linkPath(item, drawContext(project, () => undefined)), [item, project]);
+  const targets = project.items.filter((other) => other.id !== item.id && !other.link);
+  const itemOptions = [{ value: '', label: 'Free point' }, ...targets.map((other) => ({ value: other.id, label: other.name }))];
+  const setLink = (patch: Partial<Link>) => update({ link: { ...link, ...patch } });
+
+  const setEnd = (which: 'from' | 'to', id: string) => {
+    const other = which === 'from' ? link.to : link.from;
+    if (id && 'item' in other && other.item === id) return; // the same item at both ends
+    const here = which === 'from' ? path[0] : path[path.length - 1];
+    const end: LinkEnd = id ? { item: id } : { point: here ?? endCenter(link[which], project.items, [project.width / 2, project.height / 2]) };
+    const next = withEnd(link, which, end);
+    // A route still at its default follows the default for the new ends.
+    const route = link.route === defaultRoute(link.from, link.to) ? defaultRoute(next.from, next.to) : link.route;
+    update({ link: { ...next, route } });
   };
 
-  // Becomes a free line exactly where the connector was drawn.
-  const disconnect = () => {
-    const connect = item.connect!;
-    const from = items.find((other) => other.id === connect.from);
-    const to = items.find((other) => other.id === connect.to);
-    const points = from && to ? connectorPoints(boundsOf(from), boundsOf(to), connect.route) : [];
-    const box = points.length >= 4 ? boxFromPoints([points[0], points[1]], [points[points.length - 2], points[points.length - 1]]) : {};
-    update({ ...box, connect: undefined });
+  const setSide = (which: 'from' | 'to', side: Side | '') => {
+    const end = link[which];
+    if ('item' in end) update({ link: withEnd(link, which, side ? { item: end.item, side } : { item: end.item }) });
   };
 
   return (
-    <Section
-      title="Connect"
-      actions={
-        item.connect ? (
-          <button type="button" className="link-btn" onClick={disconnect}>
-            Disconnect
-          </button>
-        ) : undefined
-      }
-    >
+    <Section title={item.type === 'arrow' ? 'Arrow' : 'Line'}>
+      {(['from', 'to'] as const).map((which) => {
+        const end = link[which];
+        return (
+          <div key={which} className="grid2">
+            <SelectField
+              label={which === 'from' ? 'From' : 'To'}
+              value={'item' in end ? end.item : ''}
+              options={itemOptions}
+              onChange={(id) => setEnd(which, id)}
+            />
+            {'item' in end ? (
+              <SelectField label="Side" value={end.side ?? ''} options={SIDE_OPTIONS} onChange={(side) => setSide(which, side)} />
+            ) : (
+              <span className="field muted">free point</span>
+            )}
+          </div>
+        );
+      })}
       <div className="grid2">
-        <SelectField label="From" value={ends.from} options={options} onChange={(id) => choose('from', id)} />
-        <SelectField label="To" value={ends.to} options={options} onChange={(id) => choose('to', id)} />
+        <SelectField label="Route" value={link.route} options={ROUTE_OPTIONS} onChange={(route) => setLink({ route })} />
+        <SelectField label="Line" value={link.dash ? 'dashed' : 'solid'} options={LINE_OPTIONS} onChange={(style) => setLink({ dash: style === 'dashed' })} />
+        {item.type === 'arrow' && <SelectField label="Heads" value={link.heads} options={HEAD_OPTIONS} onChange={(heads) => setLink({ heads })} />}
       </div>
-      {item.connect && (
-        <SelectField label="Route" value={item.connect.route} options={ROUTES} onChange={(route) => update({ connect: { ...item.connect!, route } })} />
-      )}
+      <LabelField item={item} update={update} />
     </Section>
+  );
+}
+
+function LabelField({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const gesture = useEditGesture();
+  const label = item.text;
+  return (
+    <div className="grid2">
+      <label className="field">
+        <span className="field-label">Label</span>
+        <input
+          className="field-text"
+          value={label?.content ?? ''}
+          placeholder="none"
+          aria-label="Label"
+          onChange={(e) => update({ text: e.target.value ? { ...(label ?? linkLabel('')), content: e.target.value } : undefined })}
+          {...gesture}
+        />
+      </label>
+      {label && <NumberField label="Size" value={label.fontSize} min={8} max={400} onChange={(fontSize) => update({ text: { ...label, fontSize } })} />}
+    </div>
   );
 }

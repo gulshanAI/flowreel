@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type DragEvent } from 'react';
-import { Group, Layer, Rect, Stage, Transformer } from 'react-konva';
+import { Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
-import { describeItem } from '../render/describe';
-import { boundsOf } from '../render/connectors';
+import { describeItem, drawContext } from '../render/describe';
+import { moveLink } from '../model/links';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
 import { hasLibraryDrag, readLibraryDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
@@ -17,8 +17,6 @@ const PADDING = 32;
 const ACCENT = '#f5a524';
 
 function anchorsFor(item: Item): string[] {
-  if (item.connect) return [];
-  if (item.type === 'line' || item.type === 'arrow') return ['middle-left', 'middle-right'];
   if (item.type === 'text' || item.type === 'icon') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
   return ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 }
@@ -42,16 +40,13 @@ export function EditorStage() {
   const groupRefs = useRef(new Map<string, Konva.Group>());
   const transformerRef = useRef<Konva.Transformer>(null);
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
-  const boundsLookup = useMemo(() => {
-    const bounds = new Map(project.items.map((item) => [item.id, boundsOf(item)]));
-    return (id: string) => bounds.get(id);
-  }, [project.items]);
+  const ctx = useMemo(() => drawContext(project, getIconImage), [project]);
 
   // Item groups mount/unmount as the playhead moves, so re-attach the transformer after every render.
   useEffect(() => {
     const transformer = transformerRef.current;
     if (!transformer) return;
-    const node = selected ? groupRefs.current.get(selected.id) : undefined;
+    const node = selected && !selected.link ? groupRefs.current.get(selected.id) : undefined;
     transformer.nodes(node ? [node] : []);
     transformer.getLayer()?.batchDraw();
   });
@@ -100,7 +95,7 @@ export function EditorStage() {
                 {project.items.map((item) => {
                   const resolved = resolveItem(item, time);
                   if (!resolved.visible) return null;
-                  const { group, children, hitBox } = describeItem(item, resolved, getIconImage, boundsLookup);
+                  const { group, children, hitBox, hitPath } = describeItem(item, resolved, ctx);
                   return (
                     <Group
                       key={item.id}
@@ -109,13 +104,17 @@ export function EditorStage() {
                         if (node) groupRefs.current.set(item.id, node);
                         else groupRefs.current.delete(item.id);
                       }}
-                      draggable={!item.connect}
+                      draggable={!item.link || ('point' in item.link.from && 'point' in item.link.to)}
                       onMouseDown={() => select(item.id)}
                       onDragStart={() => {
                         setPlaying(false);
                         select(item.id);
                       }}
                       onDragEnd={(event) => {
+                        if (item.link) {
+                          updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
+                          return;
+                        }
                         updateItem(item.id, dragPatch(item, resolved, event.target.x(), event.target.y()));
                       }}
                       onTransformEnd={(event) => {
@@ -133,7 +132,11 @@ export function EditorStage() {
                         updateItem(item.id, patch);
                       }}
                     >
-                      <Rect {...hitBox} fill="transparent" />
+                      {hitPath ? (
+                        <Line points={hitPath} stroke="transparent" strokeWidth={1} hitStrokeWidth={14 / scale} />
+                      ) : (
+                        <Rect {...hitBox} fill="transparent" />
+                      )}
                       {children.map((child, index) => (
                         <NodeView key={index} desc={child} />
                       ))}
@@ -145,7 +148,6 @@ export function EditorStage() {
             <Transformer
               ref={transformerRef}
               enabledAnchors={selected ? anchorsFor(selected) : []}
-              rotateEnabled={!selected?.connect}
               keepRatio={selected?.type === 'text' || selected?.type === 'icon'}
               flipEnabled={false}
               rotateAnchorOffset={28}

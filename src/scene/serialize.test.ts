@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeProject } from './serialize';
 import { sceneToProject } from './index';
 import { sameProject } from './compare';
-import { createItem, defaultLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import { fitTextBox } from '../model/textFit';
 import type { Item, ItemType, Project } from '../model/types';
@@ -29,8 +29,12 @@ function richProject(): Project {
     opacity: 0.8,
   });
   const db = add('icon', { x: 700, y: 900, width: 120, height: 120, style: { fill: 'transparent', stroke: '#f5a524', strokeWidth: 2, cornerRadius: 0 } }, 'database');
-  add('arrow', { connect: { from: box.id, to: db.id, route: 'elbow' }, animIn: { type: 'draw', duration: 0.6, easing: 'easeOut' } });
-  add('line', { x: 100, y: 188, width: 300, height: 24, rotation: 0 });
+  add('arrow', {
+    link: { from: { item: box.id }, to: { item: db.id }, route: 'curve', dash: true, heads: 'both' },
+    text: linkLabel('lookup'),
+    animIn: { type: 'draw', duration: 0.6, easing: 'easeOut' },
+  });
+  add('line', { link: { from: { point: [100, 200] }, to: { point: [400, 200] }, route: 'straight', dash: false, heads: 'none' } });
   add('circle', { width: 180, height: 180, animOut: { type: 'none', duration: 0.5, easing: 'easeOut' } });
   return project;
 }
@@ -51,7 +55,10 @@ describe('serializeProject', () => {
     expect(text).toContain('pill: "#333333"');
     expect(text).toContain('in: typewriter 0.6s linear');
     expect(text).toContain('arrow: box1 -> database1');
-    expect(text).toContain('route: elbow');
+    expect(text).toContain('route: curve');
+    expect(text).toContain('dash: true');
+    expect(text).toContain('heads: both');
+    expect(text).toContain('label: lookup');
     expect(text).toContain('line: [[100, 200], [400, 200]]');
     expect(text).toContain('border: none');
     expect(text).toContain('out: none');

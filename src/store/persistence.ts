@@ -31,12 +31,35 @@ function isTextProps(value: unknown): boolean {
   );
 }
 
-function isConnection(value: unknown): boolean {
+const SIDE_NAMES = new Set(['top', 'right', 'bottom', 'left']);
+const ROUTE_NAMES = new Set(['elbow', 'curve', 'straight']);
+const HEAD_NAMES = new Set(['end', 'start', 'both', 'none']);
+const isPoint = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumber);
+
+/** `connect` from saves made before links (converted on load). */
+function isLegacyConnection(value: unknown): boolean {
   return (
     isObject(value) &&
     isString(value.from) &&
     isString(value.to) &&
-    (value.route === 'straight' || value.route === 'elbow')
+    (value.route === undefined || value.route === 'straight' || value.route === 'elbow')
+  );
+}
+
+function isLinkEnd(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if (isString(value.item)) return value.side === undefined || SIDE_NAMES.has(value.side as string);
+  return isPoint(value.point);
+}
+
+function isLink(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isLinkEnd(value.from) &&
+    isLinkEnd(value.to) &&
+    ROUTE_NAMES.has(value.route as string) &&
+    typeof value.dash === 'boolean' &&
+    HEAD_NAMES.has(value.heads as string)
   );
 }
 
@@ -50,7 +73,8 @@ function isItemLike(value: unknown): boolean {
     isStyle(value.style) &&
     isAnim(value.animIn) &&
     isAnim(value.animOut) &&
-    (value.connect === undefined || isConnection(value.connect)) &&
+    (value.connect === undefined || isLegacyConnection(value.connect)) &&
+    (value.link === undefined || isLink(value.link)) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name)))
   );

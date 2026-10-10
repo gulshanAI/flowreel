@@ -41,11 +41,18 @@ export interface ItemStyle {
 }
 
 export type Route = 'elbow' | 'curve' | 'straight';
+export type Heads = 'end' | 'start' | 'both' | 'none';
 
-export interface Connection {
-  from: string;
-  to: string;
+/** One end of a line or arrow: attached to an item (to one side, or the best side when none is set) or a free point. */
+export type LinkEnd = { item: string; side?: Side } | { point: Point };
+
+/** How a line or arrow runs: its two ends and its look. */
+export interface Link {
+  from: LinkEnd;
+  to: LinkEnd;
   route: Route;
+  dash: boolean;
+  heads: Heads;
 }
 
 export interface Item {
@@ -64,8 +71,8 @@ export interface Item {
   text?: TextProps;
   /** Required for 'icon'. */
   icon?: { name: string };
-  /** Lines and arrows only: drawn between two items and following them; the box fields are then unused. */
-  connect?: Connection;
+  /** Lines and arrows: their ends and look (their box fields are unused). */
+  link?: Link;
   start: number;
   end: number;
   animIn: Anim;

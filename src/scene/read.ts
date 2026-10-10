@@ -1,4 +1,4 @@
-import type { Easing, FontWeight } from '../model/types';
+import type { Easing, FontWeight, LinkEnd } from '../model/types';
 import { CANVAS_MAX, CANVAS_MIN, DURATION_MAX, DURATION_MIN } from '../model/defaults';
 import { ID_PATTERN } from '../model/ids';
 import type { Point } from '../model/lineGeometry';
@@ -10,9 +10,12 @@ import {
   DEFAULT_GAP,
   EASING_NAMES,
   FONT_WEIGHTS,
+  HEAD_NAMES,
   KEYS_FOR,
   KINDS,
   PLACEMENTS,
+  ROUTE_NAMES,
+  SIDE_NAMES,
   type Kind,
   type Path,
   type Problem,
@@ -30,14 +33,14 @@ const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringi
 const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'items'];
 const CANVAS_KEYS = ['size', 'background', 'length'];
 const ID = '[A-Za-z_][A-Za-z0-9_-]*';
-const CONNECTION = new RegExp(`^\\s*(${ID})\\s*->\\s*(${ID})\\s*$`);
 const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
 const DURATION = /^(\d*\.?\d+)(s|ms)?$/;
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const CANVAS_SIZE = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/;
 const ALIGNS = ['left', 'center', 'right'] as const;
-const ROUTES = ['straight', 'elbow'] as const;
-const LINE_SHAPE = 'expected "a -> b" or [[x1, y1], [x2, y2]]';
+const LINE_SHAPE = 'expected "a -> b" (ids, like users or users.right, or [x, y] points) or [[x1, y1], [x2, y2]]';
+const POINT_TEXT = /^\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]$/;
+const END_TEXT = new RegExp(`^(${ID})(?:\\.(\\w+))?$`);
 
 /** Collects problems (with their paths) while checking plain values read from YAML or JSON. */
 class Reader {
@@ -166,6 +169,28 @@ class Reader {
     if (start < 0) return this.fail(path, "the start time can't be negative");
     if (end !== undefined && end <= start) return this.fail(path, 'the end time must be after the start time');
     return end === undefined ? { start } : { start, end };
+  }
+
+  /** `a -> b` with ids, ids with a side (`users.right`) or points (`[600, 900]`) at either end. */
+  connection(text: string, path: Path): { from: LinkEnd; to: LinkEnd } | undefined {
+    const parts = text.split('->');
+    if (parts.length !== 2) return this.fail(path, `${LINE_SHAPE}, got ${show(text)}`);
+    const from = this.end(parts[0], path);
+    const to = this.end(parts[1], path);
+    if (!from || !to) return undefined;
+    if ('item' in from && 'item' in to && from.item === to.item) return this.fail(path, "a line can't connect an item to itself");
+    return { from, to };
+  }
+
+  private end(text: string, path: Path): LinkEnd | undefined {
+    const trimmed = text.trim();
+    const point = POINT_TEXT.exec(trimmed);
+    if (point) return { point: [Number(point[1]), Number(point[2])] };
+    const match = END_TEXT.exec(trimmed);
+    if (!match) return this.fail(path, `"${trimmed}" is not an item id (like users or users.right) or a point (like [600, 900])`);
+    if (match[2] === undefined) return { item: match[1] };
+    const side = this.oneOf(match[2], SIDE_NAMES, path, 'side');
+    return side ? { item: match[1], side } : undefined;
   }
 
   fontWeight(value: unknown, path: Path): FontWeight | undefined {
@@ -308,10 +333,10 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (raw.align !== undefined) item.align = r.oneOf(raw.align, ALIGNS, at('align'), 'alignment');
   if (raw.pill !== undefined) item.pill = typeof raw.pill === 'boolean' ? raw.pill : r.color(raw.pill, at('pill'));
   if (raw.pillPadding !== undefined) item.pillPadding = r.number(raw.pillPadding, at('pillPadding'), 0, 200);
-  if (raw.route !== undefined) {
-    item.route = r.oneOf(raw.route, ROUTES, at('route'), 'route');
-    if (typeof raw[kind] !== 'string') r.fail(at('route'), 'route only applies to connected lines like "a -> b"');
-  }
+  if (raw.route !== undefined) item.route = r.oneOf(raw.route, ROUTE_NAMES, at('route'), 'route');
+  if (raw.dash !== undefined) item.dash = typeof raw.dash === 'boolean' ? raw.dash : r.fail(at('dash'), `expected true or false, got ${show(raw.dash)}`);
+  if (raw.heads !== undefined) item.heads = r.oneOf(raw.heads, HEAD_NAMES, at('heads'), 'heads');
+  if ((kind === 'line' || kind === 'arrow') && raw.label !== undefined) item.label = r.text(raw.label, at('label'));
   return item;
 }
 
@@ -337,14 +362,12 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
     case 'line':
     case 'arrow': {
       if (typeof value === 'string') {
-        const match = CONNECTION.exec(value);
-        if (!match) r.fail(path, `${LINE_SHAPE}, got ${show(value)}`);
-        else if (match[1] === match[2]) r.fail(path, "a line can't connect an item to itself");
-        else item.connect = { from: match[1], to: match[2] };
+        const link = r.connection(value, path);
+        if (link) item.link = link;
       } else if (Array.isArray(value) && value.length === 2) {
         const a = r.point(value[0], [...path, 0]);
         const b = r.point(value[1], [...path, 1]);
-        if (a && b) item.points = [a, b];
+        if (a && b) item.link = { from: { point: a }, to: { point: b } };
       } else r.fail(path, `${LINE_SHAPE}, got ${show(value)}`);
       break;
     }

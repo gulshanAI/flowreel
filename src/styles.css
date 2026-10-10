@@ -173,3 +173,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .code-problems button:hover { background: var(--panel-3); }
 .code-problems .line { margin-right: 8px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .code-footer { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 12px; border-top: 1px solid var(--border); }
+.field .field-text { flex: 1; width: 100%; min-width: 0; background: transparent; border: 0; outline: none; }

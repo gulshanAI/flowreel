@@ -1,8 +1,8 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
-import type { Anim, Item, ItemType, Project } from '../model/types';
+import type { Anim, Item, ItemType, Link, LinkEnd, Point, Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
-import { createItem, defaultLabel } from '../model/createItem';
-import { pointsFromBox } from '../model/lineGeometry';
+import { createItem, defaultLabel, LINK_LABEL_SIZE } from '../model/createItem';
+import { defaultHeads, defaultRoute } from '../model/links';
 import { round2 } from '../model/math';
 import { CANVAS_PRESETS, DEFAULT_EASING, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { sameAnim } from './compare';
@@ -30,7 +30,16 @@ export function sizeValue(item: Pick<Item, 'width' | 'height'>): number | [numbe
 
 export const colorValue = (color: string): string => (color === 'transparent' ? 'none' : color);
 export const pillValue = (color: string): string | true => (color === PALETTE.pill ? true : color);
-export const connectionText = (item: Item): string => `${item.connect!.from} -> ${item.connect!.to}`;
+
+const roundPoint = (p: Point): Point => [round2(p[0]), round2(p[1])];
+const endText = (end: LinkEnd): string =>
+  'point' in end ? `[${round2(end.point[0])}, ${round2(end.point[1])}]` : end.side ? `${end.item}.${end.side}` : end.item;
+
+/** A line's kind value: `a -> b` (ids, ids with sides, or [x, y] points), or [[x1, y1], [x2, y2]] when both ends are free. */
+export function linkValue(link: Link): string | [Point, Point] {
+  if ('point' in link.from && 'point' in link.to) return [roundPoint(link.from.point), roundPoint(link.to.point)];
+  return `${endText(link.from)} -> ${endText(link.to)}`;
+}
 
 export function canvasSizeValue(project: Pick<Project, 'width' | 'height'>): string {
   const preset = Object.entries(CANVAS_PRESETS).find(([, [w, h]]) => w === project.width && h === project.height);
@@ -66,7 +75,7 @@ function styleValues(item: Item, d: Item): Record<string, unknown> {
 
 function textValues(item: Item): Record<string, unknown> {
   const text = item.text;
-  if (!text || (item.type !== 'text' && !text.content)) return {};
+  if (!text || item.link || (item.type !== 'text' && !text.content)) return {};
   const base = item.type === 'text' ? defaultsFor('text').text! : defaultLabel();
   const value: Record<string, unknown> = {};
   if (text.color !== base.color) value.color = colorValue(text.color);
@@ -80,15 +89,28 @@ function textValues(item: Item): Record<string, unknown> {
   return value;
 }
 
+/** Look keys of a line or arrow, only where they differ from the defaults. */
+function linkValues(item: Item, link: Link): Record<string, unknown> {
+  const value: Record<string, unknown> = {};
+  if (link.route !== defaultRoute(link.from, link.to)) value.route = link.route;
+  if (link.dash) value.dash = true;
+  if (link.heads !== defaultHeads(item.type)) value.heads = link.heads;
+  if (item.text?.content) {
+    value.label = item.text.content;
+    if (item.text.fontSize !== LINK_LABEL_SIZE) value.fontSize = round2(item.text.fontSize);
+  }
+  return value;
+}
+
 /** One item as scene code: explicit id, kind, geometry and timing, and only the style that isn't default. */
 export function sceneItemValue(item: Item): Record<string, unknown> {
   const kind = TYPE_KIND[item.type];
   const d = defaultsFor(item.type);
   const value: Record<string, unknown> = { id: item.id };
   if (item.name !== item.id) value.name = item.name;
-  if (item.type === 'line' || item.type === 'arrow') {
-    value[kind] = item.connect ? connectionText(item) : pointsFromBox(item);
-    if (item.connect && item.connect.route !== 'straight') value.route = item.connect.route;
+  if (item.link) {
+    value[kind] = linkValue(item.link);
+    Object.assign(value, linkValues(item, item.link));
   } else {
     value[kind] = item.type === 'icon' ? (item.icon?.name ?? 'database') : (item.text?.content ?? '');
     value.at = centerOf(item);

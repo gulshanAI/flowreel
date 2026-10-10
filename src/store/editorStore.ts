@@ -8,6 +8,7 @@ import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
+import { linksTo } from '../model/links';
 import { sceneToProject, stripCodeFence } from '../scene';
 import { patchScene } from '../scene/patch';
 import { serializeProject } from '../scene/serialize';
@@ -55,8 +56,6 @@ function normalizeItem(item: Item, duration: number): Item {
   };
   return next.type === 'text' ? fitTextBox(next) : next;
 }
-
-const isAttachedTo = (id: string, item: Item) => item.connect?.from === id || item.connect?.to === id;
 
 export function createEditorStore(initial: Project = defaultProject(), initialScene?: string) {
   return create<EditorState>()(
@@ -106,7 +105,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           removeItem: (id) => {
             const { project, selectedId } = get();
             // Lines and arrows connected to the removed item go with it.
-            const items = project.items.filter((item) => item.id !== id && !isAttachedTo(id, item));
+            const items = project.items.filter((item) => item.id !== id && !linksTo(item, id));
             commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
           },
 

@@ -27,10 +27,11 @@ describe('sameItem', () => {
     ).toBe(true);
   });
 
-  it('ignores the box of connected lines', () => {
-    const arrow: Item = { ...make('arrow'), connect: { from: 'a', to: 'b', route: 'straight' } };
+  it('compares lines by their link, not their box', () => {
+    const arrow: Item = { ...make('arrow'), link: { from: { item: 'a' }, to: { item: 'b' }, route: 'elbow', dash: false, heads: 'end' } };
     expect(sameItem(arrow, { ...arrow, x: 999 })).toBe(true);
-    expect(sameItem(arrow, { ...arrow, connect: { from: 'a', to: 'c', route: 'straight' } })).toBe(false);
+    expect(sameItem(arrow, { ...arrow, link: { ...arrow.link!, to: { item: 'c' } } })).toBe(false);
+    expect(sameItem(arrow, { ...arrow, link: { ...arrow.link!, dash: true } })).toBe(false);
   });
 
   it('ignores pill color while the pill is off', () => {

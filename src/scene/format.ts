@@ -1,5 +1,4 @@
-import type { AnimType, Easing, FontWeight, ItemType, Route, TextProps } from '../model/types';
-import type { Point } from '../model/lineGeometry';
+import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Point, Route, Side, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -25,6 +24,10 @@ export const TYPE_KIND: Record<ItemType, Kind> = {
 export const PLACEMENTS = ['below', 'above', 'leftOf', 'rightOf'] as const;
 export type Placement = (typeof PLACEMENTS)[number];
 export const DEFAULT_GAP = 24;
+
+export const SIDE_NAMES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
+export const ROUTE_NAMES: readonly Route[] = ['elbow', 'curve', 'straight'];
+export const HEAD_NAMES: readonly Heads[] = ['end', 'start', 'both', 'none'];
 
 export const ANIM_TYPES: readonly AnimType[] = [
   'none',
@@ -63,12 +66,13 @@ export interface SceneItem {
   kind: Kind;
   id?: string;
   name?: string;
-  /** text: its content; box and circle: the label (null for none). */
+  /** text: its content; box and circle: the label (null for none); line and arrow: the `label` key. */
   label?: string | null;
   icon?: string;
-  connect?: { from: string; to: string };
-  points?: [Point, Point];
+  link?: { from: LinkEnd; to: LinkEnd };
   route?: Route;
+  dash?: boolean;
+  heads?: Heads;
   at?: Point;
   place?: { dir: Placement; ref: string; gap: number };
   size?: [number, number];
@@ -120,8 +124,8 @@ export const KEYS_FOR: Record<Kind, readonly string[]> = {
   box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL],
   circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL],
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness'],
-  line: ['line', ...COMMON, 'route', 'color', 'thickness'],
-  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness'],
+  line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
+  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads'],
 };
 
 export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];

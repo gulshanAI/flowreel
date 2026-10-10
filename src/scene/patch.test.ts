@@ -3,7 +3,8 @@ import { patchScene } from './patch';
 import { sceneToProject } from './index';
 import { serializeProject } from './serialize';
 import { sameProject } from './compare';
-import { createItem } from '../model/createItem';
+import { createItem, linkLabel } from '../model/createItem';
+import { moveLink } from '../model/links';
 import { fitTextBox } from '../model/textFit';
 import type { Item, Project } from '../model/types';
 
@@ -133,10 +134,24 @@ describe('patchScene', () => {
     expect(out).toContain('in: fade 0.5s');
   });
 
-  it('rewires connections', () => {
-    const out = patched(edit(load(SCENE), 'arrow1', (item) => ({ ...item, connect: { from: 'title', to: 'db', route: 'elbow' } })));
-    expect(out).toContain('arrow: title -> db');
-    expect(out).toContain('route: elbow');
+  it('rewires connections and writes the look', () => {
+    const out = patched(
+      edit(load(SCENE), 'arrow1', (item) => ({
+        ...item,
+        link: { ...item.link!, from: { item: 'title', side: 'bottom' }, route: 'curve', dash: true },
+        text: linkLabel('lookup'),
+      })),
+    );
+    expect(out).toContain('arrow: title.bottom -> db');
+    expect(out).toContain('route: curve');
+    expect(out).toContain('dash: true');
+    expect(out).toContain('label: lookup');
+  });
+
+  it('moves free ends', () => {
+    const text = 'items:\n  - id: f\n    arrow: [[100, 1700], [400, 1700]]\n';
+    const out = patched(edit(load(text), 'f', (item) => ({ ...item, link: moveLink(item.link!, 10, 0) })), text);
+    expect(out).toContain('arrow: [[110, 1700], [410, 1700]]');
   });
 
   it('falls back to fresh code when the current code is invalid', () => {
