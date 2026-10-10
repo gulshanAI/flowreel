@@ -36,3 +36,5 @@ follows. Edit the canvas and only the matching values in the code change; commen
 - Claude skill: `skills/motion-scene/SKILL.md`. Copy the folder into `~/.claude/skills/`, and
   regenerate it with `npm run sync:skill` after editing the guide.
 - Examples: `examples/*.scene.yaml`.
+- Arrows: hover an item and drag from one of its dots to another item to connect them. Move either item
+  and the arrow re-routes. Select an arrow to drag its ends, and double-click it to add a label.

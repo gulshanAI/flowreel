@@ -32,9 +32,17 @@ describe('examples, guide and schema agree', () => {
     ['typewriter on a box', { items: [{ box: 'b', in: 'typewriter' }] }],
     ['a named color', { items: [{ box: 'b', fill: 'red' }] }],
     ['an unknown canvas size', { canvas: { size: 'big' } }],
+    ['an unknown arrow side', { items: [{ arrow: 'a.middle -> b' }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('documents connected arrows with labels in an example', () => {
+    const flow = Object.entries(examples).find(([path]) => path.endsWith('request-flow.scene.yaml'))?.[1] ?? '';
+    expect(flow).toContain('label:');
+    expect(flow).toMatch(/arrow: \w+\.\w+ -> \w+\.\w+/);
+    expect(sceneToProject(flow).project?.items.some((item) => item.link?.route === 'curve')).toBe(true);
   });
 
   it('gives the Claude skill a valid YAML header', () => {

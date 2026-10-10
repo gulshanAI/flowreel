@@ -35,4 +35,5 @@ items:
     with: users
   - arrow: users -> db
     after: db
+    label: reads every row
     in: draw 0.6s

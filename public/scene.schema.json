@@ -6,8 +6,12 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "version": { "const": 1 },
-    "name": { "type": "string" },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
     "canvas": {
       "type": "object",
       "additionalProperties": false,
@@ -15,235 +19,672 @@
         "size": {
           "description": "A preset, WIDTHxHEIGHT, or [width, height]; each side 200–3840 px.",
           "oneOf": [
-            { "enum": ["9:16", "16:9", "1:1", "4:5"] },
-            { "type": "string", "pattern": "^\\s*\\d+\\s*[x×]\\s*\\d+\\s*$" },
-            { "type": "array", "items": { "type": "number", "minimum": 200, "maximum": 3840 }, "minItems": 2, "maxItems": 2 }
+            {
+              "enum": [
+                "9:16",
+                "16:9",
+                "1:1",
+                "4:5"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\d+\\s*[x×]\\s*\\d+\\s*$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 200,
+                "maximum": 3840
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
           ]
         },
-        "background": { "$ref": "#/$defs/color" },
-        "length": { "type": "number", "minimum": 1, "maximum": 120 }
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "length": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 120
+        }
       }
     },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "in": { "$ref": "#/$defs/animAny" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "in": {
+          "$ref": "#/$defs/animAny"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       }
     },
-    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } }
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$" },
-    "color": { "type": "string", "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|none|transparent)$" },
-    "point": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|none|transparent)$"
+    },
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
     "size": {
       "oneOf": [
-        { "type": "number", "exclusiveMinimum": 0 },
-        { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 }
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
       ]
     },
     "time": {
       "oneOf": [
-        { "type": "number", "minimum": 0 },
-        { "type": "string", "pattern": "^\\s*\\d*\\.?\\d+\\s*(-|–|to)\\s*(\\d*\\.?\\d+)?\\s*$" },
-        { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 1, "maxItems": 2 }
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d*\\.?\\d+\\s*(-|–|to)\\s*(\\d*\\.?\\d+)?\\s*$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
       ]
     },
-    "easing": { "enum": ["linear", "easeIn", "easeOut", "easeInOut", "back"] },
-    "fontWeight": { "enum": [400, 500, 600, 700, "regular", "medium", "semibold", "bold"] },
+    "easing": {
+      "enum": [
+        "linear",
+        "easeIn",
+        "easeOut",
+        "easeInOut",
+        "back"
+      ]
+    },
+    "fontWeight": {
+      "enum": [
+        400,
+        500,
+        600,
+        700,
+        "regular",
+        "medium",
+        "semibold",
+        "bold"
+      ]
+    },
     "animCommon": {
       "oneOf": [
-        { "type": "string", "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$" },
+        {
+          "type": "string",
+          "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "enum": ["none", "fade", "slideUp", "slideDown", "slideLeft", "slideRight", "pop"] },
-            "duration": { "type": "number", "minimum": 0, "maximum": 60 },
-            "easing": { "$ref": "#/$defs/easing" }
+            "type": {
+              "enum": [
+                "none",
+                "fade",
+                "slideUp",
+                "slideDown",
+                "slideLeft",
+                "slideRight",
+                "pop"
+              ]
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
           }
         }
       ]
     },
     "animTextIn": {
       "oneOf": [
-        { "type": "string", "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|typewriter)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$" },
+        {
+          "type": "string",
+          "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|typewriter)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "enum": ["none", "fade", "slideUp", "slideDown", "slideLeft", "slideRight", "pop", "typewriter"] },
-            "duration": { "type": "number", "minimum": 0, "maximum": 60 },
-            "easing": { "$ref": "#/$defs/easing" }
+            "type": {
+              "enum": [
+                "none",
+                "fade",
+                "slideUp",
+                "slideDown",
+                "slideLeft",
+                "slideRight",
+                "pop",
+                "typewriter"
+              ]
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
           }
         }
       ]
     },
     "animLineIn": {
       "oneOf": [
-        { "type": "string", "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|draw)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$" },
+        {
+          "type": "string",
+          "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|draw)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "enum": ["none", "fade", "slideUp", "slideDown", "slideLeft", "slideRight", "pop", "draw"] },
-            "duration": { "type": "number", "minimum": 0, "maximum": 60 },
-            "easing": { "$ref": "#/$defs/easing" }
+            "type": {
+              "enum": [
+                "none",
+                "fade",
+                "slideUp",
+                "slideDown",
+                "slideLeft",
+                "slideRight",
+                "pop",
+                "draw"
+              ]
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
           }
         }
       ]
     },
     "animAny": {
       "oneOf": [
-        { "type": "string", "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|typewriter|draw)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$" },
+        {
+          "type": "string",
+          "pattern": "^\\s*(none|fade|slideUp|slideDown|slideLeft|slideRight|pop|typewriter|draw)(\\s+(\\d*\\.?\\d+(s|ms)?|linear|easeIn|easeOut|easeInOut|back))*\\s*$"
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "enum": ["none", "fade", "slideUp", "slideDown", "slideLeft", "slideRight", "pop", "typewriter", "draw"] },
-            "duration": { "type": "number", "minimum": 0, "maximum": 60 },
-            "easing": { "$ref": "#/$defs/easing" }
+            "type": {
+              "enum": [
+                "none",
+                "fade",
+                "slideUp",
+                "slideDown",
+                "slideLeft",
+                "slideRight",
+                "pop",
+                "typewriter",
+                "draw"
+              ]
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
           }
         }
       ]
     },
     "common": {
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "time": { "$ref": "#/$defs/time" },
-        "after": { "$ref": "#/$defs/id" },
-        "with": { "$ref": "#/$defs/id" },
-        "delay": { "type": "number", "minimum": 0 },
-        "duration": { "type": "number", "exclusiveMinimum": 0 },
-        "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "after": {
+          "$ref": "#/$defs/id"
+        },
+        "with": {
+          "$ref": "#/$defs/id"
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "placed": {
       "properties": {
-        "at": { "$ref": "#/$defs/point" },
-        "below": { "$ref": "#/$defs/id" },
-        "above": { "$ref": "#/$defs/id" },
-        "leftOf": { "$ref": "#/$defs/id" },
-        "rightOf": { "$ref": "#/$defs/id" },
-        "gap": { "type": "number" },
-        "rotate": { "type": "number" }
+        "at": {
+          "$ref": "#/$defs/point"
+        },
+        "below": {
+          "$ref": "#/$defs/id"
+        },
+        "above": {
+          "$ref": "#/$defs/id"
+        },
+        "leftOf": {
+          "$ref": "#/$defs/id"
+        },
+        "rightOf": {
+          "$ref": "#/$defs/id"
+        },
+        "gap": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        }
       }
     },
     "label": {
       "properties": {
-        "color": { "$ref": "#/$defs/color" },
-        "fontSize": { "type": "number", "minimum": 8, "maximum": 400 },
-        "fontWeight": { "$ref": "#/$defs/fontWeight" },
-        "align": { "enum": ["left", "center", "right"] }
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 400
+        },
+        "fontWeight": {
+          "$ref": "#/$defs/fontWeight"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        }
       }
     },
     "textItem": {
       "type": "object",
-      "required": ["text"],
-      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/placed" }, { "$ref": "#/$defs/label" }],
+      "required": [
+        "text"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/label"
+        }
+      ],
       "properties": {
-        "text": { "type": ["string", "number"] },
-        "pill": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/color" }] },
-        "pillPadding": { "type": "number", "minimum": 0, "maximum": 200 },
-        "in": { "$ref": "#/$defs/animTextIn" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "text": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pill": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/color"
+            }
+          ]
+        },
+        "pillPadding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "in": {
+          "$ref": "#/$defs/animTextIn"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "boxItem": {
       "type": "object",
-      "required": ["box"],
-      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/placed" }, { "$ref": "#/$defs/label" }],
+      "required": [
+        "box"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/label"
+        }
+      ],
       "properties": {
-        "box": { "type": ["string", "number", "boolean", "null"] },
-        "size": { "$ref": "#/$defs/size" },
-        "fill": { "$ref": "#/$defs/color" },
-        "border": { "$ref": "#/$defs/color" },
-        "borderWidth": { "type": "number", "minimum": 0 },
-        "radius": { "type": "number", "minimum": 0 },
-        "in": { "$ref": "#/$defs/animCommon" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "box": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "in": {
+          "$ref": "#/$defs/animCommon"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "circleItem": {
       "type": "object",
-      "required": ["circle"],
-      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/placed" }, { "$ref": "#/$defs/label" }],
+      "required": [
+        "circle"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/label"
+        }
+      ],
       "properties": {
-        "circle": { "type": ["string", "number", "boolean", "null"] },
-        "size": { "$ref": "#/$defs/size" },
-        "fill": { "$ref": "#/$defs/color" },
-        "border": { "$ref": "#/$defs/color" },
-        "borderWidth": { "type": "number", "minimum": 0 },
-        "in": { "$ref": "#/$defs/animCommon" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "circle": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "in": {
+          "$ref": "#/$defs/animCommon"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "iconItem": {
       "type": "object",
-      "required": ["icon"],
-      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/placed" }],
+      "required": [
+        "icon"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        }
+      ],
       "properties": {
-        "icon": { "type": "string", "description": "A Lucide icon name (lucide.dev/icons)." },
-        "size": { "$ref": "#/$defs/size" },
-        "color": { "$ref": "#/$defs/color" },
-        "thickness": { "type": "number", "exclusiveMinimum": 0 },
-        "in": { "$ref": "#/$defs/animCommon" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "icon": {
+          "type": "string",
+          "description": "A Lucide icon name (lucide.dev/icons)."
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "in": {
+          "$ref": "#/$defs/animCommon"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "lineValue": {
       "oneOf": [
-        { "type": "string", "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_-]*\\s*->\\s*[A-Za-z_][A-Za-z0-9_-]*\\s*$" },
-        { "type": "array", "items": { "$ref": "#/$defs/point" }, "minItems": 2, "maxItems": 2 }
+        {
+          "type": "string",
+          "pattern": "^\\s*([A-Za-z_][A-Za-z0-9_-]*(\\.(top|right|bottom|left))?|\\[\\s*-?\\d*\\.?\\d+\\s*,\\s*-?\\d*\\.?\\d+\\s*\\])\\s*->\\s*([A-Za-z_][A-Za-z0-9_-]*(\\.(top|right|bottom|left))?|\\[\\s*-?\\d*\\.?\\d+\\s*,\\s*-?\\d*\\.?\\d+\\s*\\])\\s*$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
       ]
+    },
+    "lineLook": {
+      "properties": {
+        "route": {
+          "enum": [
+            "elbow",
+            "curve",
+            "straight"
+          ]
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dash": {
+          "type": "boolean"
+        },
+        "heads": {
+          "enum": [
+            "end",
+            "start",
+            "both",
+            "none"
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 400
+        }
+      }
     },
     "lineItem": {
       "type": "object",
-      "required": ["line"],
-      "allOf": [{ "$ref": "#/$defs/common" }],
+      "required": [
+        "line"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/lineLook"
+        }
+      ],
       "properties": {
-        "line": { "$ref": "#/$defs/lineValue" },
-        "route": { "enum": ["straight", "elbow"] },
-        "color": { "$ref": "#/$defs/color" },
-        "thickness": { "type": "number", "exclusiveMinimum": 0 },
-        "in": { "$ref": "#/$defs/animLineIn" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "line": {
+          "$ref": "#/$defs/lineValue"
+        },
+        "in": {
+          "$ref": "#/$defs/animLineIn"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "arrowItem": {
       "type": "object",
-      "required": ["arrow"],
-      "allOf": [{ "$ref": "#/$defs/common" }],
+      "required": [
+        "arrow"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/lineLook"
+        }
+      ],
       "properties": {
-        "arrow": { "$ref": "#/$defs/lineValue" },
-        "route": { "enum": ["straight", "elbow"] },
-        "color": { "$ref": "#/$defs/color" },
-        "thickness": { "type": "number", "exclusiveMinimum": 0 },
-        "in": { "$ref": "#/$defs/animLineIn" },
-        "out": { "$ref": "#/$defs/animCommon" }
+        "arrow": {
+          "$ref": "#/$defs/lineValue"
+        },
+        "in": {
+          "$ref": "#/$defs/animLineIn"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
       },
       "unevaluatedProperties": false
     },
     "item": {
       "oneOf": [
-        { "$ref": "#/$defs/textItem" },
-        { "$ref": "#/$defs/boxItem" },
-        { "$ref": "#/$defs/circleItem" },
-        { "$ref": "#/$defs/iconItem" },
-        { "$ref": "#/$defs/lineItem" },
-        { "$ref": "#/$defs/arrowItem" }
+        {
+          "$ref": "#/$defs/textItem"
+        },
+        {
+          "$ref": "#/$defs/boxItem"
+        },
+        {
+          "$ref": "#/$defs/circleItem"
+        },
+        {
+          "$ref": "#/$defs/iconItem"
+        },
+        {
+          "$ref": "#/$defs/lineItem"
+        },
+        {
+          "$ref": "#/$defs/arrowItem"
+        }
       ]
     }
   }

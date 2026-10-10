@@ -1,0 +1,66 @@
+# Where a web request goes: connected arrows that follow their boxes
+version: 1
+name: Request flow
+canvas:
+  size: 9:16
+  length: 9
+defaults:
+  out: fade 0.4s
+items:
+  - id: title
+    text: Where does a request go?
+    fontSize: 64
+    at: [540, 200]
+    in: slideUp
+  - id: client
+    box: Browser
+    size: [320, 130]
+    at: [540, 470]
+    after: title
+    in: pop 0.5s back
+  - id: cdn
+    box: CDN
+    size: [240, 130]
+    at: [220, 820]
+    after: client
+    in: pop 0.5s back
+  - arrow: client.left -> cdn.top
+    label: static files
+    with: cdn
+    in: draw 0.6s
+  - id: api
+    box: API server
+    size: [320, 130]
+    at: [540, 1180]
+    after: cdn
+    delay: 0.4
+    in: pop 0.5s back
+  - arrow: client.bottom -> api.top
+    label: API call
+    with: api
+    in: draw 0.6s
+  - id: cache
+    circle: cache
+    size: 170
+    at: [880, 820]
+    after: api
+    delay: 0.4
+    in: pop 0.5s back
+  - arrow: api.right -> cache.bottom
+    route: curve
+    dash: true
+    heads: both
+    label: lookup
+    with: cache
+    in: draw 0.6s
+  - id: db
+    icon: database
+    size: 140
+    at: [540, 1560]
+    after: cache
+    delay: 0.4
+    in: pop 0.5s back
+  - arrow: api -> db
+    label: SQL
+    with: db
+    in: draw 0.6s

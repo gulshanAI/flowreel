@@ -1,0 +1,157 @@
+# How HTTPS works: the TLS handshake, step by step
+version: 1
+name: How HTTPS works
+canvas:
+  size: 9:16
+  background: "#0b0b0c"
+  length: 11
+defaults:
+  out: fade 0.4s
+
+items:
+  - id: title
+    text: How HTTPS works
+    fontSize: 76
+    at: [540, 200]
+    in: slideUp 0.5s
+  - id: tls
+    text: the TLS handshake
+    fontSize: 44
+    pill: true
+    below: title
+    gap: 20
+    after: title
+    in: pop 0.4s back
+
+  - id: browser
+    icon: monitor
+    size: 140
+    at: [220, 520]
+    after: tls
+    in: pop 0.5s back
+  - id: browserLabel
+    text: Browser
+    fontSize: 32
+    fontWeight: medium
+    below: browser
+    gap: 12
+    with: browser
+  - id: server
+    icon: server
+    size: 140
+    at: [860, 520]
+    with: browser
+    in: pop 0.5s back
+  - id: serverLabel
+    text: Server
+    fontSize: 32
+    fontWeight: medium
+    below: server
+    gap: 12
+    with: server
+  - id: lifeL
+    line: [[220, 670], [220, 1340]]
+    color: "#2c2c31"
+    thickness: 3
+    after: browser
+    in: draw 0.6s
+  - id: lifeR
+    line: [[860, 670], [860, 1340]]
+    color: "#2c2c31"
+    thickness: 3
+    with: lifeL
+    in: draw 0.6s
+
+  - id: hello
+    arrow: [[240, 800], [840, 800]]
+    label: 1 · Hello + my supported ciphers
+    fontSize: 30
+    after: lifeL
+    in: draw 0.6s
+  - id: cert
+    arrow: [[840, 950], [240, 950]]
+    label: 2 · Certificate + public key
+    fontSize: 30
+    after: hello
+    delay: 0.4
+    in: draw 0.6s
+
+  - id: verifyBg            # hides the lifeline behind the icon
+    circle: ""
+    size: 120
+    fill: "#0b0b0c"
+    border: none
+    at: [220, 1090]
+    with: verifyIcon
+  - id: verifyIcon
+    icon: shield-check
+    size: 96
+    color: "#4ade80"
+    at: [220, 1090]
+    after: cert
+    delay: 0.4
+    in: pop 0.5s back
+  - id: verify
+    text: "3 · Browser checks the certificate\nis signed by a trusted CA"
+    fontSize: 28
+    fontWeight: medium
+    align: left
+    at: [560, 1090]
+    with: verifyIcon
+    in: typewriter 0.8s linear
+
+  - id: secret
+    arrow: [[240, 1250], [840, 1250]]
+    color: "#f5a524"
+    label: 4 · Encrypted session secret
+    fontSize: 30
+    after: verify
+    delay: 0.4
+    in: draw 0.6s
+  - id: keyL
+    icon: key-round
+    size: 84
+    color: "#f5a524"
+    at: [220, 1420]
+    after: secret
+    in: pop 0.5s back
+  - id: keyR
+    icon: key-round
+    size: 84
+    color: "#f5a524"
+    at: [860, 1420]
+    with: keyL
+    in: pop 0.5s back
+  - id: sameKey
+    text: same session key on both sides
+    fontSize: 28
+    pill: true
+    at: [540, 1420]
+    with: keyL
+
+  - id: lock
+    icon: lock
+    size: 110
+    color: "#f5a524"
+    at: [540, 1600]
+    after: sameKey
+    delay: 0.4
+    in: pop 0.5s back
+  - id: secure
+    text: 5 · Everything after this is encrypted
+    fontSize: 30
+    fontWeight: medium
+    below: lock
+    gap: 20
+    with: lock
+    in: fade 0.5s
+  - id: formula
+    text: HTTPS = HTTP + TLS
+    fontSize: 56
+    fontWeight: bold
+    color: "#111111"
+    pill: "#f5a524"
+    at: [540, 1800]
+    after: secure
+    delay: 0.3
+    in: pop 0.5s back

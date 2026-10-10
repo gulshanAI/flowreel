@@ -45,6 +45,7 @@ items:
     with: users
   - arrow: users -> db
     after: db
+    label: reads every row
     in: draw 0.6s
 ```
 
@@ -71,8 +72,8 @@ Every entry under `items` has exactly one **kind** key:
 | `box` | `box: users table` | Rectangle with an optional centred label (`box: ""` for none). |
 | `circle` | `circle: cache` | Circle or ellipse with an optional label. |
 | `icon` | `icon: database` | Any icon name from lucide.dev/icons, such as `server`, `cpu`, `cloud`, `lock`. |
-| `arrow` | `arrow: users -> db` | Connected: stays attached to both items. Or free: `[[x1, y1], [x2, y2]]`. |
-| `line` | `line: a -> b` | Like `arrow`, without the head. |
+| `arrow` | `arrow: users -> db` | Joins two items and follows them (see "Lines and arrows"). `[[x1, y1], [x2, y2]]` draws between two points. |
+| `line` | `line: users -> db` | Like `arrow`, without an arrowhead. |
 
 - `id`: a name other items can refer to. Letters, digits, `_` and `-`; it must start with a letter
   or `_`. Give an id to every item that something else refers to. Items without one get `box1`,
@@ -104,7 +105,7 @@ Every entry under `items` has exactly one **kind** key:
 | `border`, `borderWidth` | box, circle | outline color and width |
 | `radius` | box | corner radius (default 16; half the height makes a capsule) |
 | `thickness` | icon, line, arrow | stroke width (icons 1.5, lines 4) |
-| `route` | connected line or arrow | `straight` (default) or `elbow` (right angles) |
+| `route` | line, arrow | `elbow` (rounded right angles), `curve` or `straight` |
 
 Colors are `"#rgb"`, `"#rrggbb"` or `none`. Always quote hex colors in YAML: an unquoted `#` starts
 a comment.
@@ -112,6 +113,26 @@ a comment.
 Quote text that contains `: ` or ` #`, or that starts with one of `- [ { * & ! | > ' " % @`:
 `text: "Step 1: hash the key"`, `text: "Top #1 database"`. Without quotes, `: ` breaks the line and
 ` #` silently cuts the text short.
+
+## Lines and arrows
+
+```yaml
+- arrow: users -> db                # attached to both items; the best sides are picked automatically
+- arrow: users.bottom -> db.top     # leave users from its bottom, enter db from its top
+- arrow: users -> [600, 900]        # one free end at a point
+- arrow: "[100, 1700] -> db"        # quote the value when it starts with [
+- line: [[100, 200], [400, 200]]    # two free points
+```
+
+- Attached ends follow their items when they move, and elbow routes go around other items.
+- `route`: `elbow` (rounded right angles; the default when an end is attached), `curve`, or
+  `straight` (the default between two free points).
+- `heads`: `end` (the default for arrows), `start`, `both` or `none`. Lines have no heads unless
+  you set `heads`.
+- `dash: true` draws a dashed line.
+- `label: HTTPS request` puts text in the middle of the line, in the line's colour. `fontSize` sets
+  its size (default 28).
+- Lines and arrows connect boxes, circles, text and icons, not other lines.
 
 ## Timing
 
@@ -163,6 +184,8 @@ changes this for every item that doesn't set its own (where the type fits the it
 7. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end.
 8. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
    `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
+9. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
+   a short `label` saying what flows.
 
 ## A second example
 
