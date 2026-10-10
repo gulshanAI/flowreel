@@ -1,0 +1,273 @@
+# 1,000 requests per second: one server overloads, then a load balancer spreads it over four nodes
+version: 1
+name: Load balancing at 1,000 req/s
+canvas:
+  size: 9:16
+  length: 22
+defaults:
+  out: fade 0.4s
+
+items:
+  # ── Always on screen ───────────────────────────────────────────────
+  - id: title
+    text: 1,000 requests / second
+    fontSize: 60
+    at: [540, 160]
+    time: 0
+    in: slideUp
+  - id: u1
+    icon: user
+    size: 96
+    at: [140, 430]
+    time: 0.8
+    in: pop 0.4s back
+  - id: u2
+    icon: user
+    size: 96
+    at: [340, 430]
+    time: 0.9
+    in: pop 0.4s back
+  - id: u3
+    icon: user
+    size: 96
+    at: [540, 430]
+    time: 1
+    in: pop 0.4s back
+  - id: u4
+    icon: user
+    size: 96
+    at: [740, 430]
+    time: 1.1
+    in: pop 0.4s back
+  - id: u5
+    icon: user
+    size: 96
+    at: [940, 430]
+    time: 1.2
+    in: pop 0.4s back
+
+  # ── Act 1: everyone hits one server ───────────────────────────────
+  - id: act1
+    text: one server
+    fontSize: 40
+    pill: true
+    below: title
+    gap: 20
+    time: 0.4 - 10
+    in: pop 0.4s back
+  - id: server
+    box: Server
+    size: [440, 150]
+    at: [540, 1000]
+    time: 1.6 - 10
+    in: pop 0.5s back
+    loop: pulse 0.3s      # throbs with every request it receives
+    on: arrivals
+  - arrow: u1 -> server
+    flow: 6
+    flowSpeed: 520
+    time: 2 - 10
+    in: draw 0.6s
+  - arrow: u2 -> server
+    flow: 6
+    flowSpeed: 520
+    time: 2 - 10
+    in: draw 0.6s
+  - arrow: u3 -> server
+    flow: 6
+    flowSpeed: 520
+    time: 2 - 10
+    in: draw 0.6s
+  - arrow: u4 -> server
+    flow: 6
+    flowSpeed: 520
+    time: 2 - 10
+    in: draw 0.6s
+  - arrow: u5 -> server
+    flow: 6
+    flowSpeed: 520
+    time: 2 - 10
+    in: draw 0.6s
+  - id: cpu
+    meter: CPU
+    size: [440, 90]
+    below: server
+    gap: 60
+    time: 2.2 - 10
+    level: [1s 35%, 2.5s 70%, 4s 92%, 4.8s 100%]
+    warn: true
+    loop: shake           # shakes once the server is overloaded
+    start: overloaded
+    every: 0.6s
+  - id: drop
+    icon: circle-x
+    size: 84
+    color: "#ef4444"
+    at: [945, 1000]
+    time: 7.4 - 10
+    in: pop 0.4s back
+  - arrow: server -> drop
+    color: "#ef4444"
+    dash: true
+    flow: 5
+    flowSpeed: 300
+    flowColor: "#ef4444"
+    time: 7.6 - 10
+    in: draw 0.4s
+  - id: overloaded
+    text: "CPU 100% · requests dropped"
+    fontSize: 38
+    color: "#0b0b0c"
+    pill: "#ef4444"
+    below: cpu
+    gap: 70
+    time: 7.6 - 10
+    in: pop 0.4s back
+
+  # ── Act 2: a load balancer spreads the same traffic ───────────────
+  - id: act2
+    text: with a load balancer
+    fontSize: 40
+    pill: true
+    below: title
+    gap: 20
+    time: 10.6
+    in: pop 0.4s back
+  - id: lb
+    box: Load balancer
+    size: [440, 130]
+    at: [540, 760]
+    color: "#f5a524"
+    border: "#f5a524"
+    time: 11
+    in: pop 0.5s back
+  - arrow: u1 -> lb
+    flow: 6
+    flowSpeed: 520
+    time: 11.4
+    in: draw 0.6s
+  - arrow: u2 -> lb
+    flow: 6
+    flowSpeed: 520
+    time: 11.4
+    in: draw 0.6s
+  - arrow: u3 -> lb
+    flow: 6
+    flowSpeed: 520
+    time: 11.4
+    in: draw 0.6s
+  - arrow: u4 -> lb
+    flow: 6
+    flowSpeed: 520
+    time: 11.4
+    in: draw 0.6s
+  - arrow: u5 -> lb
+    flow: 6
+    flowSpeed: 520
+    time: 11.4
+    in: draw 0.6s
+  - id: n1
+    box: node 1
+    size: [210, 120]
+    at: [165, 1110]
+    time: 12
+    in: pop 0.4s back
+    loop: pulse 0.3s
+    on: arrivals
+    strength: 0.8
+  - id: n2
+    box: node 2
+    size: [210, 120]
+    at: [415, 1110]
+    time: 12.1
+    in: pop 0.4s back
+    loop: pulse 0.3s
+    on: arrivals
+    strength: 0.8
+  - id: n3
+    box: node 3
+    size: [210, 120]
+    at: [665, 1110]
+    time: 12.2
+    in: pop 0.4s back
+    loop: pulse 0.3s
+    on: arrivals
+    strength: 0.8
+  - id: n4
+    box: node 4
+    size: [210, 120]
+    at: [915, 1110]
+    time: 12.3
+    in: pop 0.4s back
+    loop: pulse 0.3s
+    on: arrivals
+    strength: 0.8
+  - arrow: lb -> n1
+    flow: 3
+    flowSpeed: 420
+    time: 12.5
+    in: draw 0.5s
+  - arrow: lb -> n2
+    flow: 3
+    flowSpeed: 420
+    time: 12.5
+    in: draw 0.5s
+  - arrow: lb -> n3
+    flow: 3
+    flowSpeed: 420
+    time: 12.5
+    in: draw 0.5s
+  - arrow: lb -> n4
+    flow: 3
+    flowSpeed: 420
+    time: 12.5
+    in: draw 0.5s
+  - id: c1
+    meter: CPU
+    size: [210, 80]
+    below: n1
+    gap: 40
+    time: 12.8
+    level: 0% -> 24% 3s
+    warn: true
+  - id: c2
+    meter: CPU
+    size: [210, 80]
+    below: n2
+    gap: 40
+    time: 12.9
+    level: 0% -> 27% 3s
+    warn: true
+  - id: c3
+    meter: CPU
+    size: [210, 80]
+    below: n3
+    gap: 40
+    time: 13
+    level: 0% -> 25% 3s
+    warn: true
+  - id: c4
+    meter: CPU
+    size: [210, 80]
+    below: n4
+    gap: 40
+    time: 13.1
+    level: 0% -> 23% 3s
+    warn: true
+  - id: share
+    text: ≈ 250 req/s per node
+    fontSize: 36
+    fontWeight: regular
+    color: "#8a8a90"
+    at: [540, 1400]
+    time: 14
+    in: fade 0.6s
+  - id: verdict
+    text: "load shared · every CPU stays green"
+    fontSize: 40
+    color: "#0b0b0c"
+    pill: "#22c55e"
+    below: share
+    gap: 50
+    time: 16
+    in: pop 0.4s back
