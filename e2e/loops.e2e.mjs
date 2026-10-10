@@ -1,5 +1,6 @@
 // End-to-end check for loops, in headless Google Chrome: a pulsing box swells and settles on its rhythm,
-// a server pulses when flow dots reach it, the Loop section in Properties writes the code, and the MP4 exports.
+// a server pulses when flow dots reach it, the Loop section in Properties writes the code, drags and resizes
+// mid-loop keep what the user did, and the MP4 exports.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -47,6 +48,39 @@ items:
     time: 0
     in: none
     out: none
+  - id: src
+    box: src
+    size: [200, 100]
+    at: [900, 250]
+    time: 0
+    in: none
+    out: none
+  - id: sink
+    box: sink
+    size: [200, 100]
+    at: [900, 1000]
+    time: 0
+    in: none
+    out: none
+    loop: bounce 3s
+    on: arrivals
+    repeat: 1
+    strength: 2
+  - arrow: src -> sink
+    flow: 1
+    time: 0
+    in: none
+    out: none
+  - id: throb
+    box: throb
+    size: [200, 100]
+    at: [200, 1750]
+    time: 0
+    in: none
+    out: none
+    loop: pulse 1s
+    every: 1s
+    strength: 0.3
 `;
 
 // The card fill (#161618) against the canvas background (#0b0b0c).
@@ -129,7 +163,46 @@ try {
   code = await savedScene();
   assert.match(beat(), /repeat: 2/, 'Repeat is written to the code');
 
-  // 4. Export.
+  const centerOf = (id) => {
+    const block = code.split('- id: ').find((b) => b.startsWith(`${id}\n`));
+    const match = /at: \[([\d.-]+), ([\d.-]+)\]/.exec(block);
+    return [Number(match[1]), Number(match[2])];
+  };
+  const sizeOf = (id) => {
+    const block = code.split('- id: ').find((b) => b.startsWith(`${id}\n`));
+    const match = /size: \[([\d.]+), ([\d.]+)\]/.exec(block);
+    return [Number(match[1]), Number(match[2])];
+  };
+
+  // 4. Drag the sink while paused mid-bounce (its first dot arrived at about 1.75 s; the bounce lasts 3 s):
+  //    both axes of the drag are kept.
+  await scrub(3.25);
+  await page.mouse.move(...screen([900, 960]));
+  await page.mouse.down();
+  await page.mouse.move(...screen([1050, 1080]), { steps: 12 });
+  await page.mouse.up();
+  code = await savedScene();
+  const [sx, sy] = centerOf('sink');
+  assert.ok(Math.abs(sx - 1050) < 8 && Math.abs(sy - 1120) < 8, `a drag mid-bounce keeps both axes (sink at ${sx}, ${sy})`);
+
+  // 5. Resize the pulsing throb box while the video plays: it gets wider, its left edge stays put.
+  await scrub(1);
+  await row('throb').click();
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  await page.mouse.move(...screen([300, 1750]));
+  await page.mouse.down();
+  await page.mouse.move(...screen([300, 1750]).map((v, i) => (i === 0 ? v + 60 : v)), { steps: 10 });
+  await page.mouse.up();
+  await page.keyboard.press('Space');
+  code = await savedScene();
+  const [tw] = sizeOf('throb');
+  const [tx] = centerOf('throb');
+  assert.ok(tw > 300, `resizing during playback widens the box (width ${tw})`);
+  assert.ok(Math.abs(tx - tw / 2 - 100) < 8, `and keeps its left edge (left ${tx - tw / 2})`);
+
+  // 6. Export.
   await page.getByRole('button', { name: 'Export' }).click();
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.getByRole('button', { name: 'Start export' }).click()]);
   const videoPath = join(outDir, 'loops.mp4');

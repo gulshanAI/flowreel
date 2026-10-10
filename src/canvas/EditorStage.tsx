@@ -86,6 +86,7 @@ export function EditorStage() {
     const items = moving ? project.items.map((item) => (item.id === moving.id ? { ...item, x: moving.x, y: moving.y } : item)) : project.items;
     return drawContext({ ...project, items }, getIconImage);
   }, [project, moving]);
+  const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage) : ctx), [project, moving, ctx]);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [labelEdit, setLabelEdit] = useState<{ id: string; value: string; x: number; y: number } | null>(null);
@@ -266,7 +267,8 @@ export function EditorStage() {
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
                 {project.items.map((item) => {
-                  const resolved = frameAt(item, time, ctx);
+                  // Loop timing (when dots arrive) comes from the saved project, so it holds still while an item is dragged.
+                  const resolved = frameAt(item, time, timingCtx);
                   if (!resolved.visible) return null;
                   const { group, children, hitBox, hitPath, behind } = describeItem(item, resolved, ctx);
                   return (
@@ -307,6 +309,8 @@ export function EditorStage() {
                           }
                           updateItem(item.id, dragPatch(item, resolved, event.target.x(), event.target.y()));
                         }}
+                        // Playback would keep re-applying the loop's scale and rotation over the resize.
+                        onTransformStart={() => setPlaying(false)}
                         onTransformEnd={(event) => {
                           const node = event.target;
                           const patch = transformPatch(item, resolved, {
