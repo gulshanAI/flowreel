@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node e2e/export.e2e.mjs"
+    "test:e2e": "node e2e/export.e2e.mjs",
+    "sync:skill": "node scripts/sync-skill.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -26,6 +27,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "ajv": "^8.20.0",
     "playwright": "^1.64.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",

@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import Ajv2020 from 'ajv/dist/2020';
+import { parse } from 'yaml';
+import schema from '../../public/scene.schema.json';
+import guide from '../../docs/scene-format.md?raw';
+import skill from '../../skills/motion-scene/SKILL.md?raw';
+import { sceneToProject } from './index';
+
+const examples = import.meta.glob('../../examples/*.scene.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
+const guideScenes = [...guide.matchAll(/```yaml\n([\s\S]*?)```/g)].map((match) => match[1]).filter((block) => block.includes('items:'));
+
+describe('examples, guide and schema agree', () => {
+  it('ships example scenes and full scenes in the guide', () => {
+    expect(Object.keys(examples).length).toBeGreaterThanOrEqual(2);
+    expect(guideScenes.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(Object.entries(examples))('%s passes the JSON Schema and loads in the editor', (_path, text) => {
+    expect(validate(parse(text)), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneToProject(text).problems).toEqual([]);
+  });
+
+  it.each(guideScenes.map((text, i) => [i + 1, text]))('guide scene %i passes the JSON Schema and loads in the editor', (_i, text) => {
+    expect(validate(parse(text as string)), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneToProject(text as string).problems).toEqual([]);
+  });
+
+  it.each([
+    ['a misspelt key', { items: [{ text: 'a', colour: '#ffffff' }] }],
+    ['two kinds in one item', { items: [{ text: 'a', box: 'b' }] }],
+    ['typewriter on a box', { items: [{ box: 'b', in: 'typewriter' }] }],
+    ['a named color', { items: [{ box: 'b', fill: 'red' }] }],
+    ['an unknown canvas size', { canvas: { size: 'big' } }],
+  ])('the schema rejects %s, like the editor does', (_name, scene) => {
+    expect(validate(scene)).toBe(false);
+    expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('gives the Claude skill a valid YAML header', () => {
+    const header = parse(skill.split('---\n')[1]);
+    expect(header.name).toBe('motion-scene');
+    expect(header.description).toContain('Motion Graphic Editor');
+  });
+
+  it('keeps the Claude skill in sync with the guide (run npm run sync:skill)', () => {
+    expect(skill.startsWith('---\nname: motion-scene\n')).toBe(true);
+    expect(skill.endsWith(guide)).toBe(true);
+  });
+});

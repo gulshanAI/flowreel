@@ -1,0 +1,219 @@
+# Scene code reference
+
+Scene code describes one animated scene for the Motion Graphic Editor: what is on the canvas, where
+it sits, and when it animates in and out. It is YAML (the same structure written as JSON works too).
+The editor turns it into the canvas and the timeline, keeps it in sync while you edit, and exports
+the scene as an MP4 video.
+
+## A complete example
+
+```yaml
+# How an index speeds up a lookup
+version: 1
+name: Index lookup
+canvas:
+  size: 9:16
+  background: "#0b0b0c"
+  length: 8
+defaults:
+  in: fade 0.5s
+  out: fade 0.4s
+items:
+  - id: title
+    text: Without an index…
+    fontSize: 72
+    at: [540, 360]
+    time: 0 - 8
+    in: slideUp
+  - id: scan
+    text: full table scan
+    pill: true
+    below: title
+    after: title
+    in: typewriter 0.6s
+  - id: users
+    box: users
+    size: [360, 200]
+    at: [320, 960]
+    after: scan
+    in: pop 0.5s back
+  - id: db
+    icon: database
+    size: 160
+    rightOf: users
+    gap: 220
+    with: users
+  - arrow: users -> db
+    after: db
+    in: draw 0.6s
+```
+
+## Canvas and coordinates
+
+| Key | Value | Default |
+|---|---|---|
+| `canvas.size` | `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), `WIDTHxHEIGHT`, or `[width, height]` | `9:16` |
+| `canvas.background` | color | `"#0b0b0c"` |
+| `canvas.length` | video length in seconds, 1–120 | `10` |
+| `name` | project name | `Untitled` |
+| `version` | always `1` | `1` |
+
+Coordinates are canvas pixels. `[0, 0]` is the top-left corner, x grows to the right and y grows
+downwards. The centre of a 9:16 canvas is `[540, 960]`.
+
+## Items
+
+Every entry under `items` has exactly one **kind** key:
+
+| Kind | Example | Notes |
+|---|---|---|
+| `text` | `text: Relational means` | Sizes itself from its font. |
+| `box` | `box: users table` | Rectangle with an optional centred label (`box: ""` for none). |
+| `circle` | `circle: cache` | Circle or ellipse with an optional label. |
+| `icon` | `icon: database` | Any icon name from lucide.dev/icons, such as `server`, `cpu`, `cloud`, `lock`. |
+| `arrow` | `arrow: users -> db` | Connected: stays attached to both items. Or free: `[[x1, y1], [x2, y2]]`. |
+| `line` | `line: a -> b` | Like `arrow`, without the head. |
+
+- `id`: a name other items can refer to. Letters, digits, `_` and `-`; it must start with a letter
+  or `_`. Give an id to every item that something else refers to. Items without one get `box1`,
+  `text2`, `database1` and so on.
+- `name`: the label shown in the editor's timeline (defaults to the id).
+
+## Placing items
+
+- `at: [x, y]` places the item's **centre**.
+- Or place it next to another item with `below`, `above`, `leftOf` or `rightOf`, naming that item's
+  id, plus `gap` (pixels between the two edges, default 24). The item is centred on the other axis.
+- With neither, the item sits in the centre of the canvas.
+- `size: [width, height]`, or one number for a square, works for box, circle and icon. The defaults
+  are box 360×200, circle 220×220 and icon 160×160. Text sizes itself.
+- `rotate` (degrees, clockwise) and `opacity` (0–1).
+- Lines and arrows are placed by what they connect (or by their points), never with `at`.
+
+## Style
+
+| Key | Applies to | Meaning |
+|---|---|---|
+| `color` | text, box and circle labels, icon, line, arrow | text color, or stroke color for icons and lines |
+| `fontSize` | text, labels | default 64 for text, 36 for labels |
+| `fontWeight` | text, labels | `regular`, `medium`, `semibold`, `bold` (or 400–700); default semibold for text, medium for labels |
+| `align` | text, labels | `left`, `center`, `right` |
+| `pill` | text | `true` (default pill color) or a color: a rounded highlight behind the text |
+| `pillPadding` | text | default 16 |
+| `fill` | box, circle | fill color, `none` for transparent |
+| `border`, `borderWidth` | box, circle | outline color and width |
+| `radius` | box | corner radius (default 16; half the height makes a capsule) |
+| `thickness` | icon, line, arrow | stroke width (icons 1.5, lines 4) |
+| `route` | connected line or arrow | `straight` (default) or `elbow` (right angles) |
+
+Colors are `"#rgb"`, `"#rrggbb"` or `none`. Always quote hex colors in YAML: an unquoted `#` starts
+a comment.
+
+## Timing
+
+- `time: 0.5 - 3` means visible from 0.5 s until 3 s. `time: 0.5` (or `"0.5 -"`) means from 0.5 s
+  until the end.
+- `after: <id>` starts when that item has **finished appearing** (its start plus its in-animation).
+- `with: <id>` starts at the same moment as that item.
+- `delay: 0.3` adds seconds after `after`/`with` (or from 0 when neither is used).
+- `duration: 2` keeps the item visible for 2 seconds (instead of giving an end time).
+- With no end, an item stays until the end of the video.
+- Don't combine `time` with `after`, `with` or `delay`, or an end time with `duration`.
+
+## Animations
+
+`in:` (entrance) and `out:` (exit) are written as `type [duration] [easing]`:
+
+```yaml
+in: fade              # 0.5 s, easeOut
+in: slideUp 0.6s
+in: pop 0.5s back     # overshoots, then settles
+out: fade 300ms
+```
+
+| Type | in | out | Notes |
+|---|---|---|---|
+| `none` | ✓ | ✓ | appears or disappears instantly |
+| `fade` | ✓ | ✓ | |
+| `slideUp`, `slideDown`, `slideLeft`, `slideRight` | ✓ | ✓ | moves 60 px while fading |
+| `pop` | ✓ | ✓ | scales from 0.6 while fading |
+| `typewriter` | ✓ | | text only |
+| `draw` | ✓ | | lines and arrows only |
+
+Easings are `linear`, `easeIn`, `easeOut` (default), `easeInOut` and `back`. Every item fades in and
+out by default; lines and arrows `draw` in. A top-level `defaults:` block with `in:` and/or `out:`
+changes this for every item that doesn't set its own (where the type fits the item).
+
+## Rules for writing good scenes
+
+1. Output only the YAML scene, in one code block. Every id you refer to must exist.
+2. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
+3. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
+4. Tell the story in beats: chain items with `after:` so they appear one after another. In-animations
+   of 0.4–0.8 s feel right.
+5. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
+   inside the canvas with a 60 px margin (9:16 safe area: x 60–1020, y 120–1800).
+6. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
+   title.
+7. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end.
+8. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
+   `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
+
+## A second example
+
+```yaml
+# "Relational means SQL", in the style of a dark tech reel
+version: 1
+name: Relational means SQL
+canvas:
+  size: 9:16
+  length: 6
+items:
+  - id: title
+    text: Relational means
+    fontSize: 72
+    at: [540, 420]
+    in: slideUp 0.6s
+  - id: sql
+    text: SQL
+    fontSize: 72
+    pill: true
+    below: title
+    gap: 16
+    after: title
+    in: pop 0.4s back
+  - id: year
+    text: "1970"
+    fontSize: 220
+    fontWeight: regular
+    at: [540, 900]
+    after: sql
+    delay: 0.3
+    in: fade 0.8s
+  - id: caption
+    text: the relational idea · since 1970
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: year
+    with: year
+    delay: 0.4
+  - id: relational
+    box: relational
+    size: [260, 90]
+    radius: 45
+    at: [380, 1300]
+    after: caption
+    in: slideRight
+  - id: sqlTag
+    box: SQL
+    size: [180, 90]
+    radius: 45
+    rightOf: relational
+    gap: 120
+    with: relational
+    in: slideLeft
+  - arrow: relational -> sqlTag
+    after: sqlTag
+    in: draw 0.4s
+```

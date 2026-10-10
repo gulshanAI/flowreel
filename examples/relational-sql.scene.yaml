@@ -1,0 +1,54 @@
+# "Relational means SQL", in the style of a dark tech reel
+version: 1
+name: Relational means SQL
+canvas:
+  size: 9:16
+  length: 6
+items:
+  - id: title
+    text: Relational means
+    fontSize: 72
+    at: [540, 420]
+    in: slideUp 0.6s
+  - id: sql
+    text: SQL
+    fontSize: 72
+    pill: true
+    below: title
+    gap: 16
+    after: title
+    in: pop 0.4s back
+  - id: year
+    text: "1970"
+    fontSize: 220
+    fontWeight: regular
+    at: [540, 900]
+    after: sql
+    delay: 0.3
+    in: fade 0.8s
+  - id: caption
+    text: the relational idea · since 1970
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: year
+    with: year
+    delay: 0.4
+  - id: relational
+    box: relational
+    size: [260, 90]
+    radius: 45
+    at: [380, 1300]
+    after: caption
+    in: slideRight
+  - id: sqlTag
+    box: SQL
+    size: [180, 90]
+    radius: 45
+    rightOf: relational
+    gap: 120
+    with: relational
+    in: slideLeft
+  - arrow: relational -> sqlTag
+    after: sqlTag
+    in: draw 0.4s
