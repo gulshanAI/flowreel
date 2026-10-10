@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { describeItem, drawContext, iconRenderSize, type DrawContext, type IconLookup } from './describe';
+import { describeItem, drawContext, frameAt, iconRenderSize, type DrawContext, type IconLookup } from './describe';
+import { newLoop } from '../engine/loop';
 import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
 import { createItem, defaultLabel, linkLabel } from '../model/createItem';
@@ -13,6 +14,8 @@ const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   bounds: () => undefined,
   obstacles: [],
   background: '#0b0b0c',
+  startOf: () => undefined,
+  arrivals: () => [],
   ...over,
 });
 const make = (type: ItemType, over: Partial<Item> = {}): Item => ({
@@ -257,5 +260,68 @@ describe('drawContext', () => {
     expect(context.bounds(box.id)).toMatchObject({ x: box.x, width: box.width });
     expect(context.bounds(line.id)).toBeUndefined();
     expect(context.obstacles).toHaveLength(1);
+  });
+});
+
+describe('describeItem loops', () => {
+  const pinged = (type: 'rect' | 'circle' | 'text') => make(type, { width: 100, height: 50, loop: { ...newLoop('ping'), color: '#38bdf8' } });
+
+  it('draws ping rings behind the item, growing and fading', () => {
+    const nodes = describeItem(pinged('rect'), { ...REST, rings: [0, 0.5] }, ctx()).children;
+    expect(nodes[0]).toMatchObject({ kind: 'Rect', config: { x: -6, y: -6, width: 112, height: 62, stroke: '#38bdf8', strokeWidth: 3, opacity: 0.9, cornerRadius: 22 } });
+    const g = 6 + 40 * (1 - Math.pow(0.5, 3));
+    expect(nodes[1].config.x).toBeCloseTo(-g);
+    expect(nodes[1].config.width).toBeCloseTo(100 + 2 * g);
+    expect(nodes[1].config.opacity).toBeCloseTo(0.9 * 0.25);
+    expect(nodes[1].config.fill).toBeUndefined();
+    expect(nodes[2].kind).toBe('Rect');
+  });
+
+  it('rings circles with ellipses and other items with rounded rects', () => {
+    expect(describeItem(pinged('circle'), { ...REST, rings: [0] }, ctx()).children[0]).toMatchObject({ kind: 'Ellipse', config: { radiusX: 56, radiusY: 31 } });
+    expect(describeItem(pinged('text'), { ...REST, rings: [0] }, ctx()).children[0].config.cornerRadius).toBe(18);
+  });
+
+  it('adds the loop rotation to the item rotation', () => {
+    expect(describeItem(make('rect', { rotation: 10 }), { ...REST, rotation: 90 }, ctx()).group.rotation).toBe(100);
+  });
+});
+
+describe('frameAt and the loop timing in drawContext', () => {
+  const instant = { type: 'none' as const, duration: 0, easing: 'easeOut' as const };
+
+  it('pulses a server when the flow dots reach it', () => {
+    const project = defaultProject();
+    const user = make('rect', { id: 'user', x: 0, y: 0, width: 100, height: 50, start: 0, end: 30 });
+    const server = make('rect', { id: 'server', x: 0, y: 400, width: 100, height: 50, start: 0, end: 30, animIn: instant, loop: { ...newLoop('pulse'), on: 'arrivals' } });
+    const req = make('arrow', {
+      id: 'req',
+      start: 0,
+      end: 30,
+      animIn: instant,
+      link: { from: { item: 'user' }, to: { item: 'server' }, route: 'straight', dash: false, heads: 'end', flow: { dots: 3, speed: 100, color: '#f5a524' } },
+    });
+    project.items = [user, server, req];
+    const ctx = drawContext(project, () => undefined);
+    const arrivals = ctx.arrivals('server');
+    expect(arrivals.length).toBeGreaterThan(3);
+    expect(arrivals[0]).toBeCloseTo(3.3);
+    expect(frameAt(server, arrivals[0] + 0.25, ctx).scale).toBeCloseTo(1.1);
+    expect(ctx.startOf('user')).toBe(0);
+    expect(ctx.startOf('nope')).toBeUndefined();
+  });
+
+  it('works out arrivals quickly for busy scenes', () => {
+    const project = defaultProject();
+    const server = make('rect', { id: 'server', x: 500, y: 1500, width: 100, height: 50, start: 0, end: 120, loop: { ...newLoop('ping'), on: 'arrivals' } });
+    const users = Array.from({ length: 10 }, (_, i) => make('rect', { id: `u${i}`, x: i * 100, y: 0, width: 80, height: 50, start: 0, end: 120 }));
+    const arrows = users.map((u, i) =>
+      make('arrow', { id: `a${i}`, start: 0, end: 120, link: { from: { item: u.id }, to: { item: 'server' }, route: 'elbow', dash: false, heads: 'end', flow: { dots: 50, speed: 2000, color: '#f5a524' } } }),
+    );
+    project.items = [server, ...users, ...arrows];
+    const begin = performance.now();
+    const ctx = drawContext(project, () => undefined);
+    for (let f = 0; f < 30; f++) frameAt(server, 60 + f / 30, ctx);
+    expect(performance.now() - begin).toBeLessThan(300);
   });
 });

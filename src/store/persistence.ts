@@ -47,6 +47,19 @@ function isMeterLevel(value: unknown): boolean {
 const isMeter = (value: unknown) =>
   isObject(value) && isMeterLevel(value.level) && typeof value.warn === 'boolean' && typeof value.percent === 'boolean' && isString(value.color);
 
+const LOOP_TYPES = new Set(['pulse', 'ping', 'shake', 'blink', 'bounce', 'float', 'spin']);
+
+const isLoop = (value: unknown) =>
+  isObject(value) &&
+  LOOP_TYPES.has(value.type as string) &&
+  [value.duration, value.every, value.strength].every(isNumber) &&
+  (value.repeat === null || isNumber(value.repeat)) &&
+  isObject(value.start) &&
+  isNumber(value.start.delay) &&
+  (value.start.item === undefined || isString(value.start.item)) &&
+  (value.on === 'rhythm' || value.on === 'arrivals') &&
+  isString(value.color);
+
 const isFlow = (value: unknown) => isObject(value) && isNumber(value.dots) && isNumber(value.speed) && isString(value.color);
 
 /** `connect` from saves made before links (converted on load). */
@@ -91,7 +104,8 @@ function isItemLike(value: unknown): boolean {
     (value.link === undefined || isLink(value.link)) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
-    (value.type !== 'meter' || isMeter(value.meter))
+    (value.type !== 'meter' || isMeter(value.meter)) &&
+    (value.loop === undefined || isLoop(value.loop))
   );
 }
 

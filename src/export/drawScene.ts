@@ -1,7 +1,6 @@
 import Konva from 'konva';
 import type { Project } from '../model/types';
-import { resolveItem } from '../engine/resolveItem';
-import { describeItem, drawContext, type IconLookup, type NodeDesc, type NodeKind } from '../render/describe';
+import { describeItem, drawContext, frameAt, type IconLookup, type NodeDesc, type NodeKind } from '../render/describe';
 
 const CONSTRUCTORS = {
   Rect: Konva.Rect,
@@ -20,7 +19,7 @@ export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number
   layer.destroyChildren();
   layer.add(new Konva.Rect({ x: 0, y: 0, width: project.width, height: project.height, fill: project.background }));
   for (const item of project.items) {
-    const resolved = resolveItem(item, t);
+    const resolved = frameAt(item, t, ctx);
     if (!resolved.visible) continue;
     const { group, children } = describeItem(item, resolved, ctx);
     const node = new Konva.Group(group);

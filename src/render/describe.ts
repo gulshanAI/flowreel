@@ -1,8 +1,10 @@
 import type { Item, Link, LinkEnd, Point, Project, TextProps } from '../model/types';
-import { settledLength, settledTime, type Resolved } from '../engine/resolveItem';
+import { phaseDurations, resolveItem, settledLength, settledTime, type Resolved } from '../engine/resolveItem';
+import { applyLoop, type LoopTiming } from '../engine/loop';
+import { ease } from '../engine/easing';
 import { PALETTE } from '../model/defaults';
 import { levelAt, METER_LABEL_SIZE, warnColor } from '../model/meter';
-import { flowDots } from './flow';
+import { flowArrivals, flowDots } from './flow';
 import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
 import { boundsOf, type Bounds, type Box } from './geometry';
@@ -48,8 +50,8 @@ export type IconLookup = (
 /** Rest-pose bounds of other items, for lines and arrows attached to them. */
 export type BoundsLookup = (id: string) => Bounds | undefined;
 
-/** What drawing needs besides the item itself. */
-export interface DrawContext {
+/** What drawing needs besides the item itself (including when other items start and dots arrive, for loops). */
+export interface DrawContext extends LoopTiming {
   icon: IconLookup;
   bounds: BoundsLookup;
   /** Items that elbow lines route around. */
@@ -60,9 +62,47 @@ export interface DrawContext {
 
 export function drawContext(project: Project, icon: IconLookup): DrawContext {
   const bounds = new Map<string, Bounds>();
-  for (const item of project.items) if (!item.link) bounds.set(item.id, boundsOf(item));
-  return { icon, bounds: (id) => bounds.get(id), obstacles: [...bounds.values()], background: project.background };
+  const starts = new Map<string, number>();
+  for (const item of project.items) {
+    starts.set(item.id, item.start);
+    if (!item.link) bounds.set(item.id, boundsOf(item));
+  }
+  const arrivals = new Map<string, number[]>();
+  const ctx: DrawContext = {
+    icon,
+    bounds: (id) => bounds.get(id),
+    obstacles: [...bounds.values()],
+    background: project.background,
+    startOf: (id) => starts.get(id),
+    // Worked out on first use, only for items whose loops react to arriving dots.
+    arrivals: (id) => {
+      let list = arrivals.get(id);
+      if (!list) {
+        list = [];
+        for (const line of project.items) {
+          const flow = line.link?.flow;
+          const to = line.link?.to;
+          if (!flow || !to || !('item' in to) || to.item !== id) continue;
+          const begin = line.start + phaseDurations(line).inDur;
+          for (const a of flowArrivals(linkPath(line, ctx), flow, flowSeed(line), dotRadius(line), line.end - begin)) {
+            if (begin + a < line.end) list.push(begin + a);
+          }
+        }
+        list.sort((a, b) => a - b);
+        arrivals.set(id, list);
+      }
+      return list;
+    },
+  };
+  return ctx;
 }
+
+/** How an item looks at time `t`: its in/out animation with its loop on top. The editor and the exporter both use it. */
+export const frameAt = (item: Item, t: number, ctx: DrawContext): Resolved => applyLoop(item, resolveItem(item, t), t, ctx);
+
+/** Dots of a flowing line: their repeatable pattern and their size (shared by drawing and arrival times). */
+const flowSeed = (item: Item) => `${item.id}:${item.link!.flow!.dots}`;
+const dotRadius = (item: Item) => Math.max(4, item.style.strokeWidth * 1.5);
 
 const LINK_HIT_PADDING = 12;
 const LABEL_PAD_X = 10;
@@ -177,8 +217,8 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
   const children: NodeDesc[] = [];
   if (shown.length >= 2) children.push(lineNode(item, link, flatten(shown)));
   if (link.flow) {
-    const radius = Math.max(4, item.style.strokeWidth * 1.5);
-    for (const dot of flowDots(path, link.flow, settledTime(item, r), `${item.id}:${link.flow.dots}`, radius)) {
+    const radius = dotRadius(item);
+    for (const dot of flowDots(path, link.flow, settledTime(item, r), flowSeed(item), radius)) {
       children.push({
         kind: 'Ellipse',
         config: {
@@ -289,12 +329,23 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
     y: item.y + h / 2 + r.dy,
     offsetX: w / 2,
     offsetY: h / 2,
-    rotation: item.rotation,
+    rotation: item.rotation + r.rotation,
     scaleX: r.scale,
     scaleY: r.scale,
     opacity: clamp(item.opacity * r.opacity, 0, 1),
   };
   const children: NodeDesc[] = [];
+  // Ping rings sit behind the item, growing out of its outline and fading.
+  for (const p of r.rings) {
+    const grow = 6 + 40 * (item.loop?.strength ?? 1) * ease('easeOut', p);
+    const look = { stroke: item.loop?.color ?? PALETTE.accent, strokeWidth: 3, opacity: 0.9 * (1 - p) ** 2 };
+    if (item.type === 'circle') {
+      children.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
+    } else {
+      const corner = (item.type === 'rect' ? Math.min(cornerRadius, w / 2, h / 2) : 12) + grow;
+      children.push({ kind: 'Rect', config: { x: -grow, y: -grow, width: w + 2 * grow, height: h + 2 * grow, cornerRadius: corner, ...look } });
+    }
+  }
   const pushLabel = () => {
     if (item.text?.content) {
       children.push(textNode(item.text, { x: 0, y: 0, width: w, height: h, text: item.text.content, wrap: 'word', padding: 8 }));

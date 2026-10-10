@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } from './persistence';
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
+import { newLoop } from '../engine/loop';
 
 const memoryStorage = () => {
   const map = new Map<string, string>();
@@ -119,6 +120,16 @@ describe('persistence', () => {
     expect(loadProject(storage)).toBeNull();
     const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultProject(), items: [{ ...arrow, link: { ...arrow.link, flow: { dots: 'many' } } }] }));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('round-trips loops and rejects a broken one', () => {
+    const storage = memoryStorage();
+    const box = createItem('rect', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    const project = { ...defaultProject(), items: [{ ...box, loop: { ...newLoop('pulse'), repeat: 3, start: { item: 'x', delay: 1 } } }] };
+    saveProject(project, storage);
+    expect(loadProject(storage)).toEqual(project);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, items: [{ ...box, loop: { type: 'wobble' } }] }));
     expect(loadProject(storage)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowDots } from './flow';
+import { flowArrivals, flowDots } from './flow';
 import type { Flow, Point } from '../model/types';
 
 const line: Point[] = [
@@ -83,6 +83,17 @@ describe('flowDots', () => {
       ),
     ).toEqual([]);
     expect(flowDots([[0, 0]], flow(8), 3, 'a', 6)).toEqual([]);
+  });
+
+  it('reports when dots reach the end, matching where flowDots draws them', () => {
+    const arrivals = flowArrivals(line, flow(8), 'a:8', 6, 30);
+    expect(arrivals[0]).toBeCloseTo(10);
+    for (const a of arrivals.slice(0, 5)) {
+      const just = flowDots(line, flow(8), a - 0.001, 'a:8', 6).map((d) => d.point[0]);
+      expect(Math.max(...just)).toBeGreaterThan(999);
+    }
+    expect(arrivals.every((a) => a <= 30)).toBe(true);
+    expect(flowArrivals([[0, 0]], flow(8), 'a', 6, 30)).toEqual([]);
   });
 
   it('stays fast on a long, dense flow', () => {

@@ -3,7 +3,7 @@ import { Arrow, Circle, Group, Layer, Line, Rect, Stage, Transformer } from 'rea
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
-import { describeItem, drawContext, linkPath } from '../render/describe';
+import { describeItem, drawContext, frameAt, linkPath } from '../render/describe';
 import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
@@ -266,7 +266,7 @@ export function EditorStage() {
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
                 {project.items.map((item) => {
-                  const resolved = resolveItem(item, time);
+                  const resolved = frameAt(item, time, ctx);
                   if (!resolved.visible) return null;
                   const { group, children, hitBox, hitPath } = describeItem(item, resolved, ctx);
                   return (

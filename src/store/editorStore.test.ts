@@ -3,6 +3,7 @@ import { beginGesture, createEditorStore, endGesture } from './editorStore';
 import { defaultProject } from '../model/defaults';
 import { resolveItem, REST } from '../engine/resolveItem';
 import { sceneToProject } from '../scene';
+import { newLoop } from '../engine/loop';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -362,5 +363,16 @@ describe('connecting', () => {
 
   it('connectToNew ignores an unknown source', () => {
     expect(fresh().getState().connectToNew({ item: 'nope' }, [0, 0])).toBeNull();
+  });
+});
+
+describe('loops', () => {
+  it('removing an item lets loops that started with it start on their own', () => {
+    const store = fresh();
+    const alarm = store.getState().addItem('rect');
+    const server = store.getState().addItem('rect');
+    store.getState().updateItem(server, { loop: { ...newLoop('shake'), start: { item: alarm, delay: 0.5 } } });
+    store.getState().removeItem(alarm);
+    expect(items(store).find((item) => item.id === server)!.loop!.start).toEqual({ delay: 0.5 });
   });
 });

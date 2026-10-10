@@ -28,6 +28,14 @@ function random(seed: number): () => number {
   };
 }
 
+/** When dots leave the start (seconds after the flow started), without end. */
+function* departures(length: number, flow: Flow, seed: string, radius: number): Generator<number> {
+  const mean = length / flow.speed / flow.dots;
+  const minGap = (2.5 * radius) / flow.speed;
+  const next = random(hash(seed));
+  for (let left = 0; ; left += Math.max(minGap, Math.min(-Math.log(1 - next()) * mean, 3 * mean))) yield left;
+}
+
 /**
  * The dots of a flow `time` seconds after it started, along `path`: uneven but repeatable traffic.
  * Gaps between dots are exponential (clusters and lulls) around the mean that keeps about `flow.dots`
@@ -37,16 +45,28 @@ export function flowDots(path: Point[], flow: Flow, time: number, seed: string, 
   if (time < 0 || path.length < 2 || flow.dots <= 0 || flow.speed <= 0) return [];
   const length = pathLength(path);
   if (length < 1) return [];
-  const mean = length / flow.speed / flow.dots;
-  const minGap = (2.5 * radius) / flow.speed;
   const fade = Math.min(40, length * 0.15);
-  const next = random(hash(seed));
   const dots: FlowDot[] = [];
-  for (let left = 0; left <= time; left += Math.max(minGap, Math.min(-Math.log(1 - next()) * mean, 3 * mean))) {
+  for (const left of departures(length, flow, seed, radius)) {
+    if (left > time) break;
     const distance = (time - left) * flow.speed;
     if (distance > length) continue;
     const opacity = clamp(distance / fade, 0, 1) * clamp((length - distance) / fade, 0, 1);
     dots.push({ point: pointAlong(path, distance / length), opacity });
   }
   return dots;
+}
+
+/** When dots reach the end of `path` (seconds after the flow started), up to `until`. */
+export function flowArrivals(path: Point[], flow: Flow, seed: string, radius: number, until: number): number[] {
+  if (path.length < 2 || flow.dots <= 0 || flow.speed <= 0) return [];
+  const length = pathLength(path);
+  if (length < 1) return [];
+  const travel = length / flow.speed;
+  const out: number[] = [];
+  for (const left of departures(length, flow, seed, radius)) {
+    if (left + travel > until) break;
+    out.push(left + travel);
+  }
+  return out;
 }

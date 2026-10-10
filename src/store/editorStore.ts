@@ -161,7 +161,10 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           removeItem: (id) => {
             const { project, selectedId } = get();
             // Lines and arrows connected to the removed item go with it.
-            const items = project.items.filter((item) => item.id !== id && !linksTo(item, id));
+            // Loops that started with it start on their own instead.
+            const items = project.items
+              .filter((item) => item.id !== id && !linksTo(item, id))
+              .map((item) => (item.loop?.start.item === id ? { ...item, loop: { ...item.loop, start: { delay: item.loop.start.delay } } } : item));
             commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
           },
 
