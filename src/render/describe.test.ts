@@ -224,8 +224,28 @@ describe('describeItem meters', () => {
     for (const node of at(meter({ width: 6, height: 4 }), 10)) {
       expect(node.config.width as number).toBeGreaterThanOrEqual(0);
       expect(node.config.height as number).toBeGreaterThanOrEqual(0);
+      expect((node.config.x as number) + (node.config.width as number)).toBeLessThanOrEqual(6 + 1e-9);
+      expect((node.config.y as number) + (node.config.height as number)).toBeLessThanOrEqual(4 + 1e-9);
       if (node.config.cornerRadius !== undefined) expect(node.config.cornerRadius as number).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('shrinks the header to fit a short meter and still shows the bar inside it', () => {
+    const nodes = at(meter({ height: 50 }), 10);
+    expect(nodes.map((n) => n.kind)).toEqual(['Text', 'Text', 'Rect', 'Rect']);
+    expect(nodes[0].config.fontSize as number).toBeLessThan(28);
+    expect(nodes[0].config.fontSize as number).toBeGreaterThanOrEqual(8);
+    for (const node of nodes) expect((node.config.y as number) + (node.config.height as number)).toBeLessThanOrEqual(50 + 1e-9);
+    expect(nodes[3].config.height as number).toBeGreaterThan(0);
+  });
+
+  it('hides the header when there is no room, keeping the track inside the meter', () => {
+    const nodes = at(meter({ height: 20 }), 10);
+    expect(nodes.map((n) => n.kind)).toEqual(['Rect', 'Rect']);
+    expect(nodes[0].config).toMatchObject({ y: 0, height: 20 });
+    const tiny = at(meter({ height: 6 }), 10);
+    expect(tiny[0].config).toMatchObject({ y: 0, height: 6 });
+    expect(tiny[1].config.height as number).toBeGreaterThan(0);
   });
 });
 

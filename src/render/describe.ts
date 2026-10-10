@@ -216,6 +216,9 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
 
 const METER_GAP = 12;
 const METER_INSET = 4;
+/** The track keeps at least this height while the header shows; the header row never shrinks below 10 px. */
+const METER_MIN_TRACK = 8;
+const METER_MIN_ROW = 10;
 
 /** Label and live percentage on top, then a capsule track with the bar filling it (from the bottom when tall). */
 function meterNodes(item: Item, r: Resolved): NodeDesc[] {
@@ -225,35 +228,53 @@ function meterNodes(item: Item, r: Resolved): NodeDesc[] {
   const h = Math.max(0, item.height);
   const value = clamp(levelAt(meter.level, settledTime(item, r), settledLength(item)), 0, 100);
   const label = item.text?.content ? item.text : undefined;
-  const fontSize = item.text?.fontSize ?? METER_LABEL_SIZE;
   const color = item.text?.color ?? PALETTE.text;
-  const row = fontSize * 1.25;
   const vertical = h > w;
-  const text = (content: string, y: number, align: 'left' | 'right' | 'center', weight: number): NodeDesc => ({
-    kind: 'Text',
-    config: { x: 0, y, width: w, height: row, text: content, fontSize, fontFamily: FONT_FAMILY, fontStyle: String(weight), fill: color, align, verticalAlign: 'middle', wrap: 'none' },
-  });
+  const lines = [
+    ...(label ? [{ text: label.content, weight: label.fontWeight }] : []),
+    ...(meter.percent ? [{ text: `${Math.round(value)}%`, weight: 600 }] : []),
+  ];
+  // Header rows (stacked when tall, one shared row when wide) shrink to leave room for the track, or go.
+  let rows = vertical ? lines.length : Math.min(1, lines.length);
+  let row = (item.text?.fontSize ?? METER_LABEL_SIZE) * 1.25;
+  if (rows) row = Math.min(row, (h - METER_GAP - METER_MIN_TRACK) / rows);
+  if (row < METER_MIN_ROW) rows = 0;
+  const fontSize = row / 1.25;
   const nodes: NodeDesc[] = [];
-  let rows = 0;
-  if (vertical) {
-    if (label) nodes.push(text(label.content, row * rows++, 'center', label.fontWeight));
-    if (meter.percent) nodes.push(text(`${Math.round(value)}%`, row * rows++, 'center', 600));
-  } else {
-    if (label) nodes.push(text(label.content, 0, 'left', label.fontWeight));
-    if (meter.percent) nodes.push(text(`${Math.round(value)}%`, 0, 'right', 600));
-    rows = label || meter.percent ? 1 : 0;
+  if (rows) {
+    lines.forEach((line, i) => {
+      const align = vertical ? 'center' : i === lines.length - 1 && meter.percent ? 'right' : 'left';
+      nodes.push({
+        kind: 'Text',
+        config: {
+          x: 0,
+          y: vertical ? i * row : 0,
+          width: w,
+          height: row,
+          text: line.text,
+          fontSize,
+          fontFamily: FONT_FAMILY,
+          fontStyle: String(line.weight),
+          fill: color,
+          align,
+          verticalAlign: 'middle',
+          wrap: 'none',
+        },
+      });
+    });
   }
   const trackY = rows ? rows * row + METER_GAP : 0;
-  const trackH = Math.max(8, h - trackY);
+  const trackH = Math.max(0, h - trackY);
   const { fill, stroke, strokeWidth } = item.style;
   nodes.push({ kind: 'Rect', config: { x: 0, y: trackY, width: w, height: trackH, fill, stroke, strokeWidth, cornerRadius: Math.min(w, trackH) / 2 } });
-  const innerW = Math.max(0, w - 2 * METER_INSET);
-  const innerH = Math.max(0, trackH - 2 * METER_INSET);
+  const inset = Math.min(METER_INSET, trackH / 4, w / 4);
+  const innerW = Math.max(0, w - 2 * inset);
+  const innerH = Math.max(0, trackH - 2 * inset);
   const length = ((vertical ? innerH : innerW) * value) / 100;
   if (length >= 0.5) {
     const bar = vertical
-      ? { x: METER_INSET, y: trackY + METER_INSET + innerH - length, width: innerW, height: length }
-      : { x: METER_INSET, y: trackY + METER_INSET, width: length, height: innerH };
+      ? { x: inset, y: trackY + inset + innerH - length, width: innerW, height: length }
+      : { x: inset, y: trackY + inset, width: length, height: innerH };
     nodes.push({ kind: 'Rect', config: { ...bar, fill: meter.warn ? warnColor(value) : meter.color, cornerRadius: Math.min(bar.width, bar.height) / 2 } });
   }
   return nodes;
