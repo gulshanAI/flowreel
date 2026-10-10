@@ -24,7 +24,7 @@ export function transformPatch(item: Item, r: Resolved, node: NodeTransform): Pa
   const sy = node.scaleY / r.scale;
   const cx = node.x - r.dx;
   const cy = node.y - r.dy;
-  const rotation = round2(node.rotation);
+  const rotation = round2(node.rotation - r.rotation);
   if (item.type === 'text' && item.text) {
     // Text boxes are sized by their content, so resizing scales the type instead; the store re-fits the box.
     const text = {

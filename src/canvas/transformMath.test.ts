@@ -11,6 +11,11 @@ const make = (type: ItemType, over: Partial<Item> = {}): Item => ({
 });
 
 describe('dragPatch', () => {
+  it('removes a loop offset when dragged mid-shake', () => {
+    const rect = make('rect', { width: 100, height: 50 });
+    expect(dragPatch(rect, { ...REST, dx: -8, dy: -30 }, 292, 170)).toEqual({ x: 250, y: 175 });
+  });
+
   it('turns the dropped group center into the rest top-left', () => {
     const rect = make('rect', { width: 100, height: 50 });
     expect(dragPatch(rect, REST, 300, 200)).toEqual({ x: 250, y: 175 });
@@ -23,6 +28,18 @@ describe('dragPatch', () => {
 });
 
 describe('transformPatch', () => {
+  it('never saves a loop: removes its scale, offset and spin', () => {
+    const rect = make('rect', { width: 100, height: 50, rotation: 10 });
+    const mid = { ...REST, scale: 1.1, dx: 12, rotation: 90 };
+    expect(transformPatch(rect, mid, { x: 312, y: 200, scaleX: 1.1, scaleY: 1.1, rotation: 100 })).toEqual({
+      x: 250,
+      y: 175,
+      width: 100,
+      height: 50,
+      rotation: 10,
+    });
+  });
+
   it('resizes around the center', () => {
     const rect = make('rect', { width: 100, height: 50 });
     expect(transformPatch(rect, REST, { x: 300, y: 200, scaleX: 2, scaleY: 1, rotation: 0 })).toEqual({

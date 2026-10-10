@@ -77,6 +77,27 @@ export interface Meter {
   color: string;
 }
 
+export type LoopType = 'pulse' | 'ping' | 'shake' | 'blink' | 'bounce' | 'float' | 'spin';
+
+/** A continuous animation that repeats while the item is on screen. */
+export interface Loop {
+  type: LoopType;
+  /** Seconds one cycle takes. */
+  duration: number;
+  /** Seconds from one cycle's start to the next (rhythm only). */
+  every: number;
+  /** How many cycles; null = until the item leaves. */
+  repeat: number | null;
+  /** When it begins: `delay` seconds after the item appeared, or after `item` starts. */
+  start: { item?: string; delay: number };
+  /** Its own rhythm, or one cycle per flow dot that reaches the item. */
+  on: 'rhythm' | 'arrivals';
+  /** Scales the movement (1 = default). */
+  strength: number;
+  /** Ping ring colour. */
+  color: string;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -95,6 +116,8 @@ export interface Item {
   icon?: { name: string };
   /** Required for 'meter'. */
   meter?: Meter;
+  /** Placed items only. */
+  loop?: Loop;
   /** Lines and arrows: their ends and look (their box fields are unused). */
   link?: Link;
   start: number;

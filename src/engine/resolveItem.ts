@@ -18,10 +18,14 @@ export interface Resolved {
   drawProgress: number;
   /** Seconds since the item started (0 while hidden). */
   age: number;
+  /** Degrees added to the item's rotation. */
+  rotation: number;
+  /** Progress (0–1) of each ping ring drawn around the item. */
+  rings: number[];
 }
 
-export const HIDDEN: Resolved = { visible: false, dx: 0, dy: 0, scale: 1, opacity: 0, textProgress: 0, drawProgress: 0, age: 0 };
-export const REST: Resolved = { visible: true, dx: 0, dy: 0, scale: 1, opacity: 1, textProgress: 1, drawProgress: 1, age: 0 };
+export const HIDDEN: Resolved = { visible: false, dx: 0, dy: 0, scale: 1, opacity: 0, textProgress: 0, drawProgress: 0, age: 0, rotation: 0, rings: [] };
+export const REST: Resolved = { visible: true, dx: 0, dy: 0, scale: 1, opacity: 1, textProgress: 1, drawProgress: 1, age: 0, rotation: 0, rings: [] };
 
 /** Direction of travel for each slide. */
 const SLIDE_DIRECTION: Partial<Record<AnimType, [number, number]>> = {
