@@ -36,7 +36,8 @@ export function sameLoop(a?: Loop, b?: Loop): boolean {
   return (
     a.type === b.type &&
     near(a.duration, b.duration, 0.005) &&
-    near(a.every, b.every, 0.005) &&
+    // Loops that react to arriving dots don't use (or write) their spacing.
+    (a.on === 'arrivals' && b.on === 'arrivals' ? true : near(a.every, b.every, 0.005)) &&
     a.repeat === b.repeat &&
     a.start.item === b.start.item &&
     near(a.start.delay, b.start.delay, 0.005) &&

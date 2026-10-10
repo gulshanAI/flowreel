@@ -58,6 +58,16 @@ function normalizeItem(item: Item, duration: number): Item {
     opacity: clamp(item.opacity, 0, 1),
     animIn: { ...item.animIn, duration: Math.max(0, item.animIn.duration) },
     animOut: { ...item.animOut, duration: Math.max(0, item.animOut.duration) },
+    // Loop times in hundredths, like everything scene code writes.
+    ...(item.loop && {
+      loop: {
+        ...item.loop,
+        duration: round2(item.loop.duration),
+        every: round2(item.loop.every),
+        strength: round2(item.loop.strength),
+        start: { ...item.loop.start, delay: round2(item.loop.start.delay) },
+      },
+    }),
   };
   return next.type === 'text' ? fitTextBox(next) : next;
 }
@@ -161,10 +171,15 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           removeItem: (id) => {
             const { project, selectedId } = get();
             // Lines and arrows connected to the removed item go with it.
-            // Loops that started with it start on their own instead.
+            // Lines attached to it go too, and loops that started with any of them start on their own instead.
+            const removed = new Set(project.items.filter((item) => item.id === id || linksTo(item, id)).map((item) => item.id));
             const items = project.items
-              .filter((item) => item.id !== id && !linksTo(item, id))
-              .map((item) => (item.loop?.start.item === id ? { ...item, loop: { ...item.loop, start: { delay: item.loop.start.delay } } } : item));
+              .filter((item) => !removed.has(item.id))
+              .map((item) =>
+                item.loop?.start.item !== undefined && removed.has(item.loop.start.item)
+                  ? { ...item, loop: { ...item.loop, start: { delay: item.loop.start.delay } } }
+                  : item,
+              );
             commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
           },
 

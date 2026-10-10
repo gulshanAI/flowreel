@@ -375,4 +375,36 @@ describe('loops', () => {
     store.getState().removeItem(alarm);
     expect(items(store).find((item) => item.id === server)!.loop!.start).toEqual({ delay: 0.5 });
   });
+
+  it('removing an item also frees loops that started with the lines removed alongside it', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const b = store.getState().addItem('rect');
+    store.getState().connect({ item: a }, { item: b });
+    const line = items(store).find((item) => item.link)!.id;
+    const c = store.getState().addItem('rect');
+    store.getState().updateItem(c, { loop: { ...newLoop('pulse'), start: { item: line, delay: 0.5 } } });
+    store.getState().removeItem(a);
+    expect(items(store).find((item) => item.id === c)!.loop!.start).toEqual({ delay: 0.5 });
+  });
+
+  it('keeps the scene code (and its comments) when a loop switches to arriving dots', () => {
+    const store = fresh();
+    store.getState().applySceneText('# keep me\nitems:\n  - id: s # the server\n    box: s\n    loop: pulse\n    every: 3s\n');
+    const server = items(store)[0];
+    store.getState().updateItem(server.id, { loop: { ...server.loop!, on: 'arrivals' } });
+    const text = store.getState().sceneText;
+    expect(text).toContain('# keep me');
+    expect(text).toContain('# the server');
+    expect(text).toContain('on: arrivals');
+  });
+
+  it('rounds loop times to hundredths, so the scene code can hold them', () => {
+    const store = fresh();
+    store.getState().applySceneText('# keep me\nitems:\n  - id: s\n    box: s\n    loop: pulse\n');
+    const server = items(store)[0];
+    store.getState().updateItem(server.id, { loop: { ...server.loop!, duration: 0.375, start: { delay: 0.125 }, strength: 1.234 } });
+    expect(items(store)[0].loop).toMatchObject({ duration: 0.38, start: { delay: 0.13 }, strength: 1.23 });
+    expect(store.getState().sceneText).toContain('# keep me');
+  });
 });
