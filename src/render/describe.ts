@@ -38,6 +38,8 @@ export interface ItemDesc {
   hitBox: { x: number; y: number; width: number; height: number };
   /** Lines and arrows: the whole path, for a hit band along it. */
   hitPath?: number[];
+  /** Drawn just behind the item in a group with the same transform (ping rings), outside its selection and hit area. */
+  behind?: NodeDesc[];
 }
 
 export type IconLookup = (
@@ -336,14 +338,15 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
   };
   const children: NodeDesc[] = [];
   // Ping rings sit behind the item, growing out of its outline and fading.
+  const behind: NodeDesc[] = [];
   for (const p of r.rings) {
     const grow = 6 + 40 * (item.loop?.strength ?? 1) * ease('easeOut', p);
     const look = { stroke: item.loop?.color ?? PALETTE.accent, strokeWidth: 3, opacity: 0.9 * (1 - p) ** 2 };
     if (item.type === 'circle') {
-      children.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
+      behind.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
     } else {
       const corner = (item.type === 'rect' ? Math.min(cornerRadius, w / 2, h / 2) : 12) + grow;
-      children.push({ kind: 'Rect', config: { x: -grow, y: -grow, width: w + 2 * grow, height: h + 2 * grow, cornerRadius: corner, ...look } });
+      behind.push({ kind: 'Rect', config: { x: -grow, y: -grow, width: w + 2 * grow, height: h + 2 * grow, cornerRadius: corner, ...look } });
     }
   }
   const pushLabel = () => {
@@ -404,5 +407,5 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
       // Lines and arrows without a link (none after migration) draw nothing.
       break;
   }
-  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h } };
+  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind };
 }

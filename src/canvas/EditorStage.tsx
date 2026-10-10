@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { Arrow, Circle, Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
@@ -268,62 +268,70 @@ export function EditorStage() {
                 {project.items.map((item) => {
                   const resolved = frameAt(item, time, ctx);
                   if (!resolved.visible) return null;
-                  const { group, children, hitBox, hitPath } = describeItem(item, resolved, ctx);
+                  const { group, children, hitBox, hitPath, behind } = describeItem(item, resolved, ctx);
                   return (
-                    <Group
-                      key={item.id}
-                      {...group}
-                      ref={(node) => {
-                        if (node) groupRefs.current.set(item.id, node);
-                        else groupRefs.current.delete(item.id);
-                      }}
-                      draggable={!item.link || ('point' in item.link.from && 'point' in item.link.to)}
-                      onMouseDown={() => select(item.id)}
-                      onDblClick={() => {
-                        if (item.link) openLabelEditor(item);
-                      }}
-                      onDragStart={() => {
-                        setPlaying(false);
-                        setHoverId(null);
-                        select(item.id);
-                      }}
-                      onDragMove={(event) => {
-                        if (item.link) return;
-                        const { x, y } = dragPatch(item, resolved, event.target.x(), event.target.y());
-                        setMoving({ id: item.id, x: x!, y: y! });
-                      }}
-                      onDragEnd={(event) => {
-                        setMoving(null);
-                        if (item.link) {
-                          updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
-                          return;
-                        }
-                        updateItem(item.id, dragPatch(item, resolved, event.target.x(), event.target.y()));
-                      }}
-                      onTransformEnd={(event) => {
-                        const node = event.target;
-                        const patch = transformPatch(item, resolved, {
-                          x: node.x(),
-                          y: node.y(),
-                          scaleX: node.scaleX(),
-                          scaleY: node.scaleY(),
-                          rotation: node.rotation(),
-                        });
-                        // react-konva only re-applies props that changed; scale props didn't, so reset by hand.
-                        node.scaleX(resolved.scale);
-                        node.scaleY(resolved.scale);
-                        updateItem(item.id, patch);
-                      }}
-                    >
-                      {hitPath ? (
-                        <Line points={hitPath} stroke="transparent" strokeWidth={1} hitStrokeWidth={px(HIT_BAND)} />
-                      ) : (
-                        <Rect {...hitBox} fill="transparent" />
+                    <Fragment key={item.id}>
+                      {behind && behind.length > 0 && (
+                        <Group {...group} listening={false}>
+                          {behind.map((child, index) => (
+                            <NodeView key={index} desc={child} />
+                          ))}
+                        </Group>
                       )}
-                      {children.map((child, index) => (
-                        <NodeView key={index} desc={child} />
-                      ))}
-                    </Group>
+                      <Group
+                        {...group}
+                        ref={(node) => {
+                          if (node) groupRefs.current.set(item.id, node);
+                          else groupRefs.current.delete(item.id);
+                        }}
+                        draggable={!item.link || ('point' in item.link.from && 'point' in item.link.to)}
+                        onMouseDown={() => select(item.id)}
+                        onDblClick={() => {
+                          if (item.link) openLabelEditor(item);
+                        }}
+                        onDragStart={() => {
+                          setPlaying(false);
+                          setHoverId(null);
+                          select(item.id);
+                        }}
+                        onDragMove={(event) => {
+                          if (item.link) return;
+                          const { x, y } = dragPatch(item, resolved, event.target.x(), event.target.y());
+                          setMoving({ id: item.id, x: x!, y: y! });
+                        }}
+                        onDragEnd={(event) => {
+                          setMoving(null);
+                          if (item.link) {
+                            updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
+                            return;
+                          }
+                          updateItem(item.id, dragPatch(item, resolved, event.target.x(), event.target.y()));
+                        }}
+                        onTransformEnd={(event) => {
+                          const node = event.target;
+                          const patch = transformPatch(item, resolved, {
+                            x: node.x(),
+                            y: node.y(),
+                            scaleX: node.scaleX(),
+                            scaleY: node.scaleY(),
+                            rotation: node.rotation(),
+                          });
+                          // react-konva only re-applies props that changed; scale props didn't, so reset by hand.
+                          node.scaleX(resolved.scale);
+                          node.scaleY(resolved.scale);
+                          updateItem(item.id, patch);
+                        }}
+                      >
+                        {hitPath ? (
+                          <Line points={hitPath} stroke="transparent" strokeWidth={1} hitStrokeWidth={px(HIT_BAND)} />
+                        ) : (
+                          <Rect {...hitBox} fill="transparent" />
+                        )}
+                        {children.map((child, index) => (
+                          <NodeView key={index} desc={child} />
+                        ))}
+                      </Group>
+                    </Fragment>
                   );
                 })}
               </Group>

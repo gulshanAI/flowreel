@@ -266,20 +266,23 @@ describe('drawContext', () => {
 describe('describeItem loops', () => {
   const pinged = (type: 'rect' | 'circle' | 'text') => make(type, { width: 100, height: 50, loop: { ...newLoop('ping'), color: '#38bdf8' } });
 
-  it('draws ping rings behind the item, growing and fading', () => {
-    const nodes = describeItem(pinged('rect'), { ...REST, rings: [0, 0.5] }, ctx()).children;
-    expect(nodes[0]).toMatchObject({ kind: 'Rect', config: { x: -6, y: -6, width: 112, height: 62, stroke: '#38bdf8', strokeWidth: 3, opacity: 0.9, cornerRadius: 22 } });
+  it('draws ping rings behind the item, growing and fading, apart from the item itself', () => {
+    const desc = describeItem(pinged('rect'), { ...REST, rings: [0, 0.5] }, ctx());
+    const rings = desc.behind!;
+    expect(rings[0]).toMatchObject({ kind: 'Rect', config: { x: -6, y: -6, width: 112, height: 62, stroke: '#38bdf8', strokeWidth: 3, opacity: 0.9, cornerRadius: 22 } });
     const g = 6 + 40 * (1 - Math.pow(0.5, 3));
-    expect(nodes[1].config.x).toBeCloseTo(-g);
-    expect(nodes[1].config.width).toBeCloseTo(100 + 2 * g);
-    expect(nodes[1].config.opacity).toBeCloseTo(0.9 * 0.25);
-    expect(nodes[1].config.fill).toBeUndefined();
-    expect(nodes[2].kind).toBe('Rect');
+    expect(rings[1].config.x).toBeCloseTo(-g);
+    expect(rings[1].config.width).toBeCloseTo(100 + 2 * g);
+    expect(rings[1].config.opacity).toBeCloseTo(0.9 * 0.25);
+    expect(rings[1].config.fill).toBeUndefined();
+    // The item's own nodes (and so its selection box) stay its own size.
+    expect(desc.children.map((n) => n.kind)).toEqual(['Rect']);
+    expect(describeItem(pinged('rect'), REST, ctx()).behind).toEqual([]);
   });
 
   it('rings circles with ellipses and other items with rounded rects', () => {
-    expect(describeItem(pinged('circle'), { ...REST, rings: [0] }, ctx()).children[0]).toMatchObject({ kind: 'Ellipse', config: { radiusX: 56, radiusY: 31 } });
-    expect(describeItem(pinged('text'), { ...REST, rings: [0] }, ctx()).children[0].config.cornerRadius).toBe(18);
+    expect(describeItem(pinged('circle'), { ...REST, rings: [0] }, ctx()).behind![0]).toMatchObject({ kind: 'Ellipse', config: { radiusX: 56, radiusY: 31 } });
+    expect(describeItem(pinged('text'), { ...REST, rings: [0] }, ctx()).behind![0].config.cornerRadius).toBe(18);
   });
 
   it('adds the loop rotation to the item rotation', () => {

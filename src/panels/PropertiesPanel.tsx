@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Meter, Route, Side, TextProps } from '../model/types';
+import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Loop, LoopType, Meter, Route, Side, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
 import { defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
 import { levelText, parseLevel, smoothLevel, toSmooth, toSteps } from '../model/meter';
 import { settledLength } from '../engine/resolveItem';
+import { LOOP_TYPES, newLoop } from '../engine/loop';
 import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
@@ -170,6 +171,8 @@ function ItemProperties({ item }: { item: Item }) {
           {item.text && <TextFields text={item.text} onChange={setText} />}
         </Section>
       )}
+
+      {!isLine && <LoopSection item={item} update={update} />}
 
       <Section title="Timing">
         <div className="grid2">
@@ -451,6 +454,67 @@ function MeterSection({ item, update }: { item: Item; update: (patch: Partial<It
         <input type="checkbox" checked={meter.percent} onChange={(e) => setMeter({ percent: e.target.checked })} />
         Show %
       </label>
+    </Section>
+  );
+}
+
+const LOOP_OPTIONS: { value: LoopType | ''; label: string }[] = [
+  { value: '', label: 'None' },
+  ...LOOP_TYPES.map((type) => ({ value: type, label: type[0].toUpperCase() + type.slice(1) })),
+];
+
+const TRIGGER_OPTIONS: { value: Loop['on']; label: string }[] = [
+  { value: 'rhythm', label: 'Rhythm' },
+  { value: 'arrivals', label: 'Arriving dots' },
+];
+
+function LoopSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const project = useEditor((s) => s.project);
+  const loop = item.loop;
+  const setLoop = (patch: Partial<Loop>) => update({ loop: { ...loop!, ...patch } });
+  const startOptions = [
+    { value: '', label: 'When it appears' },
+    ...project.items.filter((other) => other.id !== item.id).map((other) => ({ value: other.id, label: `When ${other.name} appears` })),
+  ];
+  // A new type brings its own length and spacing; the rest of the settings carry over.
+  const setType = (type: LoopType | '') => {
+    if (!type) update({ loop: undefined });
+    else update({ loop: { ...newLoop(type), ...(loop && { repeat: loop.repeat, start: loop.start, on: loop.on, strength: loop.strength, color: loop.color }) } });
+  };
+  return (
+    <Section title="Loop">
+      <SelectField label="Loop" value={loop?.type ?? ''} options={LOOP_OPTIONS} onChange={setType} />
+      {loop && (
+        <>
+          <div className="grid2">
+            <NumberField
+              label="Length"
+              value={loop.duration}
+              min={0.05}
+              step={0.1}
+              suffix="s"
+              onChange={(duration) => setLoop({ duration, every: Math.max(loop.every, duration) })}
+            />
+            {loop.on === 'rhythm' && (
+              <NumberField label="Every" value={loop.every} min={loop.duration} step={0.1} suffix="s" onChange={(every) => setLoop({ every: Math.max(every, loop.duration) })} />
+            )}
+            <NumberField label="Repeat" value={loop.repeat ?? 0} min={0} onChange={(n) => setLoop({ repeat: n >= 1 ? Math.round(n) : null })} />
+            <SelectField label="Trigger" value={loop.on} options={TRIGGER_OPTIONS} onChange={(on) => setLoop({ on })} />
+          </div>
+          <SelectField
+            label="Start"
+            value={loop.start.item ?? ''}
+            options={startOptions}
+            onChange={(id) => setLoop({ start: id ? { item: id, delay: loop.start.delay } : { delay: loop.start.delay } })}
+          />
+          <div className="grid2">
+            <NumberField label="Delay" value={loop.start.delay} min={0} step={0.1} suffix="s" onChange={(delay) => setLoop({ start: { ...loop.start, delay } })} />
+            <NumberField label="Strength" value={loop.strength} min={0.1} max={5} step={0.1} onChange={(strength) => setLoop({ strength })} />
+            {loop.type === 'ping' && <ColorField label="Ring" value={loop.color} onChange={(color) => setLoop({ color })} />}
+          </div>
+          <p className="hint">Repeat 0 = forever. Arriving dots: one cycle per flow dot that reaches this item.</p>
+        </>
+      )}
     </Section>
   );
 }

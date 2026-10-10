@@ -21,7 +21,12 @@ export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number
   for (const item of project.items) {
     const resolved = frameAt(item, t, ctx);
     if (!resolved.visible) continue;
-    const { group, children } = describeItem(item, resolved, ctx);
+    const { group, children, behind } = describeItem(item, resolved, ctx);
+    if (behind?.length) {
+      const back = new Konva.Group(group);
+      for (const child of behind) back.add(createNode(child));
+      layer.add(back);
+    }
     const node = new Konva.Group(group);
     for (const child of children) node.add(createNode(child));
     layer.add(node);
