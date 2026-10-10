@@ -1,4 +1,4 @@
-import { isMap, isNode, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
+import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { Item, Project } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { pointsFromBox } from '../model/lineGeometry';
@@ -39,8 +39,18 @@ type Remover = (keys: readonly string[]) => void;
  * Falls back to freshly generated code when the current code is invalid or can't be made to match.
  */
 export function patchScene(text: string, project: Project, measure?: MeasureText): string {
+  try {
+    return patch(text, project, measure);
+  } catch {
+    // Documents the patcher can't edit safely (e.g. YAML anchors and aliases) get fresh code.
+    return serializeProject(project);
+  }
+}
+
+function patch(text: string, project: Project, measure?: MeasureText): string {
   const { doc } = parseYaml(text);
   if (doc.errors.length || !isMap(doc.contents)) return serializeProject(project);
+  if (doc.contents.flow) toBlockStyle(doc.contents);
   const current = readScene(doc.toJS());
   if (current.problems.length) return serializeProject(project);
   let touched = restructure(doc, assignIds(current.scene.items), project);
@@ -68,6 +78,22 @@ export function patchScene(text: string, project: Project, measure?: MeasureText
     touched = true;
   }
   return serializeProject(project);
+}
+
+/** JSON input is all flow collections and quoted strings; turn it into block YAML before patching re-prints it. */
+function toBlockStyle(node: unknown): void {
+  if (isScalar(node)) {
+    if (node.type === 'QUOTE_DOUBLE') node.type = undefined;
+  } else if (isMap(node)) {
+    node.flow = false;
+    node.items.forEach((pair) => {
+      toBlockStyle(pair.key);
+      toBlockStyle(pair.value);
+    });
+  } else if (isSeq(node)) {
+    node.items.forEach(toBlockStyle);
+    node.flow = node.items.every((child) => isScalar(child) || (isSeq(child) && child.flow === true));
+  }
 }
 
 /** Sets a value, keeping a comment that followed the old value on its line. */

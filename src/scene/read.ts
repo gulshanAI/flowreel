@@ -318,9 +318,8 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
 function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): void {
   switch (item.kind) {
     case 'text': {
-      const content = r.text(value, path);
-      if (content !== undefined && !content.trim()) r.fail(path, "text can't be empty");
-      item.label = content;
+      // Empty text is allowed: the editor creates it whenever a text field is cleared.
+      item.label = r.text(value, path);
       break;
     }
     case 'box':

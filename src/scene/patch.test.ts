@@ -143,4 +143,29 @@ describe('patchScene', () => {
     const project = load(SCENE);
     expect(patchScene('items: [', project, measure)).toBe(serializeProject(project));
   });
+
+  it('falls back to fresh code instead of throwing on YAML anchors and aliases', () => {
+    const anchored = 'items:\n  - id: a\n    box: A\n    fill: &accent "#f5a524"\n    at: [300, 900]\n  - id: b\n    box: B\n    fill: *accent\n    at: [700, 900]\n';
+    const recolored = edit(load(anchored), 'a', (item) => ({ ...item, style: { ...item.style, fill: '#ff0000' } }));
+    expect(sameProject(load(patchScene(anchored, recolored, measure)), recolored)).toBe(true);
+
+    const aliasedItem = 'items:\n  - &x\n    box: A\n    at: [300, 900]\n  - *x\n';
+    const project = load(aliasedItem);
+    const box = createItem('rect', { center: { x: 540, y: 1500 }, time: 0, projectDuration: 10, existing: project.items, measure });
+    const withBox = { ...project, items: [...project.items, box] };
+    expect(sameProject(load(patchScene(aliasedItem, withBox, measure)), withBox)).toBe(true);
+  });
+
+  it('turns JSON input into readable block YAML when it patches it', () => {
+    const json = JSON.stringify(
+      { version: 1, items: [{ id: 'a', box: 'A', at: [300, 900] }, { id: 'b', text: 'B', below: 'a', fill: undefined }] },
+      null,
+      2,
+    );
+    const out = patched(edit(load(json), 'a', (item) => moved(item, 10, 0)), json);
+    expect(out).not.toContain('{');
+    expect(out).toContain('\n  - id: a\n    box: A\n');
+    expect(out.split('\n').length).toBeGreaterThan(8);
+  });
 });
+

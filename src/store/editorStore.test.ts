@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { beginGesture, createEditorStore, endGesture } from './editorStore';
 import { defaultProject } from '../model/defaults';
 import { resolveItem, REST } from '../engine/resolveItem';
+import { sceneToProject } from '../scene';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -284,6 +285,22 @@ describe('scene code', () => {
     endGesture(store);
     store.temporal.getState().undo();
     expect(store.getState().sceneText).toBe(original);
+  });
+
+  it('keeps the code valid, with its comments, when a text is cleared', () => {
+    const store = fresh();
+    store.getState().applySceneText('# keep\nitems:\n  - id: title\n    text: Hello\n    at: [540, 300]\n  - id: sub\n    text: world\n    below: title\n');
+    const title = items(store)[0];
+    store.getState().updateItem('title', { text: { ...title.text!, content: '' } });
+    expect(store.getState().sceneText).toContain('# keep');
+    expect(sceneToProject(store.getState().sceneText).project).not.toBeNull();
+  });
+
+  it('accepts code pasted with its Markdown code fence', () => {
+    const store = fresh();
+    store.getState().applySceneText('```yaml\nitems:\n  - id: a\n    box: A\n```\n');
+    expect(items(store).map((item) => item.id)).toEqual(['a']);
+    expect(store.getState().sceneText).toBe('items:\n  - id: a\n    box: A\n');
   });
 });
 

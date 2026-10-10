@@ -25,8 +25,14 @@ function located(lineCounter: LineCounter, from: number, to: number, message: st
   return { message, from, to: Math.max(to, from), line: Math.max(1, line), col: Math.max(1, col) };
 }
 
+const UNQUOTED_COLON = /Nested mappings are not allowed in compact mappings|Implicit map keys need to be followed by map values/;
+
 export function syntaxProblems({ doc, lineCounter }: ParsedYaml): Located[] {
-  return doc.errors.map((error) => located(lineCounter, error.pos[0], error.pos[1], error.message.split('\n')[0]));
+  return doc.errors.map((error) => {
+    const message = error.message.split('\n')[0];
+    const hint = UNQUOTED_COLON.test(message) ? '; put text that contains ": " in quotes, like text: "Step 1: hash the key"' : '';
+    return located(lineCounter, error.pos[0], error.pos[1], message + hint);
+  });
 }
 
 /** Places a problem at the node its path points to, or the nearest parent node that exists. */

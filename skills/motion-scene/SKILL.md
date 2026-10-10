@@ -114,6 +114,10 @@ Every entry under `items` has exactly one **kind** key:
 Colors are `"#rgb"`, `"#rrggbb"` or `none`. Always quote hex colors in YAML: an unquoted `#` starts
 a comment.
 
+Quote text that contains `: ` or ` #`, or that starts with one of `- [ { * & ! | > ' " % @`:
+`text: "Step 1: hash the key"`, `text: "Top #1 database"`. Without quotes, `: ` breaks the line and
+` #` silently cuts the text short.
+
 ## Timing
 
 - `time: 0.5 - 3` means visible from 0.5 s until 3 s. `time: 0.5` (or `"0.5 -"`) means from 0.5 s
@@ -151,7 +155,8 @@ changes this for every item that doesn't set its own (where the type fits the it
 
 ## Rules for writing good scenes
 
-1. Output only the YAML scene, in one code block. Every id you refer to must exist.
+1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
+   contains `: ` or ` #`.
 2. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
 3. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
 4. Tell the story in beats: chain items with `after:` so they appear one after another. In-animations

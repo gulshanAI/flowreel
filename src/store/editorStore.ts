@@ -8,7 +8,7 @@ import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
-import { sceneToProject } from '../scene';
+import { sceneToProject, stripCodeFence } from '../scene';
 import { patchScene } from '../scene/patch';
 import { serializeProject } from '../scene/serialize';
 
@@ -153,7 +153,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             set({ project, sceneText: serializeProject(project), selectedId: null, time: 0, playing: false });
           },
 
-          applySceneText: (text) => {
+          applySceneText: (raw) => {
+            const text = stripCodeFence(raw);
             const { project } = sceneToProject(text);
             if (!project) {
               set({ sceneText: text });

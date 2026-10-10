@@ -242,4 +242,9 @@ describe('sceneToProject', () => {
   it('locates check problems at their line', () => {
     expect(load('items:\n  - text: Hi\n    colour: "#fff"\n').problems[0]).toMatchObject({ line: 3 });
   });
+
+  it('explains text with an unquoted colon', () => {
+    expect(load('items:\n  - text: Relational: SQL\n').problems[0].message).toContain('in quotes');
+  });
 });
+

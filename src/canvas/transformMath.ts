@@ -1,6 +1,6 @@
 import type { Item } from '../model/types';
 import type { Resolved } from '../engine/resolveItem';
-import { round2 } from '../model/math';
+import { clamp, round2 } from '../model/math';
 
 export interface NodeTransform {
   x: number;
@@ -29,8 +29,9 @@ export function transformPatch(item: Item, r: Resolved, node: NodeTransform): Pa
     // Text boxes are sized by their content, so resizing scales the type instead; the store re-fits the box.
     const text = {
       ...item.text,
-      fontSize: Math.max(8, Math.round(item.text.fontSize * sy)),
-      pill: { ...item.text.pill, padding: Math.round(item.text.pill.padding * sy) },
+      // Kept within what scene code accepts (fontSize 8–400, pillPadding ≤ 200).
+      fontSize: clamp(Math.round(item.text.fontSize * sy), 8, 400),
+      pill: { ...item.text.pill, padding: Math.min(200, Math.round(item.text.pill.padding * sy)) },
     };
     return { text, rotation, x: round2(cx - item.width / 2), y: round2(cy - item.height / 2) };
   }

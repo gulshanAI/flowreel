@@ -6,6 +6,14 @@ import { resolveScene } from './resolve';
 
 export type { Located } from './parse';
 
+const FENCED = /^\s*```[\w-]*[ \t]*\n([\s\S]*?)\n?```\s*$/;
+
+/** AI answers wrap scenes in a Markdown code block; accept the block when it is pasted whole. */
+export function stripCodeFence(text: string): string {
+  const match = FENCED.exec(text);
+  return match ? `${match[1]}\n` : text;
+}
+
 /** Scene code → project, or the problems (placed in the text) that stop it from being one. */
 export function sceneToProject(text: string, measure?: MeasureText): { project: Project | null; problems: Located[] } {
   const parsed = parseYaml(text);

@@ -51,4 +51,12 @@ describe('transformPatch', () => {
     expect(patch.x! + text.width / 2).toBeCloseTo(500);
     expect(patch.y! + text.height / 2).toBeCloseTo(400);
   });
+
+  it('caps scaled text at the limits scene code accepts', () => {
+    const base = make('text');
+    const text = make('text', { text: { ...base.text!, pill: { enabled: true, color: '#333333', padding: 40 } } });
+    const patch = transformPatch(text, REST, { x: 500, y: 400, scaleX: 10, scaleY: 10, rotation: 0 });
+    expect(patch.text).toMatchObject({ fontSize: 400, pill: { padding: 200 } });
+  });
 });
+
