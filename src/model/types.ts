@@ -13,6 +13,9 @@ export type AnimType =
 
 export type Easing = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'back';
 
+export type Point = [number, number];
+export type Side = 'top' | 'right' | 'bottom' | 'left';
+
 export interface Anim {
   type: AnimType;
   duration: number;
@@ -37,7 +40,7 @@ export interface ItemStyle {
   cornerRadius: number;
 }
 
-export type Route = 'straight' | 'elbow';
+export type Route = 'elbow' | 'curve' | 'straight';
 
 export interface Connection {
   from: string;

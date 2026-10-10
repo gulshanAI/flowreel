@@ -1,7 +1,7 @@
-import type { Item } from './types';
+import type { Item, Point } from './types';
 import { round2 } from './math';
 
-export type Point = [number, number];
+export type { Point };
 
 /** Height of a free line's box: the line runs through its middle. */
 export const LINE_BOX_HEIGHT = 24;
