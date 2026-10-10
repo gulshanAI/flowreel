@@ -38,6 +38,8 @@ items:
     at: [540, 1000]
     after: u3
     in: pop 0.5s back
+    loop: pulse          # pops each time a request arrives
+    on: arrivals
   - arrow: u1 -> server.left
     flow: 5
     with: server
@@ -60,6 +62,9 @@ items:
     warn: true
     with: server
     delay: 0.4
+    loop: shake          # shakes when the server is overloaded
+    start: overloaded
+    repeat: 4
   - id: overloaded
     text: overloaded
     fontSize: 44

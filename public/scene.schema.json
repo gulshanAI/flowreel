@@ -375,6 +375,93 @@
         }
       }
     },
+    "loop": {
+      "description": "A continuous animation that repeats while the item is on screen (see Loops in docs/scene-format.md).",
+      "properties": {
+        "loop": {
+          "description": "pulse, ping, shake, blink, bounce, float or spin, optionally with a cycle length: \"pulse 0.4s\".",
+          "type": "string",
+          "pattern": "^\\s*(pulse|ping|shake|blink|bounce|float|spin)(\\s+\\d*\\.?\\d+\\s*(s|ms)?)?\\s*$"
+        },
+        "every": {
+          "description": "Time from one cycle's start to the next (at least the cycle length).",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+            }
+          ]
+        },
+        "repeat": {
+          "description": "How many cycles, or forever (the default).",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "const": "forever"
+            }
+          ]
+        },
+        "start": {
+          "description": "A delay after the item appears (2s), or an item id, optionally with a delay (\"alarm 0.5s\").",
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_-]*(\\s+\\d*\\.?\\d+\\s*(s|ms)?)?\\s*$"
+            }
+          ]
+        },
+        "on": {
+          "description": "rhythm (default), or arrivals: one cycle per flow dot that reaches this item.",
+          "enum": [
+            "rhythm",
+            "arrivals"
+          ]
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "loopColor": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "dependentRequired": {
+        "every": [
+          "loop"
+        ],
+        "repeat": [
+          "loop"
+        ],
+        "start": [
+          "loop"
+        ],
+        "on": [
+          "loop"
+        ],
+        "strength": [
+          "loop"
+        ],
+        "loopColor": [
+          "loop"
+        ]
+      }
+    },
     "textItem": {
       "type": "object",
       "required": [
@@ -389,6 +476,9 @@
         },
         {
           "$ref": "#/$defs/label"
+        },
+        {
+          "$ref": "#/$defs/loop"
         }
       ],
       "properties": {
@@ -436,6 +526,9 @@
         },
         {
           "$ref": "#/$defs/label"
+        },
+        {
+          "$ref": "#/$defs/loop"
         }
       ],
       "properties": {
@@ -487,6 +580,9 @@
         },
         {
           "$ref": "#/$defs/label"
+        },
+        {
+          "$ref": "#/$defs/loop"
         }
       ],
       "properties": {
@@ -531,6 +627,9 @@
         },
         {
           "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/loop"
         }
       ],
       "properties": {
@@ -727,6 +826,9 @@
         },
         {
           "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/loop"
         }
       ],
       "properties": {

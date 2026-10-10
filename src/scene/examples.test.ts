@@ -35,6 +35,9 @@ describe('examples, guide and schema agree', () => {
     ['an unknown arrow side', { items: [{ arrow: 'a.middle -> b' }] }],
     ['a flow that is not a whole number', { items: [{ arrow: 'a -> b', flow: 2.5 }] }],
     ['a meter level above 100%', { items: [{ meter: 'RAM', level: '0% -> 120%' }] }],
+    ['an unknown loop', { items: [{ box: 'a', loop: 'wobble' }] }],
+    ['loop timing without a loop', { items: [{ box: 'a', every: '2s' }] }],
+    ['a loop on an arrow', { items: [{ arrow: 'a -> b', loop: 'pulse' }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
@@ -52,6 +55,14 @@ describe('examples, guide and schema agree', () => {
     const project = sceneToProject(traffic).project!;
     expect(project.items.filter((item) => item.link?.flow).length).toBeGreaterThanOrEqual(3);
     expect(project.items.some((item) => item.type === 'meter' && item.meter!.warn)).toBe(true);
+  });
+
+  it('reacts to arriving requests in the traffic example', () => {
+    const traffic = Object.entries(examples).find(([path]) => path.endsWith('traffic.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(traffic).project!;
+    const server = project.items.find((item) => item.id === 'server')!;
+    expect(server.loop).toMatchObject({ type: 'pulse', on: 'arrivals' });
+    expect(project.items.some((item) => item.loop?.type === 'shake' && item.loop.start.item === 'overloaded')).toBe(true);
   });
 
   it('gives the Claude skill a valid YAML header', () => {

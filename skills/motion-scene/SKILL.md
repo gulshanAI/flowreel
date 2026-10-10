@@ -212,6 +212,42 @@ Easings are `linear`, `easeIn`, `easeOut` (default), `easeInOut` and `back`. Eve
 out by default; lines and arrows `draw` in. A top-level `defaults:` block with `in:` and/or `out:`
 changes this for every item that doesn't set its own (where the type fits the item).
 
+## Loops
+
+A loop is a continuous animation that repeats while the item is on screen. Loops work on boxes,
+circles, text, icons and meters.
+
+```yaml
+- id: server
+  box: Server
+  loop: pulse           # pulse, ping, shake, blink, bounce, float or spin; optionally a length: pulse 0.4s
+  every: 1.2s           # one cycle every 1.2 s (each type has a default)
+  repeat: 3             # how many times; forever (the default) runs until the item leaves
+  start: 2s             # after it appears; or an item id: start: overloaded, or "overloaded 0.5s"
+  strength: 1.5         # bigger or smaller movement (0.1–5)
+- id: db
+  icon: database
+  loop: ping
+  on: arrivals          # one cycle each time a flow dot reaches it (instead of every)
+  loopColor: "#38bdf8"  # ping ring colour
+```
+
+| Loop | One cycle | Length / every |
+|---|---|---|
+| `pulse` | swells about 10% and settles | 0.5s / 1.2s |
+| `ping` | a ring grows out of the outline and fades | 1s / 1.5s |
+| `shake` | quick side-to-side jitter | 0.5s / 1.5s |
+| `blink` | dims almost out and back | 0.8s / 1.6s |
+| `bounce` | hops up and lands | 0.6s / 1.2s |
+| `float` | drifts gently up and down, seamlessly | 2.4s / 2.4s |
+| `spin` | one full turn, seamlessly | 1.6s / 1.6s |
+
+- `on: arrivals` makes the item react to traffic. Each dot on a flowing arrow that ends at it starts
+  a cycle. Under heavy traffic a pulse stays swollen and pings ripple. `repeat` then counts dots.
+- `start: overloaded` begins the loop when the item `overloaded` appears.
+- `every`, `repeat`, `start`, `on`, `strength` and `loopColor` only work together with `loop`. Lines
+  and arrows don't loop.
+
 ## Rules for writing good scenes
 
 1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
@@ -231,6 +267,8 @@ changes this for every item that doesn't set its own (where the type fits the it
    a short `label` saying what flows.
 10. Show traffic with `flow` on arrows (more dots = busier), and resources filling up with a `meter`;
     use `warn: true` when it should read as pressure.
+11. Make items react: `loop: pulse` with `on: arrivals` on whatever receives flowing arrows, `shake`
+    with `start: <alert id>` for trouble, and `spin` for loading icons.
 
 ## A second example
 
