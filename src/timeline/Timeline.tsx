@@ -13,6 +13,8 @@ import { formatTime, tickStep } from './formatTime';
 import { trackPointer } from './pointer';
 
 type BarMode = 'move' | 'start' | 'end';
+/** Finger movement, in pixels, still counted as a tap on a timeline row. */
+const ROW_TAP_SLOP = 6;
 
 /** `toolbar` off on a phone, where the time strip under the canvas has play and the time. */
 export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
@@ -37,6 +39,37 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     setPlaying(false);
     setTime(timeAt(event.clientX));
     trackPointer(event, (move) => setTime(timeAt(move.clientX)));
+  };
+
+  /** Rows by touch: a vertical swipe scrolls the list, so the playhead only follows a sideways swipe, or jumps on a tap. */
+  const startRowScrub = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'touch') {
+      startScrub(event);
+      return;
+    }
+    if (pps <= 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let decided = false;
+    let scrubbing = false;
+    trackPointer(
+      event,
+      (move) => {
+        const dx = move.clientX - startX;
+        const dy = move.clientY - startY;
+        if (!decided && Math.hypot(dx, dy) > ROW_TAP_SLOP) {
+          decided = true;
+          scrubbing = Math.abs(dx) > Math.abs(dy);
+          if (scrubbing) setPlaying(false);
+        }
+        if (scrubbing) setTime(timeAt(move.clientX));
+      },
+      (cancelled) => {
+        if (decided || cancelled) return;
+        setPlaying(false);
+        setTime(timeAt(startX));
+      },
+    );
   };
 
   const startBarDrag = (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => {
@@ -103,7 +136,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
             ))}
           </div>
           {rows.map((item) => (
-            <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startScrub}>
+            <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
               <TrackBar item={item} pps={pps} selected={item.id === selectedId} onPointerDown={startBarDrag} />
             </div>
           ))}

@@ -121,7 +121,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-body { display: grid; flex: 1; grid-template-columns: 180px minmax(0, 1fr); align-items: start; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .tl-labels { border-right: 1px solid var(--border); }
 .tl-ruler-spacer, .tl-ruler { position: sticky; top: 0; z-index: 2; height: 26px; background: var(--panel); border-bottom: 1px solid var(--border); }
-.tl-ruler { cursor: ew-resize; }
+.tl-ruler { cursor: ew-resize; touch-action: none; }
 .tl-tick { position: absolute; top: 0; bottom: 0; padding: 6px 0 0 4px; font-size: 10px; color: var(--faint); border-left: 1px solid var(--border-strong); pointer-events: none; }
 .tl-label { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; overflow: hidden; color: var(--muted); white-space: nowrap; border-bottom: 1px solid var(--row-line); cursor: pointer; }
 .tl-label span { overflow: hidden; text-overflow: ellipsis; }
