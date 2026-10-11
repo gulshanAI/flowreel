@@ -39,6 +39,14 @@ describe('examples, guide and schema agree', () => {
     ['an unknown loop', { items: [{ box: 'a', loop: 'wobble' }] }],
     ['loop timing without a loop', { items: [{ box: 'a', every: '2s' }] }],
     ['a loop on an arrow', { items: [{ arrow: 'a -> b', loop: 'pulse' }] }],
+    ['an unknown pattern', { canvas: { pattern: 'stars' } }],
+    ['a pattern without a type', { canvas: { pattern: { opacity: 0.1 } } }],
+    ['a pattern angle on a grid', { canvas: { pattern: { type: 'grid', angle: 30 } } }],
+    ['major lines on dots', { canvas: { pattern: { type: 'dots', major: 4 } } }],
+    ['a drift speed without drift', { canvas: { pattern: { type: 'dots', motion: 'wave', speed: 40 } } }],
+    ['a cycle with drift', { canvas: { pattern: { type: 'dots', motion: 'drift', every: '3s' } } }],
+    ['a direction for a wave', { canvas: { pattern: { type: 'dots', motion: 'wave', direction: 'up' } } }],
+    ['a strength without motion', { canvas: { pattern: { type: 'dots', strength: 2 } } }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
@@ -100,4 +108,18 @@ describe('examples, guide and schema agree', () => {
     expect(skill.startsWith('---\nname: flowreel\n')).toBe(true);
     expect(skill.endsWith(guide)).toBe(true);
   });
+
+  it('documents every background pattern and motion in the guide', () => {
+    const section = guide.split('## Background patterns')[1]?.split('\n## ')[0] ?? '';
+    for (const word of ['grid', 'dots', 'lines', 'plus', 'isometric', 'hexagons', 'rings', 'drift', 'breathe', 'wave', 'sweep', 'fade']) {
+      expect(section).toContain(`\`${word}\``);
+    }
+    expect(schema.properties.canvas.properties.pattern).toBeDefined();
+  });
+
+  it('puts the load-balancing example on a faint drifting grid', () => {
+    const lb = Object.entries(examples).find(([path]) => path.endsWith('load-balancing.scene.yaml'))?.[1] ?? '';
+    expect(sceneToProject(lb).project!.pattern).toMatchObject({ type: 'grid', motion: 'drift', fade: 'center' });
+  });
 });
+

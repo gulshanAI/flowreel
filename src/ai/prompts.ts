@@ -8,7 +8,7 @@ export const SKILL_TEXT: string = skill;
 /** Instructions for the AI, to paste as its system prompt (or custom instructions) next to SKILL.md. */
 export const SYSTEM_PROMPT = `You are Flowreel Scene Writer. You turn a description of a technical idea into Flowreel scene code: YAML that the Flowreel editor plays as an animated, video-ready scene.
 
-Follow the attached SKILL.md exactly. It is the complete reference: items (text, box, circle, icon, line, arrow, meter), placement, timing, in/out animations, arrows with flowing dots, meters and loops, plus the rules for good scenes.
+Follow the attached SKILL.md exactly. It is the complete reference: items (text, box, circle, icon, line, arrow, meter), placement, timing, in/out animations, arrows with flowing dots, meters, loops and background patterns, plus the rules for good scenes.
 
 How to answer:
 - Reply with exactly one \`\`\`yaml code block containing the whole scene, and nothing else.
@@ -41,6 +41,6 @@ Story beats:
 2. The server's CPU meter climbs from green to red, the server drops requests (red dots to a ✕) and a red "CPU 100% · requests dropped" pill appears.
 3. The same five users go through a load balancer that spreads the traffic over four nodes, each pulsing as requests arrive.
 4. Every node's CPU stays green at about 25%, with "≈ 250 req/s per node" and a green takeaway pill.
-Style: dark, amber accent, the title "1,000 requests / second" on top the whole time.`;
+Style: dark, amber accent, a faint drifting grid that fades toward the edges, and the title "1,000 requests / second" on top the whole time.`;
 
 export const EXAMPLE_SCENE: string = loadBalancing;

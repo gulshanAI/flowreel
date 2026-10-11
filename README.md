@@ -33,7 +33,7 @@ follows. Edit the canvas and only the matching values in the code change; commen
 - Format reference and AI guide: `docs/scene-format.md`. The **AI guide** button copies it, together
   with the schema, ready to paste into any AI.
 - JSON Schema: `public/scene.schema.json` (also served at `/scene.schema.json`).
-- Claude skill: `skills/motion-scene/SKILL.md`. Copy the folder into `~/.claude/skills/`, and
+- Claude skill: `skills/flowreel/SKILL.md`. Copy the folder into `~/.claude/skills/`, and
   regenerate it with `npm run sync:skill` after editing the guide.
 - Examples: `examples/*.scene.yaml`.
 - Arrows: hover an item and drag from one of its dots to another item to connect them. Move either item
@@ -42,6 +42,9 @@ follows. Edit the canvas and only the matching values in the code change; commen
   `meter` (Shapes → Meter, or `meter: RAM` with `level: 0% -> 90%` and `warn: true`) fills up over time.
 - Loops: any shape, text, icon or meter can repeat `pulse`, `ping`, `shake`, `blink`, `bounce`, `float` or
   `spin` on its own rhythm, or with `on: arrivals` once per flow dot that reaches it (Properties → Loop).
+- Background patterns: `grid`, `dots`, `lines`, `plus`, `isometric`, `hexagons` or `rings` behind every item,
+  with an optional edge `fade` and a `motion` (`drift`, `breathe`, `wave`, `sweep`). Click **Pattern** in the
+  top bar (or the empty canvas) to pick one, or write `pattern: dots` under `canvas:`.
 
 ## Make animations with any AI
 

@@ -46,6 +46,9 @@
         "background": {
           "$ref": "#/$defs/color"
         },
+        "pattern": {
+          "$ref": "#/$defs/pattern"
+        },
         "length": {
           "type": "number",
           "minimum": 1,
@@ -905,6 +908,276 @@
         },
         {
           "$ref": "#/$defs/meterItem"
+        }
+      ]
+    },
+    "pattern": {
+      "description": "A faint background pattern behind every item: a type name for its defaults, none, or a mapping.",
+      "oneOf": [
+        {
+          "enum": [
+            "grid",
+            "dots",
+            "lines",
+            "plus",
+            "isometric",
+            "hexagons",
+            "rings",
+            "none"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "grid",
+                "dots",
+                "lines",
+                "plus",
+                "isometric",
+                "hexagons",
+                "rings"
+              ]
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "spacing": {
+              "description": "Pixels between lines, dots or marks.",
+              "type": "number",
+              "minimum": 16,
+              "maximum": 400
+            },
+            "size": {
+              "description": "Line width, or the dot radius for dots.",
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 20
+            },
+            "major": {
+              "description": "grid only: a brighter line every N cells (0 = none).",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "angle": {
+              "description": "lines only: degrees; 0 horizontal, 45 rising to the right, 90 vertical.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            },
+            "fade": {
+              "enum": [
+                "none",
+                "center",
+                "top",
+                "bottom"
+              ]
+            },
+            "motion": {
+              "enum": [
+                "none",
+                "drift",
+                "breathe",
+                "wave",
+                "sweep"
+              ]
+            },
+            "direction": {
+              "description": "drift and sweep.",
+              "enum": [
+                "up",
+                "down",
+                "left",
+                "right",
+                "up-left",
+                "up-right",
+                "down-left",
+                "down-right"
+              ]
+            },
+            "speed": {
+              "description": "drift only: pixels per second.",
+              "type": "number",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "every": {
+              "description": "breathe, wave and sweep: seconds per cycle, 0.5–60 (like 4s).",
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 60
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+                }
+              ]
+            },
+            "strength": {
+              "description": "breathe, wave and sweep.",
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 5
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "grid"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "major"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "lines"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "angle"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "motion": {
+                      "enum": [
+                        "drift"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "motion"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "speed"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "motion": {
+                      "enum": [
+                        "drift",
+                        "sweep"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "motion"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "direction"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "motion": {
+                      "enum": [
+                        "breathe",
+                        "wave",
+                        "sweep"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "motion"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "every"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "not": {
+                  "properties": {
+                    "motion": {
+                      "enum": [
+                        "breathe",
+                        "wave",
+                        "sweep"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "motion"
+                  ]
+                }
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "strength"
+                  ]
+                }
+              }
+            }
+          ]
         }
       ]
     }

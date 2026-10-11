@@ -4,6 +4,11 @@ name: Load balancing at 1,000 req/s
 canvas:
   size: 9:16
   length: 22
+  pattern:            # a faint grid that keeps the middle clear and drifts slowly upward
+    type: grid
+    fade: center
+    motion: drift
+    speed: 16
 defaults:
   out: fade 0.4s
 

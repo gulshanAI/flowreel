@@ -13,6 +13,7 @@ describe('AI prompts', () => {
     expect(SYSTEM_PROMPT).toContain('SKILL.md');
     expect(SYSTEM_PROMPT).toContain('one ```yaml code block');
     expect(SYSTEM_PROMPT).toContain('complete updated scene');
+    expect(SYSTEM_PROMPT).toContain('background patterns');
   });
 
   it('gives a fill-in template for describing an animation', () => {
@@ -21,6 +22,7 @@ describe('AI prompts', () => {
 
   it('pairs an example description with scene code that loads cleanly', () => {
     expect(EXAMPLE_DESCRIPTION).toContain('1,000 requests per second');
+    expect(EXAMPLE_DESCRIPTION).toContain('drifting grid');
     const { project, problems } = sceneToProject(EXAMPLE_SCENE);
     expect(problems).toEqual([]);
     expect(project!.items.some((item) => item.id === 'lb')).toBe(true);

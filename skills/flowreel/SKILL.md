@@ -60,12 +60,72 @@ items:
 |---|---|---|
 | `canvas.size` | `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), `WIDTHxHEIGHT`, or `[width, height]` | `9:16` |
 | `canvas.background` | color | `"#0b0b0c"` |
+| `canvas.pattern` | a background pattern: a type name, `none`, or a mapping (see [Background patterns](#background-patterns)) | none |
 | `canvas.length` | video length in seconds, 1–120 | `10` |
 | `name` | project name | `Untitled` |
 | `version` | always `1` | `1` |
 
 Coordinates are canvas pixels. `[0, 0]` is the top-left corner, x grows to the right and y grows
 downwards. The centre of a 9:16 canvas is `[540, 960]`.
+
+## Background patterns
+
+A faint pattern over the background colour, behind every item, for the whole video. Write a type
+name for its defaults, or a mapping with a `type` and any of the settings below.
+
+```yaml
+canvas:
+  size: 9:16
+  pattern: dots
+```
+
+```yaml
+canvas:
+  size: 9:16
+  pattern:
+    type: grid
+    major: 4          # a brighter line every 4 cells
+    fade: center      # visible in the middle, fading toward the edges
+    motion: drift     # scrolls slowly, forever
+    direction: up
+    speed: 20
+```
+
+| Type | Look | Spacing | Size | Opacity |
+|---|---|---|---|---|
+| `grid` | graph paper; `major: N` adds a brighter line every N cells | 64 | 1.5 | 0.08 |
+| `dots` | a dot matrix (`size` is the dot radius) | 32 | 2.5 | 0.18 |
+| `lines` | stripes at `angle` degrees: 45 (default) rises to the right, 0 is horizontal, 90 vertical | 24 | 1.5 | 0.06 |
+| `plus` | small + marks, a blueprint look | 64 | 2 | 0.18 |
+| `isometric` | a triangle grid | 64 | 1.5 | 0.07 |
+| `hexagons` | a honeycomb | 48 | 1.5 | 0.08 |
+| `rings` | circles around the centre, like radar | 96 | 1.5 | 0.08 |
+
+| Key | Value | Default |
+|---|---|---|
+| `type` | one of the types above (required in a mapping) | |
+| `color` | color | `"#ffffff"` |
+| `opacity` | 0–1 | per type |
+| `spacing` | pixels between lines, dots or marks, 16–400 | per type |
+| `size` | line width (dot radius for `dots`), 0.5–20 | per type |
+| `major` | `grid` only: a brighter line every N cells, whole number 0–20 (0 = none) | `0` |
+| `angle` | `lines` only: degrees, 0–180 | `45` |
+| `fade` | `none`, `center` (keep the middle, fade toward the edges), `top` or `bottom` (keep that edge) | `none` |
+| `motion` | `none`, `drift`, `breathe`, `wave` or `sweep` | `none` |
+| `direction` | `drift` and `sweep`: `up`, `down`, `left`, `right`, `up-left`, `up-right`, `down-left`, `down-right` | `up` (`down` for sweep) |
+| `speed` | `drift` only: pixels per second, 1–500 | `24` |
+| `every` | `breathe`, `wave` and `sweep`: seconds per cycle, 0.5–60 | `4` (`3` for wave) |
+| `strength` | `breathe`, `wave` and `sweep`: how much brighter, 0.1–5 | `1` |
+
+Motions repeat for the whole video:
+
+- `drift`: the pattern scrolls in `direction` at `speed`, seamlessly. `rings` drift outward from the centre.
+- `breathe`: the whole pattern brightens and dims once every `every` seconds.
+- `wave`: a bright ripple spreads from the centre every `every` seconds; dots and plus marks swell as it passes.
+- `sweep`: a bright band crosses the canvas in `direction` every `every` seconds, like a scanner.
+
+Settings that don't apply are refused (for example, `angle` only works with `type: lines`, and
+`speed` only works with `motion: drift`).
 
 ## Items
 
@@ -269,6 +329,9 @@ circles, text, icons and meters.
     use `warn: true` when it should read as pressure.
 11. Make items react: `loop: pulse` with `on: arrivals` on whatever receives flowing arrows, `shake`
     with `start: <alert id>` for trouble, and `spin` for loading icons.
+12. Set the mood with a faint background `pattern` (opacity 0.05–0.2): `grid` or `dots` with
+    `fade: center` keeps the middle clear for the story; `motion: drift` at a slow `speed` adds life
+    without distracting.
 
 ## A second example
 
