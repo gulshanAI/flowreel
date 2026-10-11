@@ -14,6 +14,7 @@ describe('AI prompts', () => {
     expect(SYSTEM_PROMPT).toContain('one ```yaml code block');
     expect(SYSTEM_PROMPT).toContain('complete updated scene');
     expect(SYSTEM_PROMPT).toContain('background patterns');
+    expect(SYSTEM_PROMPT).toContain('Icon names list');
   });
 
   it('gives a fill-in template for describing an animation', () => {

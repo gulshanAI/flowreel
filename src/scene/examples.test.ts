@@ -6,6 +6,7 @@ import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
 import { sceneToProject } from './index';
 import { drawContext, frameAt } from '../render/describe';
+import { getIconNode, ICON_NAMES } from '../icons/lucide';
 
 const examples = import.meta.glob('../../examples/*.scene.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
@@ -106,7 +107,27 @@ describe('examples, guide and schema agree', () => {
 
   it('keeps the Claude skill in sync with the guide (run npm run sync:skill)', () => {
     expect(skill.startsWith('---\nname: flowreel\n')).toBe(true);
-    expect(skill.endsWith(guide)).toBe(true);
+    const body = skill.slice(skill.indexOf('\n---\n\n', 4) + 6);
+    expect(body.startsWith(guide)).toBe(true);
+    expect(body.slice(guide.length).startsWith('\n## Icon names\n')).toBe(true);
+  });
+
+  it('lists exactly the icons Flowreel has in the skill, no more and no less', () => {
+    const section = skill.split('\n## Icon names\n')[1];
+    const listed = [...section.matchAll(/^\*\*[a-z0-9]\*\*: (.+)$/gm)].flatMap((line) => line[1].split(', '));
+    expect(listed).toHaveLength(ICON_NAMES.length);
+    expect(new Set(listed)).toEqual(new Set(ICON_NAMES));
+    expect(section).toContain(`all ${ICON_NAMES.length.toLocaleString('en-US')} icon names`);
+  });
+
+  it('never sends an AI to icons Flowreel does not have', () => {
+    expect(guide).not.toContain('lucide.dev');
+    expect(skill).not.toContain('lucide.dev');
+    const named = [...guide.matchAll(/icon: ([a-z0-9-]+)/g)].map((m) => m[1]);
+    const advice = guide.split('### Choosing icons')[1]?.split('\n## ')[0] ?? '';
+    const recommended = [...advice.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((word) => !['box', 'text'].includes(word));
+    expect(recommended.length).toBeGreaterThan(30);
+    for (const name of [...named, ...recommended]) expect(getIconNode(name), name).toBeDefined();
   });
 
   it('documents every background pattern and motion in the guide', () => {

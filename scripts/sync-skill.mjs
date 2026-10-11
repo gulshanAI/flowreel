@@ -1,14 +1,66 @@
-// Regenerates the Flowreel skill (for Claude and any other AI) from the scene code guide, so both stay identical. Run: npm run sync:skill
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Regenerates the Flowreel skill (for Claude and any other AI) from the scene code guide, so both stay identical, and
+// appends every icon name the editor has. It also writes the table of older Lucide names the editor accepts.
+// Run after editing the guide or upgrading lucide-static: npm run sync:skill
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const nodes = require('lucide-static/icon-nodes.json');
+const font = require('lucide-static/font/info.json');
+const { version } = require('lucide-static/package.json');
+const iconDir = new URL('../node_modules/lucide-static/icons/', import.meta.url);
 
 const HEADER = `---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters and looping animations, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation.
+description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations and animated background patterns, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list at the end.
 ---
 
 `;
 
+const names = Object.keys(nodes).sort();
+
+// Older names ship as extra SVGs with the same drawing as the icon they became (most also share its font glyph).
+const drawing = (name) =>
+  readFileSync(new URL(`${name}.svg`, iconDir), 'utf8')
+    .replace(/<!--[\s\S]*?-->/, '')
+    .replace(/class="[^"]*"/, '')
+    .trim();
+const byDrawing = new Map();
+for (const name of names) {
+  const key = drawing(name);
+  byDrawing.set(key, [...(byDrawing.get(key) ?? []), name]);
+}
+const byGlyph = new Map();
+for (const name of names) {
+  const code = font[name]?.encodedCode;
+  if (code) byGlyph.set(code, [...(byGlyph.get(code) ?? []), name]);
+}
+const aliases = {};
+for (const file of readdirSync(iconDir).sort()) {
+  const old = file.replace(/\.svg$/, '');
+  if (!file.endsWith('.svg') || old in nodes) continue;
+  const sameDrawing = byDrawing.get(drawing(old)) ?? [];
+  const sameGlyph = (byGlyph.get(font[old]?.encodedCode) ?? []).filter((name) => sameDrawing.includes(name));
+  const target = sameGlyph.length === 1 ? sameGlyph[0] : sameDrawing.length === 1 ? sameDrawing[0] : undefined;
+  if (!target) throw new Error(`can't tell which icon "${old}" became`);
+  aliases[old] = target;
+}
+writeFileSync(new URL('../src/icons/aliases.json', import.meta.url), `${JSON.stringify(aliases, null, 2)}\n`);
+
+const byLetter = new Map();
+for (const name of names) byLetter.set(name[0], [...(byLetter.get(name[0]) ?? []), name]);
+const iconSection = `
+## Icon names
+
+These are all ${names.length.toLocaleString('en-US')} icon names Flowreel has (Lucide ${version}). \`icon:\` takes exactly one of
+them; any other name is refused, even if it exists on the Lucide website. Older Lucide names such as
+\`alert-triangle\` or \`home\` are still accepted and become their current names (\`triangle-alert\`,
+\`house\`), but write the names below.
+
+${[...byLetter].map(([letter, list]) => `**${letter}**: ${list.join(', ')}`).join('\n\n')}
+`;
+
 const guide = readFileSync(new URL('../docs/scene-format.md', import.meta.url), 'utf8');
 mkdirSync(new URL('../skills/flowreel/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../skills/flowreel/SKILL.md', import.meta.url), HEADER + guide);
-console.log('skills/flowreel/SKILL.md updated');
+writeFileSync(new URL('../skills/flowreel/SKILL.md', import.meta.url), HEADER + guide + iconSection);
+console.log(`skills/flowreel/SKILL.md updated (${names.length} icons), src/icons/aliases.json (${Object.keys(aliases).length} older names)`);

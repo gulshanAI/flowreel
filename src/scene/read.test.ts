@@ -60,8 +60,20 @@ describe('readScene: items', () => {
     expect(item({ box: null }).label).toBeNull();
   });
 
-  it('checks icon names against Lucide', () => {
+  it('checks icon names against the icons Flowreel has', () => {
     expect(messages({ items: [{ icon: 'databse' }] })[0]).toContain('did you mean "database"');
+    const unknown = messages({ items: [{ icon: 'redis-cache' }] })[0];
+    expect(unknown).toContain('unknown icon "redis-cache"');
+    expect(unknown).toContain('database-zap');
+    expect(unknown).toContain('Icon names');
+    expect(unknown).not.toContain('lucide.dev');
+    expect(messages({ items: [{ icon: 'kafka' }] })[0]).toBe('unknown icon "kafka"; use a name from the Icon names list in the Flowreel guide');
+  });
+
+  it('reads older Lucide icon names as their current names', () => {
+    expect(read({ items: [{ icon: 'alert-triangle' }] })).toEqual({ scene: expect.anything(), problems: [] });
+    expect(item({ icon: 'alert-triangle' }).icon).toBe('triangle-alert');
+    expect(item({ icon: 'home' }).icon).toBe('house');
   });
 
   it('reads lines between items, sides and points', () => {

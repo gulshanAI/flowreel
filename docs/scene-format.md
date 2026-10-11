@@ -131,7 +131,7 @@ Every entry under `items` has exactly one **kind** key:
 | `text` | `text: Relational means` | Sizes itself from its font. |
 | `box` | `box: users table` | Rectangle with an optional centred label (`box: ""` for none). |
 | `circle` | `circle: cache` | Circle or ellipse with an optional label. |
-| `icon` | `icon: database` | Any icon name from lucide.dev/icons, such as `server`, `cpu`, `cloud`, `lock`. |
+| `icon` | `icon: database` | One of Flowreel's Lucide icons: only names from the **Icon names** list at the end of the Flowreel skill (see "Choosing icons"). |
 | `arrow` | `arrow: users -> db` | Joins two items and follows them (see "Lines and arrows"). `[[x1, y1], [x2, y2]]` draws between two points. |
 | `line` | `line: users -> db` | Like `arrow`, without an arrowhead. |
 | `meter` | `meter: RAM` | A labelled bar that fills up over time (see "Meters"); `meter: ""` for no label. |
@@ -140,6 +140,30 @@ Every entry under `items` has exactly one **kind** key:
   or `_`. Give an id to every item that something else refers to. Items without one get `box1`,
   `text2`, `database1` and so on.
 - `name`: the label shown in the editor's timeline (defaults to the id).
+
+### Choosing icons
+
+Flowreel has a fixed set of Lucide icons, listed in full under **Icon names** at the end of the
+Flowreel skill (`skills/flowreel/SKILL.md`). Any other name is refused, even one you know from the
+Lucide website or another icon set, so pick names from that list. Good picks for tech explainers:
+
+| Topic | Icons |
+|---|---|
+| Servers and infrastructure | `server`, `server-cog`, `database`, `hard-drive`, `cpu`, `memory-stick`, `cloud`, `container`, `boxes`, `network`, `router` |
+| Traffic and scale | `users`, `user`, `globe`, `split`, `merge`, `shuffle`, `scale`, `gauge`, `activity`, `zap` |
+| Code and data | `code`, `braces`, `terminal`, `table`, `file`, `folder`, `layers`, `workflow`, `git-branch`, `package`, `webhook` |
+| Security | `lock`, `key-round`, `shield`, `shield-check` |
+| Status | `check`, `x`, `circle-check`, `circle-x`, `triangle-alert`, `ban`, `clock`, `timer`, `loader-circle`, `refresh-cw`, `rocket`, `bug` |
+| Messages and devices | `message-square`, `mail`, `bell`, `send`, `inbox`, `smartphone`, `monitor`, `laptop`, `wifi` |
+
+Some ideas have no icon of their own. Use these instead:
+- a load balancer: `network` or `split`;
+- a queue: `list-ordered`;
+- a cache: `database-zap`;
+- an API: `webhook` or `braces`;
+- uploads and downloads: `cloud-upload` and `cloud-download`;
+- a named product (Kafka, Redis, Postgres): the closest generic icon, with the product name in a
+  `box` label or a `text` item.
 
 ## Placing items
 

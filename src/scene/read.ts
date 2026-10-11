@@ -2,7 +2,7 @@ import type { Easing, FontWeight, LinkEnd } from '../model/types';
 import { CANVAS_MAX, CANVAS_MIN, DURATION_MAX, DURATION_MIN } from '../model/defaults';
 import { ID_PATTERN } from '../model/ids';
 import type { Point } from '../model/lineGeometry';
-import { getIconNode, ICON_NAMES } from '../icons/lucide';
+import { iconName, suggestIcons } from '../icons/lucide';
 import {
   ALL_ITEM_KEYS,
   ANIM_TYPES,
@@ -483,10 +483,14 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
       break;
     case 'icon': {
       const name = r.text(value, path);
-      if (name !== undefined && !getIconNode(name)) {
-        r.fail(path, `unknown icon "${name}"${didYouMean(name, ICON_NAMES)}; see lucide.dev/icons`);
+      if (name === undefined) break;
+      const icon = iconName(name);
+      if (icon) item.icon = icon;
+      else {
+        const [best, ...others] = suggestIcons(name);
+        const hint = best ? ` (did you mean "${best}"?${others.length ? ` or ${others.map((o) => `"${o}"`).join(', ')}` : ''})` : '';
+        r.fail(path, `unknown icon "${name}"${hint}; use a name from the Icon names list in the Flowreel guide`);
       }
-      item.icon = name;
       break;
     }
     case 'line':

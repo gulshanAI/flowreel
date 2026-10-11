@@ -1,8 +1,8 @@
-# Motion Graphic Editor: POC Summary
+# Flowreel: Project Summary
 
-Last updated: 2026-10-10
-Branches: `feat/motion-poc` (the POC) and `feat/scene-code` (scene code, built on top). Neither is merged
-into `main`, and the repo has no remote yet.
+Last updated: 2026-10-11
+Everything is on `main` at https://github.com/gulshanAI/flowreel. Every push to `main` deploys the test stage
+(§18). Flowreel started as the "Motion Graphic Editor" POC; §1–§17 describe how it was built, step by step.
 
 ## 1. Goal
 
@@ -236,11 +236,14 @@ These are suggestions only; none have been agreed.
 
 ## 13. Status
 
-All five branches are complete and verified. Each is built on the one before it:
-`feat/motion-poc` (the POC), then `feat/scene-code`, then `feat/smart-arrows` (§15), then
-`feat/flow-and-meter` (§16), then `feat/loops` (§17).
-**Pending your decision:** merge into `main` locally, push and open a pull request (a remote needs
-to be added first), or keep the branches as they are for now.
+All work is merged into `main` and pushed to GitHub (https://github.com/gulshanAI/flowreel), in this order:
+- the POC, scene code (§14), smart arrows (§15), flowing arrows and meters (§16) and loops (§17);
+- the name, repo and deployment (§18);
+- the AI skill and drawer (§19);
+- background patterns (§20);
+- the complete icon list (§21).
+
+Each push to `main` is tested and deployed to the test stage by GitHub Actions.
 
 ## 14. Scene code (added 2026-10-10)
 
@@ -572,4 +575,114 @@ it".
 - The Start menu lists items by name, while the code uses ids.
 - Export recomputes dot arrival times every frame (fine at normal densities).
 - Extreme settings, around 120k simultaneous cycles, would overflow a calculation.
+
+## 18. Name, repository and deployment (added 2026-10-11)
+
+- **Name:** the product is called **Flowreel** everywhere: the browser tab, the top-bar wordmark, the package and the AI skill.
+- **Repository:** https://github.com/gulshanAI/flowreel. All feature branches were merged into `main`.
+- **Test stage:**
+  - an S3 static website bucket `flowreel.ahabyte.com` (region `ap-south-1`, no CloudFront);
+  - served at http://flowreel.ahabyte.com through a DNS CNAME to `flowreel.ahabyte.com.s3-website.ap-south-1.amazonaws.com`.
+- **CI/CD:** `.github/workflows/deploy.yml` runs on every push to `main`:
+  1. `npm ci`;
+  2. unit tests;
+  3. type check and build;
+  4. `scripts/deploy.sh`, which uploads hashed assets with a one-year cache and `index.html` with `no-cache`.
+- **AWS access:** the keys belong to the IAM user `s3_upload_host` (`AmazonS3FullAccess`) and are stored as secrets in the GitHub `test` environment.
+- **Known limit:** S3 websites are HTTP only, and browsers allow video encoding only on HTTPS pages, so MP4 export needs HTTPS in front of the bucket (for example a proxied Cloudflare record). The Export dialog explains this when it happens.
+
+## 19. Make animations with any AI (added 2026-10-11)
+
+- **Download skill** (top bar) saves `SKILL.md`, a single file any AI can read. It's generated from `docs/scene-format.md` by `npm run sync:skill`.
+- **The AI button** (top bar), or **Use with AI** in the Code tab, opens a drawer on the right with six steps:
+  1. download the skill;
+  2. add it to Claude, ChatGPT, Gemini or any other AI;
+  3. copy the system prompt;
+  4. fill in a description template;
+  5. try a worked example (the load-balancing scene);
+  6. paste the AI's answer.
+- **The paste box** strips a Markdown code fence, applies valid code to the canvas, and lists problems with line numbers otherwise.
+- **Prompts** live in `src/ai/prompts.ts`.
+
+## 20. Background patterns (added 2026-10-11)
+
+### What it is
+
+A faint pattern behind every item, as in many tech reels, with its own optional animation.
+
+| Pattern | Look |
+|---|---|
+| `grid` | graph paper, optionally with a brighter `major` line every N cells |
+| `dots` | a dot matrix |
+| `lines` | stripes at any `angle` (diagonal by default) |
+| `plus` | small + marks, a blueprint look |
+| `isometric` | a triangle grid |
+| `hexagons` | a honeycomb |
+| `rings` | circles spreading out from the centre |
+
+| Motion | What it does |
+|---|---|
+| `drift` | scrolls seamlessly in one of 8 directions; rings spread outward |
+| `breathe` | the whole pattern brightens and dims |
+| `wave` | a bright ripple spreads from the centre, and dots and plus marks swell as it passes |
+| `sweep` | a bright band crosses the screen, like a scanner |
+
+Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep the centre, the top or the bottom.
+
+### Decisions made together
+
+- **Types:** the user picked grid, dots, diagonal lines and plus marks, and asked for more. Isometric, hexagons and rings were added.
+- **Motions:** all four.
+- **Edge fade:** an option.
+
+### What was built
+
+- **Drawing:** `src/render/pattern.ts` (pure). `patternMarks()` returns line pieces, dots and arcs, each with its own brightness. `paintPattern()` draws them grouped by brightness. One Konva shape uses both in the editor and in the MP4, so they always match.
+- **Editor:** when nothing is selected, Properties shows a **Background** section with live pattern tiles and every setting. The top-bar **Pattern** button jumps there.
+- **Scene code:**
+  ```yaml
+  canvas:
+    pattern: dots            # or a mapping:
+  # pattern:
+  #   type: grid
+  #   major: 4
+  #   fade: center
+  #   motion: drift
+  #   speed: 20
+  ```
+  - Settings that don't apply are refused, for example "angle only works with type: lines".
+  - Editing in the editor changes only the keys you touched and keeps comments.
+- **Docs and AI support:** the guide (a Background patterns section and rule 12), the JSON Schema and SKILL.md are updated. The load-balancing example sits on a faint drifting grid.
+
+### Verification
+
+- **Unit tests:** 456 passing, covering geometry, drift continuity, fades, motions, painting, scene round trips, patching and the schema.
+- **End to end:** 7 automated runs in Chrome. The new pattern run checks:
+  - dots on their lattice;
+  - drift movement;
+  - the tiles and fields writing code;
+  - the top-bar button;
+  - pattern pixels in an exported MP4.
+- **Independent review:** found 3 important issues, all fixed with tests that failed first.
+  - Wave and sweep jumped in brightness at each cycle. They now start and end off screen.
+  - Bright beads appeared where line pieces meet. Pieces now meet with flat ends.
+  - Clicking the selected tile reset its settings.
+
+### Known limitations (deferred)
+
+- The Direction field shows for drifting rings, which ignore it.
+- Opacity can be 0, and `color: none` is accepted; both give an invisible pattern.
+- Pattern pieces are recomputed on every redraw, even when the pattern doesn't move. This is noticeable only on 4K canvases with very tight spacing.
+
+## 21. Icons an AI can trust (added 2026-10-11)
+
+- **Problem:** AI-written scenes sometimes failed with "unknown icon".
+  - The guide pointed at lucide.dev, which has icons this version of Lucide doesn't.
+  - AIs also use Lucide's older names, such as `alert-triangle` and `home`.
+- **Fixes:**
+  - **The full list:** SKILL.md now ends with **Icon names**, exactly the 1,870 icons Flowreel has (Lucide 1.54.0), nothing extra. `npm run sync:skill` regenerates it, and a test fails if the list and the installed icons ever differ.
+  - **Choosing icons:** a guide section with good picks per topic, plus what to use for ideas with no icon of their own (a load balancer, queue, cache, API or a product name). Every name in it is checked to exist.
+  - **Older names:** the 264 older Lucide names the package ships are accepted and become their current names (`alert-triangle` → `triangle-alert`, `home` → `house`). The table (`src/icons/aliases.json`) is generated from the installed package, and a test keeps it exact.
+  - **Errors:** an unknown icon now suggests real icons by spelling and by meaning, for example `redis-cache` → `database-zap`, and points to the Icon names list instead of lucide.dev.
+  - **Prompt:** the system prompt tells the AI to use only names from the Icon names list.
 

@@ -12,7 +12,7 @@ Follow the attached SKILL.md exactly. It is the complete reference: items (text,
 
 How to answer:
 - Reply with exactly one \`\`\`yaml code block containing the whole scene, and nothing else.
-- Use only the kinds, keys, icon names and values SKILL.md allows. Every id you refer to must exist.
+- Use only the kinds, keys and values SKILL.md allows. Every icon must be a name from its Icon names list (no other Lucide names). Every id you refer to must exist.
 - Quote hex colours, and any text that contains ": " or " #".
 - Keep everything inside the safe area, and tell the story in beats (after/with, or time ranges for acts).
 - If the description leaves something open, choose sensibly instead of asking.
