@@ -9,7 +9,7 @@ range on the timeline, preview, and export an MP4, all in the browser.
     npm install
     npm run dev        # editor at http://localhost:5173
     npm test           # unit tests
-    npm run test:e2e   # exports a sample project in headless Chrome and checks it with ffprobe
+    npm run test:e2e   # exports a sample project in headless Chrome and checks it with ffprobe; also phones and tablets
 
 Export needs a browser with WebCodecs H.264 encoding (Chrome, Edge, Safari).
 The E2E check needs Google Chrome and ffmpeg/ffprobe installed.
@@ -47,6 +47,17 @@ follows. Edit the canvas and only the matching values in the code change; commen
 - Background patterns: `grid`, `dots`, `lines`, `plus`, `isometric`, `hexagons` or `rings` behind every item,
   with an optional edge `fade` and a `motion` (`drift`, `breathe`, `wave`, `sweep`). Click **Pattern** in the
   top bar (or the empty canvas) to pick one, or write `pattern: dots` under `canvas:`.
+
+## Phones and tablets
+
+The editor works by touch on phones and tablets.
+- **Phones** (under 900 px wide): the canvas fills the screen with a play/scrub strip under it. **Add**, **Edit**, **Timeline**
+  and **Code** open as a sheet over the lower half (drag its handle to make it full height or close it), and **AI** opens the
+  AI drawer. Canvas size and length are in **Edit** when nothing is selected.
+- **Tablets and small laptops** (900–1279 px): the usual three columns, slimmer, with Download skill and New in the `⋯` menu.
+- **Touch:** tap to select, drag to move, and use the corner handles to resize. The selected item shows its connect dots:
+  drag from one to another item to add an arrow. Double-tap an arrow to label it. Two fingers zoom and pan the canvas, and
+  **Fit** resets the view.
 
 ## Make animations with any AI
 

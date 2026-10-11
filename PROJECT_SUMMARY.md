@@ -686,3 +686,49 @@ Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep t
   - **Errors:** an unknown icon now suggests real icons by spelling and by meaning, for example `redis-cache` → `database-zap`, and points to the Icon names list instead of lucide.dev.
   - **Prompt:** the system prompt tells the AI to use only names from the Icon names list.
 
+
+## 22. Phones and tablets (added 2026-10-11)
+
+- **Problem:** the fixed `248px | canvas | 288px` grid gave the canvas zero width on phones, and the top bar ran off screen
+  below ~1210 px. Touch also didn't work: selection listened for mouse events only, connect dots needed hover, and labels
+  needed a double-click.
+- **Decisions with the user:**
+  - full editing on phones;
+  - a canvas + bottom-sheet layout, like CapCut or Canva mobile;
+  - pinch-zoom on touch screens only.
+- **Layouts** (`useLayout()` in `src/ui/useMediaQuery.ts`):
+  - **Desktop** (≥ 1280 px): unchanged.
+  - **Compact** (900–1279 px): slimmer columns. The top bar drops the wordmark and background colour, and moves Download skill
+    and New into a `⋯` menu (`MoreMenu`).
+  - **Phone** (< 900 px), in `PhoneShell`:
+    - the top bar (project, undo/redo, `⋯`, Export);
+    - the canvas;
+    - a time strip (`TimeStrip`);
+    - a bottom sheet (`BottomSheet`, rules in `src/app/sheet.ts`): Add, Edit (with a Canvas section when nothing is selected),
+      Timeline or Code;
+    - a tab bar with AI.
+- **Touch** (`pointer: coarse`):
+  - the canvas uses pointer events;
+  - handles, dots and snap distances are bigger;
+  - the selected item shows its connect dots;
+  - double-tap labels an arrow;
+  - controls are 40 px tall;
+  - timeline rows are taller, with 16 px trim edges.
+- **Zoom** (`src/canvas/viewMath.ts`):
+  - two fingers zoom (1–8×) and pan around the canvas point under them;
+  - a second finger landing mid-drag or mid-resize puts the item back;
+  - **Fit** resets the view, which is never saved.
+- **Fixed along the way:**
+  - Pressing an arrow's end handle could also drag the item under it, because the handle disappeared before the browser's
+    follow-up mousedown arrived. Items now can't be dragged while a connect or end gesture runs.
+  - The timeline could be swiped sideways, because the last tick's label hung past it. It's now clipped.
+
+### Verification
+
+- **Unit tests:** 479 passing (17 new), including view maths and sheet rules.
+- **End to end:** 8 runs in Chrome. The new `e2e/mobile.e2e.mjs` emulates an iPhone 13 with real touch events and checks:
+  - the layout fits;
+  - add, then tap to select, drag, connect from a dot, pinch, and Fit;
+  - trimming a timeline bar;
+  - the Code sheet and the Export dialog;
+  - the 1024 px compact layout.
