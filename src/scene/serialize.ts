@@ -8,6 +8,7 @@ import { defaultEvery, LOOP_DEFAULTS } from '../engine/loop';
 import { round2 } from '../model/math';
 import { CANVAS_PRESETS, DEFAULT_EASING, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { sameAnim } from './compare';
+import { patternValue } from './patternFields';
 
 /** No line folding; `[540, 960]` rather than `[ 540, 960 ]`. */
 export const STRINGIFY_OPTIONS = { lineWidth: 0, flowCollectionPadding: false };
@@ -178,7 +179,12 @@ export function serializeProject(project: Project): string {
   const doc = new Document({
     version: 1,
     name: project.name,
-    canvas: { size: canvasSizeValue(project), background: project.background, length: round2(project.duration) },
+    canvas: {
+      size: canvasSizeValue(project),
+      background: project.background,
+      ...(project.pattern && { pattern: patternValue(project.pattern) }),
+      length: round2(project.duration),
+    },
     items: project.items.map(sceneItemValue),
   });
   flowLeafArrays(doc.contents);

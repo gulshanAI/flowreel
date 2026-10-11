@@ -6,6 +6,7 @@ import { sameProject } from './compare';
 import { createItem, linkLabel } from '../model/createItem';
 import { moveLink } from '../model/links';
 import { newLoop } from '../engine/loop';
+import { newPattern, withMotion } from '../model/pattern';
 import { fitTextBox } from '../model/textFit';
 import type { Item, Project } from '../model/types';
 
@@ -125,6 +126,32 @@ describe('patchScene', () => {
     const out = patched({ ...load(SCENE), background: '#101010', duration: 12 });
     expect(out).toContain('length: 12');
     expect(out).toContain('background: "#101010"');
+  });
+
+  it('adds, changes and removes a background pattern, keeping comments', () => {
+    const added = patched({ ...load(SCENE), pattern: newPattern('dots') });
+    expect(added).toContain('  pattern: dots\n');
+    expect(added).toContain('# the title');
+    expect(patched({ ...load(added), pattern: newPattern('grid') }, added)).toContain('  pattern: grid\n');
+    const mapped = patched({ ...load(added), pattern: { ...newPattern('dots'), opacity: 0.3 } }, added);
+    expect(mapped).toContain('  pattern:\n    type: dots\n    opacity: 0.3\n');
+    const removed = patched({ ...load(mapped), pattern: undefined }, mapped);
+    expect(removed).not.toContain('pattern');
+    expect(removed).toContain('# the title');
+  });
+
+  it('edits a pattern mapping key by key', () => {
+    const text = SCENE.replace('  length: 8\n', '  length: 8\n  pattern:\n    type: grid # faint grid\n    fade: center # keep the middle clear\n    motion: drift\n    speed: 24\n');
+    const brighter = patched({ ...load(text), pattern: { ...load(text).pattern!, opacity: 0.2 } }, text);
+    expect(brighter).toContain('    type: grid # faint grid\n');
+    expect(brighter).toContain('    fade: center # keep the middle clear\n');
+    expect(brighter).toContain('    opacity: 0.2\n');
+    const waving = patched({ ...load(text), pattern: withMotion(load(text).pattern!, 'wave') }, text);
+    expect(waving).toContain('    motion: wave\n');
+    expect(waving).not.toContain('speed');
+    expect(waving).toContain('    type: grid # faint grid\n');
+    const dots = patched({ ...load(text), pattern: { ...load(text).pattern!, ...newPattern('dots'), fade: 'center', motion: 'drift' } }, text);
+    expect(dots).toContain('    type: dots # faint grid\n');
   });
 
   it("writes explicit animations when the code's defaults would differ", () => {

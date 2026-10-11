@@ -5,6 +5,8 @@ import { sameProject } from './compare';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { newLoop } from '../engine/loop';
 import { defaultProject } from '../model/defaults';
+import { newPattern, PATTERN_MOTIONS, PATTERN_TYPES, withMotion } from '../model/pattern';
+import { parse } from 'yaml';
 import { fitTextBox } from '../model/textFit';
 import type { Item, ItemType, Project } from '../model/types';
 
@@ -106,3 +108,48 @@ describe('serializeProject', () => {
     expect(text).toContain('time: 0 - 3');
   });
 });
+
+describe('background patterns in scene code', () => {
+  const withPattern = (pattern: Project['pattern']): Project => ({ ...defaultProject(), pattern });
+  const canvasOf = (project: Project) => parse(serializeProject(project)).canvas;
+
+  it('writes a pattern at its defaults as just its type, after the background', () => {
+    const code = serializeProject(withPattern(newPattern('dots')));
+    expect(code).toContain('  background: "#0b0b0c"\n  pattern: dots\n  length: 10\n');
+    expect(serializeProject(defaultProject())).not.toContain('pattern');
+  });
+
+  it('writes only the values that differ from the defaults, and only the ones that apply', () => {
+    const grid = { ...withMotion(newPattern('grid'), 'drift'), opacity: 0.1, major: 4, speed: 30, angle: 10, every: 9, strength: 3 };
+    expect(canvasOf(withPattern(grid)).pattern).toEqual({ type: 'grid', opacity: 0.1, major: 4, motion: 'drift', speed: 30 });
+    expect(canvasOf(withPattern({ ...newPattern('lines'), angle: 45 })).pattern).toBe('lines');
+    expect(canvasOf(withPattern(withMotion(newPattern('grid'), 'sweep'))).pattern).toEqual({ type: 'grid', motion: 'sweep' });
+    expect(canvasOf(withPattern({ ...withMotion(newPattern('rings'), 'wave'), every: 5, strength: 1.5, color: '#38bdf8', fade: 'top' })).pattern).toEqual({
+      type: 'rings',
+      color: '#38bdf8',
+      fade: 'top',
+      motion: 'wave',
+      every: '5s',
+      strength: 1.5,
+    });
+  });
+
+  it('round-trips every type and motion', () => {
+    for (const type of PATTERN_TYPES) {
+      for (const motion of PATTERN_MOTIONS) {
+        const pattern = { ...withMotion(newPattern(type), motion), opacity: 0.125, fade: 'center' as const, spacing: 50, size: 3 };
+        if (type === 'grid') pattern.major = 3;
+        if (type === 'lines') pattern.angle = 30;
+        if (motion === 'drift') Object.assign(pattern, { direction: 'down-left', speed: 50 });
+        if (motion === 'sweep') pattern.direction = 'right';
+        if (motion === 'breathe' || motion === 'wave' || motion === 'sweep') Object.assign(pattern, { every: 6.5, strength: 2 });
+        const project = withPattern(pattern);
+        const { project: back, problems } = sceneToProject(serializeProject(project), measure);
+        expect(problems).toEqual([]);
+        expect(back!.pattern).toEqual(pattern);
+        expect(sameProject(back!, project)).toBe(true);
+      }
+    }
+  });
+});
+

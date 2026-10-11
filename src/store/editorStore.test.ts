@@ -126,6 +126,7 @@ describe('project settings', () => {
     const store = fresh();
     store.getState().updateProject({ pattern: newPattern('dots') });
     expect(store.getState().project.pattern).toEqual(newPattern('dots'));
+    expect(store.getState().sceneText).toContain('  pattern: dots\n');
     store.getState().updateProject({ pattern: undefined });
     expect(store.getState().project.pattern).toBeUndefined();
     store.temporal.getState().undo();

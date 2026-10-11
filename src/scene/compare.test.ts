@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sameItem } from './compare';
+import { sameItem, samePattern } from './compare';
+import { newPattern, withMotion } from '../model/pattern';
 import { createItem, defaultLabel } from '../model/createItem';
 import { newLoop } from '../engine/loop';
 import type { Item, ItemType } from '../model/types';
@@ -64,3 +65,17 @@ describe('sameItem', () => {
     expect(sameItem(looped, { ...looped, loop: { ...looped.loop, every: 1.2001 } })).toBe(true);
   });
 });
+
+describe('samePattern', () => {
+  it('compares what scene code would say', () => {
+    const dots = newPattern('dots');
+    expect(samePattern(undefined, undefined)).toBe(true);
+    expect(samePattern(dots, undefined)).toBe(false);
+    expect(samePattern(dots, { ...dots })).toBe(true);
+    expect(samePattern(dots, { ...dots, major: 4, angle: 10, speed: 99 })).toBe(true);
+    expect(samePattern(dots, { ...dots, opacity: 0.3 })).toBe(false);
+    expect(samePattern(dots, withMotion(dots, 'drift'))).toBe(false);
+    expect(samePattern(withMotion(dots, 'drift'), { ...withMotion(dots, 'drift'), speed: 30 })).toBe(false);
+  });
+});
+

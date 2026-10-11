@@ -1,16 +1,17 @@
 import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
-import type { Item, Project } from '../model/types';
+import type { Item, Pattern, Project } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { LOOP_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readScene } from './read';
 import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem, sameLoop } from './compare';
+import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem, sameLoop, samePattern } from './compare';
 import { ID_PATTERN } from '../model/ids';
 import {
   animText,
@@ -168,7 +169,29 @@ function patchCanvas(doc: Document, have: Project, want: Project): void {
   const map = canvas as YAMLMap;
   if (have.width !== want.width || have.height !== want.height) setValue(doc, map, 'size', canvasSizeValue(want));
   if (have.background !== want.background) setValue(doc, map, 'background', want.background);
+  if (!samePattern(have.pattern, want.pattern)) patchPattern(doc, map, have.pattern, want.pattern);
   if (!near(have.duration, want.duration, 0.005)) setValue(doc, map, 'length', round2(want.duration));
+}
+
+/** Sets, changes or removes the pattern; a pattern mapping is edited key by key so its comments survive. */
+function patchPattern(doc: Document, canvas: YAMLMap, have: Pattern | undefined, want: Pattern | undefined): void {
+  if (!want) {
+    canvas.delete('pattern');
+    return;
+  }
+  const node = canvas.get('pattern', true);
+  if (!isMap(node)) {
+    setValue(doc, canvas, 'pattern', patternValue(want));
+    return;
+  }
+  const before = have ? patternFields(have) : {};
+  const after = patternFields(want);
+  for (const key of PATTERN_KEYS) {
+    if (after[key] === undefined && !patternKeyApplies(key, want)) node.delete(key);
+    else if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+    else if (after[key] === undefined) node.delete(key);
+    else setValue(doc, node, key, after[key]);
+  }
 }
 
 function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {

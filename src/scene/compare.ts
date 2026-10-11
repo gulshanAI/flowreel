@@ -1,5 +1,6 @@
-import type { Anim, Flow, Item, Link, LinkEnd, Loop, Meter, Project, TextProps } from '../model/types';
+import type { Anim, Flow, Item, Link, LinkEnd, Loop, Meter, Pattern, Project, TextProps } from '../model/types';
 import { sameLevel } from '../model/meter';
+import { patternFields } from './patternFields';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
 export const near = (a: number, b: number, tolerance = 0.05): boolean => Math.abs(a - b) <= tolerance;
@@ -97,8 +98,19 @@ export function sameItem(a: Item, b: Item): boolean {
   );
 }
 
+/** Patterns are the same when their scene code would be: settings that don't apply are ignored. */
+export const samePattern = (a: Pattern | undefined, b: Pattern | undefined): boolean =>
+  JSON.stringify(a && patternFields(a)) === JSON.stringify(b && patternFields(b));
+
 export function sameCanvas(a: Project, b: Project): boolean {
-  return a.name === b.name && a.width === b.width && a.height === b.height && a.background === b.background && near(a.duration, b.duration, 0.005);
+  return (
+    a.name === b.name &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.background === b.background &&
+    samePattern(a.pattern, b.pattern) &&
+    near(a.duration, b.duration, 0.005)
+  );
 }
 
 export function sameProject(a: Project, b: Project): boolean {
