@@ -18,9 +18,10 @@ import { round2 } from '../model/math';
 import { NodeView } from './NodeView';
 import { dragPatch, transformPatch } from './transformMath';
 import { acceptBox } from './boundBox';
+import { FIT_VIEW, isFit, pinchView, viewTransform, type Pinch, type View } from './viewMath';
+import { Icon } from '../ui/Icon';
 import type { Item, Link, LinkEnd, Point, Side } from '../model/types';
 
-const PADDING = 32;
 const ACCENT = '#f5a524';
 const DARK = '#111111';
 // Screen pixels; divided by the zoom so they look the same at any canvas size. Fingers get bigger targets.
@@ -73,12 +74,10 @@ export function EditorStage() {
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(wrapRef);
-  const scale =
-    size.width > 0 && size.height > 0
-      ? Math.max(0.01, Math.min((size.width - PADDING * 2) / project.width, (size.height - PADDING * 2) / project.height))
-      : 0;
-  const originX = (size.width - project.width * scale) / 2;
-  const originY = (size.height - project.height * scale) / 2;
+  const [view, setView] = useState<View>(FIT_VIEW);
+  const { scale, originX, originY } = viewTransform(view, size, project);
+  // A new canvas size starts from the fit view.
+  useEffect(() => setView(FIT_VIEW), [project.width, project.height]);
   /** Screen pixels in canvas units. */
   const px = (screen: number) => screen / scale;
 
@@ -99,8 +98,8 @@ export function EditorStage() {
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
 
   // Gesture handlers run outside React's render; they read the latest values from here.
-  const live = useRef({ project, time, scale, originX, originY, sizes });
-  live.current = { project, time, scale, originX, originY, sizes };
+  const live = useRef({ project, time, scale, originX, originY, sizes, view, size });
+  live.current = { project, time, scale, originX, originY, sizes, view, size };
 
   // Item groups mount/unmount as the playhead moves, so re-attach the transformer after every render.
   useEffect(() => {
@@ -203,6 +202,72 @@ export function EditorStage() {
     window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', key);
   };
+
+  /** True from a second finger landing until every finger lifts: meanwhile the canvas only zooms and pans. */
+  const pinching = useRef(false);
+  useEffect(() => {
+    const wrap = wrapRef.current!;
+    const points = new Map<number, Point>();
+    let pinch: { ids: [number, number]; start: Pinch } | null = null;
+    const local = (event: PointerEvent): Point => {
+      const rect = wrap.getBoundingClientRect();
+      return [event.clientX - rect.left, event.clientY - rect.top];
+    };
+    const span = (a: Point, b: Point) => ({ mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Point, dist: Math.hypot(a[0] - b[0], a[1] - b[1]) });
+    // Capture-phase listeners on the wrapper see each finger before Konva; stopping them keeps Konva from dragging or selecting.
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      points.set(event.pointerId, local(event));
+      if (pinching.current) {
+        event.stopPropagation();
+        return;
+      }
+      if (points.size < 2) return;
+      event.stopPropagation();
+      pinching.current = true;
+      // Whatever the first finger began is undone: a drag or resize snaps back, a new arrow is dropped.
+      for (const node of groupRefs.current.values()) if (node.isDragging()) node.stopDrag();
+      transformerRef.current?.stopTransform();
+      cancelGesture.current?.();
+      const [a, b] = [...points.keys()];
+      pinch = { ids: [a, b], start: { view: live.current.view, ...span(points.get(a)!, points.get(b)!) } };
+    };
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || !points.has(event.pointerId)) return;
+      points.set(event.pointerId, local(event));
+      if (!pinching.current) return;
+      event.stopPropagation();
+      const a = pinch && points.get(pinch.ids[0]);
+      const b = pinch && points.get(pinch.ids[1]);
+      if (!pinch || !a || !b) return;
+      const { mid, dist } = span(a, b);
+      setView(pinchView(pinch.start, mid, dist, live.current.size, live.current.project));
+    };
+    const up = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      points.delete(event.pointerId);
+      if (!pinching.current) return;
+      event.stopPropagation();
+      pinch = null; // Lifting either finger ends the zoom; the rest of the touch does nothing.
+      if (points.size === 0) pinching.current = false;
+    };
+    const touch = (event: TouchEvent) => {
+      if (pinching.current || event.touches.length > 1) event.stopPropagation();
+    };
+    const pointerTypes = [
+      ['pointerdown', down],
+      ['pointermove', move],
+      ['pointerup', up],
+      ['pointercancel', up],
+    ] as const;
+    const touchTypes = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const;
+    for (const [type, listener] of pointerTypes) wrap.addEventListener(type, listener, true);
+    for (const type of touchTypes) wrap.addEventListener(type, touch, true);
+    return () => {
+      for (const [type, listener] of pointerTypes) wrap.removeEventListener(type, listener, true);
+      for (const type of touchTypes) wrap.removeEventListener(type, touch, true);
+    };
+  }, []);
 
   const previewPath = useMemo((): Point[] => {
     if (!gesture) return [];
@@ -329,6 +394,10 @@ export function EditorStage() {
                         }}
                         onDragEnd={(event) => {
                           setMoving(null);
+                          if (pinching.current) {
+                            event.target.position({ x: group.x, y: group.y });
+                            return;
+                          }
                           if (item.link) {
                             updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
                             return;
@@ -339,6 +408,10 @@ export function EditorStage() {
                         onTransformStart={() => setPlaying(false)}
                         onTransformEnd={(event) => {
                           const node = event.target;
+                          if (pinching.current) {
+                            node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation, scaleX: group.scaleX, scaleY: group.scaleY });
+                            return;
+                          }
                           const patch = transformPatch(item, resolved, {
                             x: node.x(),
                             y: node.y(),
@@ -484,6 +557,12 @@ export function EditorStage() {
             setLabelEdit(null);
           }}
         />
+      )}
+      {!isFit(view) && (
+        <button type="button" className="btn fit-btn" aria-label="Fit canvas" title="Fit the canvas to the screen" onClick={() => setView(FIT_VIEW)}>
+          <Icon name="scan" size={14} />
+          Fit
+        </button>
       )}
     </div>
   );
