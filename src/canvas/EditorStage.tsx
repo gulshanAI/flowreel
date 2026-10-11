@@ -217,6 +217,13 @@ export function EditorStage() {
     // Capture-phase listeners on the wrapper see each finger before Konva; stopping them keeps Konva from dragging or selecting.
     const down = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') return;
+      // The only finger down: anything still tracked is stale. A lift can land outside the wrapper (and be missed) when the
+      // canvas goes away under a finger, for example while the sheet is dragged to full height.
+      if (event.isPrimary) {
+        points.clear();
+        pinch = null;
+        pinching.current = false;
+      }
       points.set(event.pointerId, local(event));
       if (pinching.current) {
         event.stopPropagation();
