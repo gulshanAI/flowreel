@@ -14,6 +14,7 @@ import {
   KEYS_FOR,
   KINDS,
   LOOP_KEYS,
+  PATTERN_KEYS,
   TRIGGERS,
   PLACEMENTS,
   ROUTE_NAMES,
@@ -24,12 +25,26 @@ import {
   type SceneAnim,
   type SceneDoc,
   type SceneItem,
+  type ScenePattern,
 } from './format';
 import type { Loop, LoopType } from '../model/types';
 import { didYouMean } from './suggest';
 import { parseLevel } from '../model/meter';
 import { round2 } from '../model/math';
 import { LOOP_DEFAULTS, LOOP_TYPES } from '../engine/loop';
+import {
+  PATTERN_DIRECTIONS,
+  PATTERN_FADES,
+  PATTERN_LIMITS,
+  PATTERN_MOTIONS,
+  PATTERN_TYPES,
+  usesAngle,
+  usesDirection,
+  usesEvery,
+  usesMajor,
+  usesSpeed,
+  usesStrength,
+} from '../model/pattern';
 
 type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -37,7 +52,7 @@ const isNum = (value: unknown): value is number => typeof value === 'number' && 
 const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringify(value));
 
 const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'items'];
-const CANVAS_KEYS = ['size', 'background', 'length'];
+const CANVAS_KEYS = ['size', 'background', 'pattern', 'length'];
 const ID = '[A-Za-z_][A-Za-z0-9_-]*';
 const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
 const DURATION = /^(\d*\.?\d+)(s|ms)?$/;
@@ -295,7 +310,56 @@ function readCanvas(r: Reader, value: unknown, scene: SceneDoc): void {
     if (size) [scene.canvas.width, scene.canvas.height] = size;
   }
   if (value.background !== undefined) scene.canvas.background = r.color(value.background, ['canvas', 'background']);
+  if (value.pattern !== undefined) scene.canvas.pattern = readPattern(r, value.pattern, ['canvas', 'pattern']);
   if (value.length !== undefined) scene.canvas.length = r.number(value.length, ['canvas', 'length'], DURATION_MIN, DURATION_MAX);
+}
+
+/** `dots`, `none`, or a mapping with a type and the settings that type and its motion use. */
+function readPattern(r: Reader, value: unknown, path: Path): ScenePattern | null | undefined {
+  if (value === 'none') return null;
+  if (typeof value === 'string') {
+    const type = r.oneOf(value, PATTERN_TYPES, path, 'pattern');
+    return type && { type };
+  }
+  if (!isObj(value)) return r.fail(path, `expected a pattern like "dots" or a mapping with a type, got ${show(value)}`);
+  r.keys(value, PATTERN_KEYS, path, 'a pattern');
+  if (value.type === undefined) return r.fail(path, `a pattern needs a type: ${PATTERN_TYPES.join(', ')}`);
+  const type = r.oneOf(value.type, PATTERN_TYPES, [...path, 'type'], 'pattern');
+  if (!type) return undefined;
+  const pattern: ScenePattern = { type };
+  const at = (key: string): Path => [...path, key];
+  const ranged = (key: keyof typeof PATTERN_LIMITS) => r.number(value[key], at(key), ...PATTERN_LIMITS[key]);
+  /** A setting only some types or motions use: refused elsewhere, with what it works with. */
+  const only = (key: string, applies: boolean, worksWith: string) => {
+    if (value[key] === undefined) return false;
+    if (!applies) r.fail(at(key), `${key} only works with ${worksWith}`);
+    return applies;
+  };
+  if (value.color !== undefined) pattern.color = r.color(value.color, at('color'));
+  if (value.opacity !== undefined) pattern.opacity = ranged('opacity');
+  if (value.spacing !== undefined) pattern.spacing = ranged('spacing');
+  if (value.size !== undefined) pattern.size = ranged('size');
+  if (only('major', usesMajor(pattern), 'type: grid')) {
+    const major = value.major;
+    if (isNum(major) && Number.isInteger(major) && major >= 0 && major <= PATTERN_LIMITS.major[1]) pattern.major = major;
+    else r.fail(at('major'), `major is a whole number of cells from 0 to ${PATTERN_LIMITS.major[1]}, got ${show(major)}`);
+  }
+  if (only('angle', usesAngle(pattern), 'type: lines')) pattern.angle = ranged('angle');
+  if (value.fade !== undefined) pattern.fade = r.oneOf(value.fade, PATTERN_FADES, at('fade'), 'fade');
+  if (value.motion !== undefined) pattern.motion = r.oneOf(value.motion, PATTERN_MOTIONS, at('motion'), 'motion');
+  const motion = { motion: pattern.motion ?? 'none' };
+  if (only('direction', usesDirection(motion), 'motion: drift or sweep')) {
+    pattern.direction = r.oneOf(value.direction, PATTERN_DIRECTIONS, at('direction'), 'direction');
+  }
+  if (only('speed', usesSpeed(motion), 'motion: drift')) pattern.speed = ranged('speed');
+  if (only('every', usesEvery(motion), 'motion: breathe, wave or sweep')) {
+    const every = r.seconds(value.every, at('every'));
+    const [min, max] = PATTERN_LIMITS.every;
+    if (every !== undefined && (every < min || every > max)) r.fail(at('every'), `must be between ${min} and ${max}`);
+    else pattern.every = every;
+  }
+  if (only('strength', usesStrength(motion), 'motion: breathe, wave or sweep')) pattern.strength = ranged('strength');
+  return pattern;
 }
 
 function canvasSize(r: Reader, value: unknown, path: Path): [number, number] | undefined {

@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Point, Route, Side, TextProps } from '../model/types';
+import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -118,9 +118,13 @@ export interface SceneItem {
   pillPadding?: number;
 }
 
+/** A background pattern as written: its type and the values given (null = `pattern: none`). */
+export type ScenePattern = { type: PatternType } & Partial<Omit<Pattern, 'type'>>;
+export const PATTERN_KEYS = ['type', 'color', 'opacity', 'spacing', 'size', 'major', 'angle', 'fade', 'motion', 'direction', 'speed', 'every', 'strength'] as const;
+
 export interface SceneDoc {
   name?: string;
-  canvas: { width: number; height: number; background?: string; length?: number };
+  canvas: { width: number; height: number; background?: string; pattern?: ScenePattern | null; length?: number };
   defaults: { in?: SceneAnim; out?: SceneAnim };
   items: SceneItem[];
 }

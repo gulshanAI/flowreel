@@ -1,4 +1,4 @@
-import type { Anim, AnimType, Item, Project, TextProps } from '../model/types';
+import type { Anim, AnimType, Item, Pattern, Project, TextProps } from '../model/types';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { COMMON_ANIMS, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
 import { fitTextBox, type MeasureText } from '../model/textFit';
@@ -17,8 +17,10 @@ import {
   type SceneAnim,
   type SceneDoc,
   type SceneItem,
+  type ScenePattern,
 } from './format';
 import { didYouMean } from './suggest';
+import { newPattern, withMotion } from '../model/pattern';
 
 /** Ids for every scene item: its own, or `${base}${n}` in order for items without one. */
 export function assignIds(items: readonly SceneItem[]): string[] {
@@ -116,6 +118,17 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
   return type === 'text' ? fitTextBox(item, measure) : item;
 }
 
+/** A pattern from scene code: its type's defaults, its motion's defaults, then the values given. */
+export function resolvePattern(s: ScenePattern | null | undefined): Pattern | undefined {
+  if (!s) return undefined;
+  const base = newPattern(s.type);
+  const pattern = s.motion ? withMotion(base, s.motion) : base;
+  for (const [key, value] of Object.entries(s)) {
+    if (value !== undefined) (pattern as unknown as Record<string, unknown>)[key] = value;
+  }
+  return pattern;
+}
+
 /**
  * Turns checked scene code into a project: ids, defaults, placement helpers (in dependency order),
  * relative timing and connections. Problems carry paths; the project is best effort when there are any.
@@ -133,6 +146,8 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     duration: length,
     items: [],
   };
+  const pattern = resolvePattern(scene.canvas.pattern);
+  if (pattern) project.pattern = pattern;
   const ids = assignIds(scene.items);
   const index = new Map(ids.map((id, i) => [id, i]));
   const findRef = (ref: string, path: Path): number | undefined => {

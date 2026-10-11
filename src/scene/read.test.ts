@@ -219,3 +219,60 @@ describe('readScene: loops', () => {
     expect(messages({ items: [{ arrow: 'a -> b', loop: 'pulse' }] })[0]).toContain(`doesn't apply to arrow items`);
   });
 });
+
+describe('readScene: background patterns', () => {
+  const pattern = (value: unknown) => read({ canvas: { pattern: value } });
+  const problem = (value: unknown) => pattern(value).problems[0];
+
+  it('reads a type name, none, or a mapping', () => {
+    expect(pattern('dots')).toEqual({ scene: expect.objectContaining({ canvas: { width: 1080, height: 1920, pattern: { type: 'dots' } } }), problems: [] });
+    expect(pattern('none').scene.canvas.pattern).toBeNull();
+    const full = pattern({
+      type: 'grid',
+      color: '#38BDF8',
+      opacity: 0.1,
+      spacing: 80,
+      size: 2,
+      major: 4,
+      fade: 'center',
+      motion: 'sweep',
+      direction: 'left',
+      every: '6s',
+      strength: 2,
+    });
+    expect(full.problems).toEqual([]);
+    expect(full.scene.canvas.pattern).toEqual({ type: 'grid', color: '#38bdf8', opacity: 0.1, spacing: 80, size: 2, major: 4, fade: 'center', motion: 'sweep', direction: 'left', every: 6, strength: 2 });
+    expect(pattern({ type: 'lines', angle: 30, motion: 'drift', speed: 40 }).scene.canvas.pattern).toEqual({ type: 'lines', angle: 30, motion: 'drift', speed: 40 });
+  });
+
+  it('suggests a type, and needs one in a mapping', () => {
+    expect(problem('dotz')).toEqual({ path: ['canvas', 'pattern'], message: expect.stringContaining('unknown pattern "dotz" (did you mean "dots"?)') });
+    expect(problem({ opacity: 0.1 })).toEqual({ path: ['canvas', 'pattern'], message: expect.stringContaining('a pattern needs a type') });
+    expect(problem(12).message).toContain('expected a pattern like "dots"');
+    expect(problem({ type: 'grid', fade: 'middle' }).path).toEqual(['canvas', 'pattern', 'fade']);
+    expect(problem({ type: 'grid', motion: 'drfit' }).message).toContain('did you mean "drift"');
+    expect(problem({ type: 'grid', motion: 'drift', direction: 'north' }).message).toContain('unknown direction');
+    expect(problem({ type: 'grid', spacng: 40 })).toEqual({ path: ['canvas', 'pattern', 'spacng'], message: 'unknown key "spacng" (did you mean "spacing"?)' });
+  });
+
+  it('refuses settings that the type or motion does not use', () => {
+    expect(problem({ type: 'grid', angle: 30 })).toEqual({ path: ['canvas', 'pattern', 'angle'], message: 'angle only works with type: lines' });
+    expect(problem({ type: 'dots', major: 4 }).message).toBe('major only works with type: grid');
+    expect(problem({ type: 'dots', motion: 'breathe', speed: 40 }).message).toBe('speed only works with motion: drift');
+    expect(problem({ type: 'dots', motion: 'wave', direction: 'up' }).message).toBe('direction only works with motion: drift or sweep');
+    expect(problem({ type: 'dots', motion: 'drift', every: 3 }).message).toBe('every only works with motion: breathe, wave or sweep');
+    expect(problem({ type: 'dots', strength: 2 }).message).toBe('strength only works with motion: breathe, wave or sweep');
+  });
+
+  it('checks ranges', () => {
+    expect(problem({ type: 'dots', spacing: 8 }).message).toBe('must be between 16 and 400');
+    expect(problem({ type: 'dots', opacity: 2 }).message).toBe('must be between 0 and 1');
+    expect(problem({ type: 'dots', size: 0 }).message).toBe('must be between 0.5 and 20');
+    expect(problem({ type: 'grid', major: 2.5 }).message).toBe('major is a whole number of cells from 0 to 20, got 2.5');
+    expect(problem({ type: 'lines', angle: 200 }).message).toBe('must be between 0 and 180');
+    expect(problem({ type: 'dots', motion: 'drift', speed: 0 }).message).toBe('must be between 1 and 500');
+    expect(problem({ type: 'dots', motion: 'wave', every: '0.2s' }).message).toBe('must be between 0.5 and 60');
+    expect(problem({ type: 'dots', motion: 'wave', strength: 9 }).message).toBe('must be between 0.1 and 5');
+    expect(problem({ type: 'dots', color: 'blue' }).message).toContain('is not a color');
+  });
+});

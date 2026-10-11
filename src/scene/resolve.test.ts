@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sceneToProject } from './index';
-import { assignIds } from './resolve';
+import { assignIds, resolvePattern } from './resolve';
 import type { Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
+import { newPattern, withMotion } from '../model/pattern';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const load = (yaml: string) => sceneToProject(yaml, measure);
@@ -16,6 +17,25 @@ const byId = (project: Project, id: string) => project.items.find((item) => item
 describe('canvas', () => {
   it('fills in defaults', () => {
     expect(ok('items: []\n')).toMatchObject({ name: 'Untitled', width: 1080, height: 1920, background: '#0b0b0c', duration: 10, items: [] });
+  });
+
+  it('fills in a background pattern from its type and motion', () => {
+    expect(ok('items: []\n').pattern).toBeUndefined();
+    expect('pattern' in ok('canvas:\n  pattern: none\n')).toBe(false);
+    expect(ok('canvas:\n  pattern: dots\n').pattern).toEqual(newPattern('dots'));
+    expect(ok('canvas:\n  pattern:\n    type: grid\n    motion: sweep\n').pattern).toEqual(withMotion(newPattern('grid'), 'sweep'));
+    expect(ok('canvas:\n  pattern:\n    type: grid\n    motion: sweep\n    direction: left\n    every: 6s\n    opacity: 0.2\n').pattern).toEqual({
+      ...withMotion(newPattern('grid'), 'sweep'),
+      direction: 'left',
+      every: 6,
+      opacity: 0.2,
+    });
+  });
+
+  it('keeps defaults for pattern values that were left out or had problems', () => {
+    expect(resolvePattern({ type: 'dots', spacing: undefined, motion: 'wave' })).toEqual(withMotion(newPattern('dots'), 'wave'));
+    expect(resolvePattern(null)).toBeUndefined();
+    expect(resolvePattern(undefined)).toBeUndefined();
   });
 
   it('reads presets and rounds odd sizes to even', () => {
