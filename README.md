@@ -51,11 +51,10 @@ Every push or merge to `main` runs `.github/workflows/deploy.yml`:
 
 That is the **test** stage, served at http://flowreel.ahabyte.com once DNS has a CNAME to
 `flowreel.ahabyte.com.s3-website.ap-south-1.amazonaws.com`. The AWS keys live in the GitHub `test` environment as
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. They belong to the IAM user `flowreel-deployer`, which can only manage
-files in that one bucket.
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. They belong to the IAM user `s3_upload_host`, which has full S3 access
+(`AmazonS3FullAccess`).
 
-To deploy by hand: run `npm run build`, then `S3_BUCKET=flowreel.ahabyte.com ./scripts/deploy.sh` with AWS credentials
-for that user.
+To deploy by hand: run `npm run build`, then `S3_BUCKET=flowreel.ahabyte.com ./scripts/deploy.sh` with AWS credentials for that user.
 
 S3 website endpoints are plain HTTP. Browsers only allow video encoding (MP4 export) on HTTPS pages, so export needs
 HTTPS in front of the bucket, for example a proxied DNS record at Cloudflare.

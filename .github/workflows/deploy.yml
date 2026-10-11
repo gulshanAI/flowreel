@@ -41,7 +41,7 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
-      - name: AWS credentials (flowreel-deployer, bucket-only access)
+      - name: AWS credentials (IAM user s3_upload_host)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
