@@ -126,11 +126,45 @@ export interface Item {
   animOut: Anim;
 }
 
+export type PatternType = 'grid' | 'dots' | 'lines' | 'plus' | 'isometric' | 'hexagons' | 'rings';
+export type PatternMotion = 'none' | 'drift' | 'breathe' | 'wave' | 'sweep';
+export type PatternFade = 'none' | 'center' | 'top' | 'bottom';
+export type PatternDirection = 'up' | 'down' | 'left' | 'right' | 'up-left' | 'up-right' | 'down-left' | 'down-right';
+
+/** A faint pattern drawn over the background colour, behind every item, optionally animated. */
+export interface Pattern {
+  type: PatternType;
+  color: string;
+  /** 0–1. */
+  opacity: number;
+  /** Pixels between lines, dots or marks. */
+  spacing: number;
+  /** Line width, or the dot radius for dots. */
+  size: number;
+  /** Grid: a brighter line every N cells; 0 = none. */
+  major: number;
+  /** Lines: degrees; 0 = horizontal, 45 = rising to the right, 90 = vertical. */
+  angle: number;
+  /** Where it fades out: keep the centre, the top or the bottom. */
+  fade: PatternFade;
+  motion: PatternMotion;
+  /** Drift and sweep. */
+  direction: PatternDirection;
+  /** Drift: pixels per second. */
+  speed: number;
+  /** Breathe, wave and sweep: seconds per cycle. */
+  every: number;
+  /** Breathe, wave and sweep: how much brighter (1 = default). */
+  strength: number;
+}
+
 export interface Project {
   name: string;
   width: number;
   height: number;
   background: string;
+  /** Drawn over the background colour; none when absent. */
+  pattern?: Pattern;
   duration: number;
   /** Paint order: last item is drawn on top. */
   items: Item[];
