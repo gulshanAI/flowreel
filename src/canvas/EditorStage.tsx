@@ -11,6 +11,7 @@ import { routePath } from '../render/routing';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
 import { hasLibraryDrag, readLibraryDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
+import { useTouch } from '../ui/useMediaQuery';
 import { linkLabel } from '../model/createItem';
 import { defaultRoute, moveLink, withEnd } from '../model/links';
 import { round2 } from '../model/math';
@@ -22,13 +23,11 @@ import type { Item, Link, LinkEnd, Point, Side } from '../model/types';
 const PADDING = 32;
 const ACCENT = '#f5a524';
 const DARK = '#111111';
-// Screen pixels; divided by the zoom so they look the same at any canvas size.
-const DOT_RADIUS = 6;
-/** Dots sit this far outside each side, clear of the transformer's resize handles on the side. */
-const DOT_OFFSET = 14;
-const HANDLE_RADIUS = 7;
-const SNAP_DISTANCE = 18;
-const HOVER_MARGIN = DOT_OFFSET + DOT_RADIUS + 4;
+// Screen pixels; divided by the zoom so they look the same at any canvas size. Fingers get bigger targets.
+// Dots sit dotOffset outside each side, clear of the transformer's resize handles on the side; on touch they span
+// 14–34 px out, below the rotate anchor at 40–56 px.
+const MOUSE_SIZES = { dot: 6, dotOffset: 14, handle: 7, snap: 18, anchor: 9, rotate: 28 };
+const TOUCH_SIZES = { dot: 10, dotOffset: 24, handle: 12, snap: 28, anchor: 16, rotate: 48 };
 const HIT_BAND = 14;
 const MIN_DRAG = 3;
 const MIN_CREATE_DRAG = 30;
@@ -69,6 +68,8 @@ export function EditorStage() {
   const selectedId = useEditor((s) => s.selectedId);
   const { select, updateItem, addItem, setPlaying, connect, connectToNew } = useEditor.getState();
   useSyncExternalStore(subscribeIconImages, iconImagesVersion);
+  const touch = useTouch();
+  const sizes = touch ? TOUCH_SIZES : MOUSE_SIZES;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(wrapRef);
@@ -98,8 +99,8 @@ export function EditorStage() {
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
 
   // Gesture handlers run outside React's render; they read the latest values from here.
-  const live = useRef({ project, time, scale, originX, originY });
-  live.current = { project, time, scale, originX, originY };
+  const live = useRef({ project, time, scale, originX, originY, sizes });
+  live.current = { project, time, scale, originX, originY, sizes };
 
   // Item groups mount/unmount as the playhead moves, so re-attach the transformer after every render.
   useEffect(() => {
@@ -118,11 +119,11 @@ export function EditorStage() {
 
   /** The topmost visible item (not a line) under a canvas point, with a small margin around it. */
   const itemAt = (point: Point, exclude?: string): Item | undefined => {
-    const { project: p, time: t, scale: s } = live.current;
+    const { project: p, time: t, scale: s, sizes: z } = live.current;
     for (let i = p.items.length - 1; i >= 0; i--) {
       const item = p.items[i];
       if (item.link || item.id === exclude || !resolveItem(item, t).visible) continue;
-      if (contains(inflate(boundsOf(item), HOVER_MARGIN / s), point)) return item;
+      if (contains(inflate(boundsOf(item), (z.dotOffset + z.dot + 4) / s), point)) return item;
     }
     return undefined;
   };
@@ -133,7 +134,7 @@ export function EditorStage() {
     const bounds = boundsOf(item);
     const side = SIDES.find((s) => {
       const [x, y] = sidePoint(bounds, s);
-      return Math.hypot(x - point[0], y - point[1]) <= SNAP_DISTANCE / live.current.scale;
+      return Math.hypot(x - point[0], y - point[1]) <= live.current.sizes.snap / live.current.scale;
     });
     return side ? { item: item.id, side } : { item: item.id };
   };
@@ -153,8 +154,11 @@ export function EditorStage() {
     updateItem(item.id, { link: relink(item.link, g.end, g.target ? asEnd(g.target) : { point: roundPoint(g.pointer) }) });
   };
 
-  /** Follows the mouse until release (commit) or Esc (cancel). The store only changes on commit: one undo step. */
-  const runGesture = (start: Gesture, event: MouseEvent) => {
+  /** Cancels the connect or end gesture in progress, if any. */
+  const cancelGesture = useRef<(() => void) | null>(null);
+
+  /** Follows the pointer until release (commit), or Esc or a pointer cancel (nothing changes). The store only changes on commit: one undo step. */
+  const runGesture = (start: Gesture, event: PointerEvent) => {
     setPlaying(false);
     setHoverId(null);
     const startX = event.clientX;
@@ -168,25 +172,35 @@ export function EditorStage() {
     }
     let current = start;
     setGesture(current);
-    const move = (e: MouseEvent) => {
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
       const pointer = toCanvas(e.clientX, e.clientY);
       const moved = Math.max(current.moved, Math.hypot(e.clientX - startX, e.clientY - startY));
       current = { ...current, pointer, target: targetAt(pointer, exclude), moved };
       setGesture(current);
     };
     const stop = (commit: boolean) => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', key);
+      cancelGesture.current = null;
       setGesture(null);
       if (commit) finishGesture(current);
     };
-    const up = () => stop(true);
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === event.pointerId) stop(true);
+    };
+    const cancel = (e: PointerEvent) => {
+      if (e.pointerId === event.pointerId) stop(false);
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') stop(false);
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+    cancelGesture.current = () => stop(false);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
     window.addEventListener('keydown', key);
   };
 
@@ -208,7 +222,10 @@ export function EditorStage() {
   }, [gesture, ctx, project.items, time]);
 
   const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx) : []), [selected, ctx, gesture]);
-  const hovered = !gesture && !moving && hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
+  // Touch has no hover: the selected item, if on screen now, shows its dots instead.
+  const hovered = hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
+  const touchDots = touch && selected && !selected.link && resolveItem(selected, time).visible ? selected : undefined;
+  const dotItem = gesture || moving ? undefined : (hovered ?? touchDots);
   const targetItem = gesture?.target ? project.items.find((item) => item.id === gesture.target!.item) : undefined;
 
   const openLabelEditor = (item: Item) => {
@@ -247,7 +264,7 @@ export function EditorStage() {
         <Stage
           width={size.width}
           height={size.height}
-          onMouseDown={(event) => {
+          onPointerDown={(event) => {
             if (event.target === event.target.getStage()) select(null);
           }}
           onMouseMove={(event) => {
@@ -266,7 +283,7 @@ export function EditorStage() {
                 shadowColor="black"
                 shadowBlur={40}
                 shadowOpacity={0.6}
-                onMouseDown={() => select(null)}
+                onPointerDown={() => select(null)}
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
                 {project.pattern && <Shape {...patternShapeConfig(project, time)} />}
@@ -290,9 +307,14 @@ export function EditorStage() {
                           if (node) groupRefs.current.set(item.id, node);
                           else groupRefs.current.delete(item.id);
                         }}
-                        draggable={!item.link || ('point' in item.link.from && 'point' in item.link.to)}
-                        onMouseDown={() => select(item.id)}
+                        // Not while a connect or end gesture runs: the press's follow-up mousedown/touchstart lands after the
+                        // dot or handle it started on is gone, on whatever is underneath.
+                        draggable={!gesture && (!item.link || ('point' in item.link.from && 'point' in item.link.to))}
+                        onPointerDown={() => select(item.id)}
                         onDblClick={() => {
+                          if (item.link) openLabelEditor(item);
+                        }}
+                        onDblTap={() => {
                           if (item.link) openLabelEditor(item);
                         }}
                         onDragStart={() => {
@@ -344,24 +366,24 @@ export function EditorStage() {
                 })}
               </Group>
 
-              {hovered &&
+              {dotItem &&
                 SIDES.map((side) => {
-                  const [x, y] = sidePoint(boundsOf(hovered), side);
+                  const [x, y] = sidePoint(boundsOf(dotItem), side);
                   const [nx, ny] = NORMAL[side];
                   return (
                     <Circle
                       key={side}
-                      x={x + nx * px(DOT_OFFSET)}
-                      y={y + ny * px(DOT_OFFSET)}
-                      radius={px(DOT_RADIUS)}
+                      x={x + nx * px(sizes.dotOffset)}
+                      y={y + ny * px(sizes.dotOffset)}
+                      radius={px(sizes.dot)}
                       fill={ACCENT}
                       stroke={DARK}
                       strokeWidth={px(1.5)}
                       onMouseEnter={(e) => setCursor(e, 'crosshair')}
                       onMouseLeave={(e) => setCursor(e, 'default')}
-                      onMouseDown={(e) => {
+                      onPointerDown={(e) => {
                         e.cancelBubble = true;
-                        runGesture({ kind: 'connect', from: { item: hovered.id, side }, pointer: [x, y], moved: 0 }, e.evt);
+                        runGesture({ kind: 'connect', from: { item: dotItem.id, side }, pointer: [x, y], moved: 0 }, e.evt);
                       }}
                     />
                   );
@@ -378,13 +400,13 @@ export function EditorStage() {
                         key={end}
                         x={x}
                         y={y}
-                        radius={px(HANDLE_RADIUS)}
+                        radius={px(sizes.handle)}
                         fill={DARK}
                         stroke={ACCENT}
                         strokeWidth={px(2)}
                         onMouseEnter={(e) => setCursor(e, 'crosshair')}
                         onMouseLeave={(e) => setCursor(e, 'default')}
-                        onMouseDown={(e) => {
+                        onPointerDown={(e) => {
                           e.cancelBubble = true;
                           runGesture({ kind: 'end', linkId: selected!.id, end, pointer: [x, y], moved: 0 }, e.evt);
                         }}
@@ -427,13 +449,13 @@ export function EditorStage() {
               enabledAnchors={selected ? anchorsFor(selected) : []}
               keepRatio={selected?.type === 'text' || selected?.type === 'icon'}
               flipEnabled={false}
-              rotateAnchorOffset={28}
-              anchorSize={9}
+              rotateAnchorOffset={sizes.rotate}
+              anchorSize={sizes.anchor}
               anchorStroke={ACCENT}
               anchorFill={DARK}
               borderStroke={ACCENT}
               boundBoxFunc={acceptBox}
-              onMouseDown={(event) => {
+              onPointerDown={(event) => {
                 event.cancelBubble = true;
               }}
             />
