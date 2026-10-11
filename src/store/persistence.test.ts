@@ -3,6 +3,7 @@ import { loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } f
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newLoop } from '../engine/loop';
+import { newPattern, withMotion } from '../model/pattern';
 
 const memoryStorage = () => {
   const map = new Map<string, string>();
@@ -130,6 +131,20 @@ describe('persistence', () => {
     saveProject(project, storage);
     expect(loadProject(storage)).toEqual(project);
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, items: [{ ...box, loop: { type: 'wobble' } }] }));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('round-trips a background pattern and rejects a broken one', () => {
+    const storage = memoryStorage();
+    const project = { ...defaultProject(), pattern: { ...withMotion(newPattern('grid'), 'drift'), fade: 'center' as const } };
+    saveProject(project, storage);
+    expect(loadProject(storage)).toEqual(project);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, pattern: { ...project.pattern, type: 'stars' } }));
+    expect(loadProject(storage)).toBeNull();
+    const { spacing: _spacing, ...noSpacing } = project.pattern;
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, pattern: noSpacing }));
+    expect(loadProject(storage)).toBeNull();
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, pattern: { ...project.pattern, motion: 'spin' } }));
     expect(loadProject(storage)).toBeNull();
   });
 });

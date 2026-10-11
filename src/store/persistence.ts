@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { PATTERN_DIRECTIONS, PATTERN_FADES, PATTERN_MOTIONS, PATTERN_TYPES } from '../model/pattern';
 
 export const STORAGE_KEY = 'motion-poc:project';
 
@@ -60,6 +61,17 @@ const isLoop = (value: unknown) =>
   (value.on === 'rhythm' || value.on === 'arrivals') &&
   isString(value.color);
 
+const isPattern = (value: unknown) =>
+  isObject(value) &&
+  PATTERN_TYPES.includes(value.type as never) &&
+  PATTERN_FADES.includes(value.fade as never) &&
+  PATTERN_MOTIONS.includes(value.motion as never) &&
+  PATTERN_DIRECTIONS.includes(value.direction as never) &&
+  isString(value.color) &&
+  [value.opacity, value.spacing, value.size, value.major, value.angle, value.speed, value.every, value.strength].every(isNumber) &&
+  (value.spacing as number) > 0 &&
+  (value.every as number) > 0;
+
 const isFlow = (value: unknown) => isObject(value) && isNumber(value.dots) && isNumber(value.speed) && isString(value.color);
 
 /** `connect` from saves made before links (converted on load). */
@@ -114,6 +126,7 @@ export function isProject(value: unknown): value is Project {
     isObject(value) &&
     typeof value.name === 'string' &&
     typeof value.background === 'string' &&
+    (value.pattern === undefined || isPattern(value.pattern)) &&
     isNumber(value.width) &&
     isNumber(value.height) &&
     isNumber(value.duration) &&

@@ -266,3 +266,17 @@ export function paintPattern(ctx: PatternPainter, p: Pattern, marks: Mark[]): vo
   }
   ctx.restore();
 }
+
+/**
+ * A Konva shape config that paints the project's pattern at time `t` on the native canvas context.
+ * The editor and the exporter both use it, so the video matches the editor. It never takes clicks.
+ */
+export function patternShapeConfig(project: { width: number; height: number; pattern?: Pattern }, t: number) {
+  const { pattern, width, height } = project;
+  return {
+    listening: false,
+    sceneFunc: (context: { _context: PatternPainter }) => {
+      if (pattern) paintPattern(context._context, pattern, patternMarks(pattern, width, height, t));
+    },
+  };
+}

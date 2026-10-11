@@ -4,6 +4,7 @@ import { defaultProject } from '../model/defaults';
 import { resolveItem, REST } from '../engine/resolveItem';
 import { sceneToProject } from '../scene';
 import { newLoop } from '../engine/loop';
+import { newPattern } from '../model/pattern';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -121,6 +122,18 @@ describe('items', () => {
 });
 
 describe('project settings', () => {
+  it('sets and clears the background pattern, one undo step each', () => {
+    const store = fresh();
+    store.getState().updateProject({ pattern: newPattern('dots') });
+    expect(store.getState().project.pattern).toEqual(newPattern('dots'));
+    store.getState().updateProject({ pattern: undefined });
+    expect(store.getState().project.pattern).toBeUndefined();
+    store.temporal.getState().undo();
+    expect(store.getState().project.pattern?.type).toBe('dots');
+    store.temporal.getState().undo();
+    expect(store.getState().project.pattern).toBeUndefined();
+  });
+
   it('rounds canvas size to even numbers and clamps it to 200..3840', () => {
     const store = fresh();
     store.getState().updateProject({ width: 1081, height: 99999 });

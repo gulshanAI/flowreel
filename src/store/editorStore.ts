@@ -16,7 +16,7 @@ import { serializeProject } from '../scene/serialize';
 
 const HISTORY_LIMIT = 100;
 
-export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' | 'background' | 'duration'>>;
+export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' | 'background' | 'pattern' | 'duration'>>;
 
 export interface EditorState {
   project: Project;

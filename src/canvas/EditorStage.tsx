@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
-import { Arrow, Circle, Group, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
+import { Arrow, Circle, Group, Layer, Line, Rect, Shape, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
 import { describeItem, drawContext, frameAt, linkPath } from '../render/describe';
+import { patternShapeConfig } from '../render/pattern';
 import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
@@ -268,6 +269,7 @@ export function EditorStage() {
                 onMouseDown={() => select(null)}
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
+                {project.pattern && <Shape {...patternShapeConfig(project, time)} />}
                 {project.items.map((item) => {
                   // Loop timing (when dots arrive) comes from the saved project, so it holds still while an item is dragged.
                   const resolved = frameAt(item, time, timingCtx);
