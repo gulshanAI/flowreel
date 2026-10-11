@@ -67,6 +67,9 @@ try {
     await page.waitForTimeout(600);
     return page.evaluate(() => localStorage.getItem('motion-poc:scene'));
   };
+  // Fingers by id, for gestures where they land and lift at different times: [[id, x, y], …].
+  const fingers = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  const playhead = () => page.locator('.strip-track').evaluate((el) => Number(el.getAttribute('aria-valuenow')));
   const centre = (item) => [item.x + item.width / 2, item.y + item.height / 2];
   const tab = (name) => page.locator('.tabbar').getByRole('button', { name, exact: true });
 
@@ -139,12 +142,63 @@ try {
   await page.getByRole('button', { name: 'Fit canvas' }).tap();
   assert.equal(await page.getByRole('button', { name: 'Fit canvas' }).count(), 0, 'Fit returns to the fit view');
 
+  // 6b. A second finger landing mid-drag turns it into a zoom, and the rectangle goes back where it was.
+  view = await fit();
+  const resting = (await project()).items.find((item) => item.id === rect.id);
+  const [rx, ry] = view.screen(centre(resting));
+  await fingers('touchStart', [[0, rx, ry]]);
+  for (let i = 1; i <= 4; i++) await fingers('touchMove', [[0, rx + i * 6, ry]]);
+  await fingers('touchStart', [[0, rx + 24, ry], [1, rx + 84, ry]]);
+  for (let i = 1; i <= 8; i++) await fingers('touchMove', [[0, rx + 24 - i * 8, ry], [1, rx + 84 + i * 8, ry]]);
+  await fingers('touchEnd', []);
+  after = (await project()).items.find((item) => item.id === rect.id);
+  assert.deepEqual([after.x, after.y], [resting.x, resting.y], 'the drag the second finger interrupted is undone');
+  await page.getByRole('button', { name: 'Fit canvas' }).tap();
+
+  // 6c. A finger resting on the canvas while the sheet is dragged to full height (the canvas goes away under it) must
+  // not leave the canvas thinking a finger is still down: afterwards one finger still selects.
+  await tab('Add').tap();
+  view = await fit();
+  const handle = await page.locator('.sheet-handle').boundingBox();
+  const [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  // 40 px into the stage: once the canvas row collapses, the time strip is under this finger, so its lift misses the canvas.
+  const stageNow = await page.locator('.stage-wrap').boundingBox();
+  const [ex, ey] = [stageNow.x + stageNow.width / 2, stageNow.y + 40];
+  await fingers('touchStart', [[0, ex, ey]]);
+  await fingers('touchStart', [[0, ex, ey], [1, hx, hy]]);
+  for (let i = 1; i <= 10; i++) await fingers('touchMove', [[0, ex, ey], [1, hx, hy - i * 12]]);
+  // touchEnd lifts the fingers listed: the handle finger first (the sheet goes full and the canvas row collapses), then the other.
+  await fingers('touchEnd', [[1, hx, hy - 120]]);
+  await page.waitForTimeout(300);
+  await fingers('touchEnd', []);
+  await page.waitForTimeout(300);
+  assert.match(await page.locator('.sheet').getAttribute('class'), /full/, 'the sheet went full height');
+  await tab('Add').tap();
+  view = await fit();
+  await tap(view.screen([150, 150]));
+  await tab('Edit').tap();
+  assert.equal(await page.locator('.props-head .name-input').count(), 0, 'afterwards a tap on empty canvas still deselects');
+  await tab('Edit').tap();
+  view = await fit();
+  await tap(view.screen(centre(after)));
+  await tab('Edit').tap();
+  assert.equal(await page.locator('.props-head .name-input').count(), 1, 'and a tap on the rectangle still selects it');
+  await tab('Edit').tap();
+
   // 7. Trim the rectangle's bar in the Timeline sheet by dragging its right edge.
   await tab('Timeline').tap();
   await page.waitForTimeout(300); // bars get their width once the tracks are measured
   const label = await page.locator('.tl-label').first().boundingBox();
   await swipe([label.x + 80, label.y + label.height / 2], [label.x + 10, label.y + label.height / 2]);
   assert.equal(await page.locator('.tl-body').evaluate((el) => el.scrollLeft), 0, "a sideways swipe doesn't scroll the timeline");
+  // The ruler scrubs by touch; a vertical swipe on the rows scrolls, leaving the playhead alone.
+  const ruler = await page.locator('.tl-ruler').boundingBox();
+  await swipe([ruler.x + 4, ruler.y + ruler.height / 2], [ruler.x + ruler.width * 0.8, ruler.y + ruler.height / 2]);
+  assert.ok((await playhead()) > 7, `a swipe along the ruler scrubs (playhead at ${await playhead()})`);
+  const row = await page.locator('.tl-row').first().boundingBox();
+  const playheadBefore = await playhead();
+  await swipe([row.x + row.width * 0.7, row.y + row.height / 2], [row.x + row.width * 0.7, row.y + row.height / 2 + 80]); // empty track, past the bars
+  assert.equal(await playhead(), playheadBefore, 'a vertical swipe on a row leaves the playhead alone');
   const bar = page.locator('.tl-bar').filter({ has: page.locator('.tl-bar-label', { hasText: new RegExp(`^${rect.name}$`) }) });
   const edge = await bar.locator('.tl-edge.right').boundingBox();
   const edgeAt = [edge.x + edge.width / 2, edge.y + edge.height / 2];
