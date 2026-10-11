@@ -1,0 +1,52 @@
+# Builds Flowreel and deploys it to the test stage (the S3 website behind flowreel.ahabyte.com)
+# on every push or merge to main. It can also be run by hand from the Actions tab.
+name: Deploy to test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer one waits instead of cutting an upload short.
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: test
+      url: http://flowreel.ahabyte.com
+    env:
+      AWS_REGION: ap-south-1
+      S3_BUCKET: flowreel.ahabyte.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: AWS credentials (flowreel-deployer, bucket-only access)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload to S3
+        run: ./scripts/deploy.sh

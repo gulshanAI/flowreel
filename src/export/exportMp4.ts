@@ -6,6 +6,7 @@ import { ensureFonts } from '../render/fonts';
 import { getIconImage, loadIconImage } from '../icons/iconImages';
 import { drawSceneOnLayer } from './drawScene';
 import { frameCount } from './frameSchedule';
+import { exportProblem } from './support';
 
 export class UnsupportedExportError extends Error {}
 
@@ -26,11 +27,12 @@ async function preloadIcons(project: Project): Promise<void> {
 /** Renders every frame off-screen and encodes an H.264 MP4 exactly project.width × project.height. */
 export async function exportMp4(project: Project, { fps, onProgress, signal }: ExportOptions): Promise<Blob> {
   const { width, height } = project;
-  const supported =
-    typeof VideoEncoder !== 'undefined' && (await canEncodeVideo('avc', { width, height, quality: QUALITY_HIGH }));
-  if (!supported) {
-    throw new UnsupportedExportError('This browser can’t encode MP4 (H.264) video. Please use Chrome, Edge or Safari.');
-  }
+  // Browsers only offer video encoding (WebCodecs) on https:// pages and localhost.
+  const secure = typeof window === 'undefined' || window.isSecureContext !== false;
+  const encoder =
+    secure && typeof VideoEncoder !== 'undefined' && (await canEncodeVideo('avc', { width, height, quality: QUALITY_HIGH }));
+  const problem = exportProblem({ secure, encoder });
+  if (problem) throw new UnsupportedExportError(problem);
   await ensureFonts();
   await preloadIcons(project);
 

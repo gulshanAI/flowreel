@@ -42,3 +42,21 @@ follows. Edit the canvas and only the matching values in the code change; commen
   `meter` (Shapes → Meter, or `meter: RAM` with `level: 0% -> 90%` and `warn: true`) fills up over time.
 - Loops: any shape, text, icon or meter can repeat `pulse`, `ping`, `shake`, `blink`, `bounce`, `float` or
   `spin` on its own rhythm, or with `on: arrivals` once per flow dot that reaches it (Properties → Loop).
+
+## Deployment
+
+Every push or merge to `main` runs `.github/workflows/deploy.yml`:
+1. it installs dependencies, runs the unit tests, then type-checks and builds;
+2. it uploads `dist/` to the S3 website bucket `flowreel.ahabyte.com` (region `ap-south-1`) with `scripts/deploy.sh`.
+
+That is the **test** stage, served at http://flowreel.ahabyte.com once DNS has a CNAME to
+`flowreel.ahabyte.com.s3-website.ap-south-1.amazonaws.com`. The AWS keys live in the GitHub `test` environment as
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. They belong to the IAM user `flowreel-deployer`, which can only manage
+files in that one bucket.
+
+To deploy by hand: run `npm run build`, then `S3_BUCKET=flowreel.ahabyte.com ./scripts/deploy.sh` with AWS credentials
+for that user.
+
+S3 website endpoints are plain HTTP. Browsers only allow video encoding (MP4 export) on HTTPS pages, so export needs
+HTTPS in front of the bucket, for example a proxied DNS record at Cloudflare.
+
