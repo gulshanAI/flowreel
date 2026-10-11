@@ -7,21 +7,34 @@ import { Timeline } from '../timeline/Timeline';
 import { ExportDialog } from '../export/ExportDialog';
 import { AiDrawer } from '../ai/AiDrawer';
 import { useEditor } from '../store/useEditor';
+import { useLayout, type Layout } from '../ui/useMediaQuery';
+import { PhoneShell } from './PhoneShell';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
-import { useLayout } from '../ui/useMediaQuery';
 
 export function App() {
   usePlayback();
   useShortcuts();
-  const [exporting, setExporting] = useState(false);
-  const [rightTab, setRightTab] = useState<RightTab>('properties');
   const layout = useLayout();
+  const [exporting, setExporting] = useState(false);
+  const openExport = () => setExporting(true);
+  return (
+    <>
+      {layout === 'phone' ? <PhoneShell onExport={openExport} /> : <DesktopShell layout={layout} onExport={openExport} />}
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      <AiDrawer />
+    </>
+  );
+}
+
+/** Library, canvas and Properties/Code side by side, with the timeline below: desktop and compact. */
+function DesktopShell({ layout, onExport }: { layout: Layout; onExport: () => void }) {
+  const [rightTab, setRightTab] = useState<RightTab>('properties');
   return (
     <div className={`app${rightTab === 'code' ? ' code-open' : ''}`}>
       <TopBar
         layout={layout}
-        onExport={() => setExporting(true)}
+        onExport={onExport}
         onPattern={() => {
           useEditor.getState().select(null);
           setRightTab('properties');
@@ -33,8 +46,6 @@ export function App() {
       </main>
       <RightPanel tab={rightTab} onTab={setRightTab} />
       <Timeline />
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
-      <AiDrawer />
     </div>
   );
 }

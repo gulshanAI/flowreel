@@ -10,6 +10,7 @@ import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
+import { CanvasSizeField } from './CanvasSizeField';
 import { IconPicker } from './IconPicker';
 import { BackgroundSection } from './BackgroundSection';
 
@@ -26,7 +27,8 @@ const ALIGNS: { value: TextProps['align']; label: string }[] = [
   { value: 'right', label: 'Right' },
 ];
 
-export function PropertiesPanel() {
+/** On a phone (`phone`), nothing selected also shows the canvas size and length, which its top bar has no room for. */
+export function PropertiesPanel({ phone = false }: { phone?: boolean }) {
   const item = useEditor((s) => s.project.items.find((i) => i.id === s.selectedId) ?? null);
   return (
     <div className="props">
@@ -34,16 +36,33 @@ export function PropertiesPanel() {
         <ItemProperties key={item.id} item={item} />
       ) : (
         <>
+          {phone && <CanvasSection />}
           <BackgroundSection />
           <div className="empty-state">
             <p>Select an item on the canvas or in the timeline to edit it.</p>
             <p className="hint">
-              Add shapes, text and icons from the left panel. Space plays, ⌫ deletes, ⌘D duplicates, ⌘Z undoes.
+              {phone
+                ? 'Tap Add to place shapes, text and icons. Tap an item to edit it, drag to move it, and use two fingers to zoom the canvas.'
+                : 'Add shapes, text and icons from the left panel. Space plays, ⌫ deletes, ⌘D duplicates, ⌘Z undoes.'}
             </p>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+/** Canvas size and length. */
+function CanvasSection() {
+  const duration = useEditor((s) => s.project.duration);
+  const { updateProject } = useEditor.getState();
+  return (
+    <Section title="Canvas">
+      <div className="canvas-size">
+        <CanvasSizeField />
+      </div>
+      <NumberField label="Length" value={duration} min={1} max={120} suffix="s" commitOnBlur onChange={(value) => updateProject({ duration: value })} />
+    </Section>
   );
 }
 

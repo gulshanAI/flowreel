@@ -14,7 +14,8 @@ import { trackPointer } from './pointer';
 
 type BarMode = 'move' | 'start' | 'end';
 
-export function Timeline() {
+/** `toolbar` off on a phone, where the time strip under the canvas has play and the time. */
+export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
   const project = useEditor((s) => s.project);
   const time = useEditor((s) => s.time);
   const playing = useEditor((s) => s.playing);
@@ -70,12 +71,14 @@ export function Timeline() {
 
   return (
     <section className="timeline">
-      <div className="tl-toolbar">
-        <IconButton icon={playing ? 'pause' : 'play'} title={playing ? 'Pause (Space)' : 'Play (Space)'} onClick={togglePlaying} />
-        <span className="tl-time">
-          {formatTime(time)} <span className="muted">/ {formatTime(project.duration)}</span>
-        </span>
-      </div>
+      {toolbar && (
+        <div className="tl-toolbar">
+          <IconButton icon={playing ? 'pause' : 'play'} title={playing ? 'Pause (Space)' : 'Play (Space)'} onClick={togglePlaying} />
+          <span className="tl-time">
+            {formatTime(time)} <span className="muted">/ {formatTime(project.duration)}</span>
+          </span>
+        </div>
+      )}
       <div className="tl-body">
         <div className="tl-labels">
           <div className="tl-ruler-spacer" />
@@ -104,7 +107,7 @@ export function Timeline() {
               <TrackBar item={item} pps={pps} selected={item.id === selectedId} onPointerDown={startBarDrag} />
             </div>
           ))}
-          {rows.length === 0 && <div className="tl-empty">Add items from the left panel; each gets a bar here.</div>}
+          {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
           {pps > 0 && <div className="tl-playhead" style={{ left: time * pps }} />}
         </div>
       </div>

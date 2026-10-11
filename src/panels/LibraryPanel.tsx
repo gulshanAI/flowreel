@@ -14,8 +14,13 @@ const SHAPES: { type: ItemType; label: string }[] = [
   { type: 'text', label: 'Text' },
 ];
 
-export function LibraryPanel() {
+/** Shapes and icons to add. On a phone `onAdded` closes the sheet; touch screens don't drag them (iOS would on long-press). */
+export function LibraryPanel({ draggable = true, onAdded }: { draggable?: boolean; onAdded?: () => void }) {
   const addItem = useEditor((s) => s.addItem);
+  const add = (type: ItemType, options?: { iconName?: string }) => {
+    addItem(type, options);
+    onAdded?.();
+  };
   return (
     <aside className="panel library">
       <h3 className="panel-title">Shapes</h3>
@@ -26,9 +31,9 @@ export function LibraryPanel() {
             type="button"
             className="shape-btn"
             title={`Add ${shape.label.toLowerCase()} (click, or drag onto the canvas)`}
-            draggable
-            onDragStart={(event) => startLibraryDrag(event.dataTransfer, { type: shape.type })}
-            onClick={() => addItem(shape.type)}
+            draggable={draggable}
+            onDragStart={draggable ? (event) => startLibraryDrag(event.dataTransfer, { type: shape.type }) : undefined}
+            onClick={() => add(shape.type)}
           >
             <Icon name={TYPE_ICON[shape.type]} size={18} />
             <span>{shape.label}</span>
@@ -36,7 +41,7 @@ export function LibraryPanel() {
         ))}
       </div>
       <h3 className="panel-title">Icons</h3>
-      <IconPicker draggableIcons onPick={(name) => addItem('icon', { iconName: name })} />
+      <IconPicker draggableIcons={draggable} onPick={(name) => add('icon', { iconName: name })} />
     </aside>
   );
 }
