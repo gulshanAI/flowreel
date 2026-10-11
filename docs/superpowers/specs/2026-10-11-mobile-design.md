@@ -46,7 +46,7 @@ An iPad in landscape is `compact` + touch; an iPad in portrait is `phone` + touc
 touch, and still works with the mouse.
 
 `src/ui/useMediaQuery.ts`: `useMediaQuery(query)` (matchMedia + change listener), `useLayout(): 'phone' | 'compact' | 'desktop'`
-and `useTouch(): boolean`. The breakpoints live in one place, `src/ui/layout.ts`, as `PHONE_MAX = 899` and `COMPACT_MAX = 1279`.
+and `useTouch(): boolean`. The breakpoints live there too, as `PHONE_MAX = 899` and `COMPACT_MAX = 1279`.
 
 ### Desktop (≥ 1280 px)
 
@@ -188,7 +188,7 @@ The touch rotate anchor sits above the top dot: the dot spans 14–34 px above t
   - Both share `ExportDialog` and `AiDrawer`.
 - `TopBar` takes `layout` and renders the variant for it.
 - `LibraryPanel` takes `onAdded` (the phone closes the sheet) and `draggable` (false on touch).
-- `PropertiesPanel` takes `showCanvas` (the phone shows the Canvas section).
+- `PropertiesPanel` takes `phone` (the Canvas section and the touch hint).
 - `Timeline` takes `toolbar` (false on the phone).
 - No model, store, scene-code or export changes.
 
