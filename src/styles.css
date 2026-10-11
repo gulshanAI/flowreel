@@ -117,7 +117,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-toolbar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid var(--border); }
 .tl-time { font-weight: 500; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-.tl-body { display: grid; flex: 1; grid-template-columns: 180px minmax(0, 1fr); align-items: start; min-height: 0; overflow-y: auto; }
+/* The last tick's label hangs past the tracks; clipped, so the timeline never scrolls (or gets swiped) sideways. */
+.tl-body { display: grid; flex: 1; grid-template-columns: 180px minmax(0, 1fr); align-items: start; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .tl-labels { border-right: 1px solid var(--border); }
 .tl-ruler-spacer, .tl-ruler { position: sticky; top: 0; z-index: 2; height: 26px; background: var(--panel); border-bottom: 1px solid var(--border); }
 .tl-ruler { cursor: ew-resize; }
