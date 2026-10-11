@@ -105,6 +105,9 @@ try {
   await opacity.press('Enter');
   code = await savedScene();
   assert.match(code, /\n {2}pattern:\n {4}type: grid\n {4}opacity: 0\.2\n/, 'Opacity is written under the pattern');
+  await page.getByRole('button', { name: 'Grid pattern' }).click();
+  code = await savedScene();
+  assert.match(code, / {4}opacity: 0\.2\n/, 'clicking the selected tile again keeps its settings');
 
   // 5. With an item selected, the top-bar Pattern button brings the Background section back.
   await page.locator('.tl-labels').getByText('card', { exact: true }).click();

@@ -89,7 +89,8 @@ type Mark =
 ```
 
 `paintPattern(ctx, pattern, marks)` draws them on any 2D canvas context:
-- lines and arcs are stroked at `pattern.size` with round caps;
+- lines and arcs are stroked at `pattern.size`;
+- caps are round, except when lines are split into pieces (see "Pieces" below). Then they are flat (`butt`), because neighbouring pieces of different brightness are stroked separately and round caps would overlap into a bright bead at every joint;
 - dots are filled;
 - everything is in `pattern.color`.
 - Marks are grouped by alpha (rounded to 1/256), so each group is one path and one draw call.
@@ -123,12 +124,12 @@ Each mark's alpha is `opacity × fade(x, y) × motion(x, y, t) × (major ? 2.2 :
   - `bottom`: `1 − smoothstep(0.05, 0.85, 1 − y/h)`.
 - **breathe:** `1 + 0.8k · sin²(π t / every)`.
 - **wave:**
-  - the front radius is `R = (t mod every) / every · (D + B)`, where D is the half-diagonal and the band is `B = max(90, 1.5 · spacing)`;
+  - the front radius is `R = −3B + (t mod every) / every · (D + 6B)`, where D is the half-diagonal and the band is `B = max(90, 1.5 · spacing)`. Each cycle starts and ends 3 band widths off the canvas, so a new cycle never jumps in brightness;
   - `boost = exp(−((dist − R) / B)²)`, where dist is the distance from the canvas centre;
   - the alpha factor is `1 + 2.5k · boost`.
 - **sweep:**
   - the band runs along the `direction` vector u, with `B = max(120, 2 · spacing)`;
-  - its position is `P = pmin − B + (t mod every) / every · (pmax − pmin + 2B)`, where pmin and pmax are the smallest and largest `x·u` over the canvas corners;
+  - its position is `P = pmin − 3B + (t mod every) / every · (pmax − pmin + 6B)`, where pmin and pmax are the smallest and largest `x·u` over the canvas corners. Like the wave, it starts and ends off the canvas;
   - `boost = exp(−((x·u − P) / B)²)`, and the alpha factor is `1 + 2.5k · boost`.
 - **Growth:** in a wave or sweep, a dot's radius is multiplied by `1 + 0.5k · boost`, and so are a plus mark's arms.
 
@@ -152,7 +153,7 @@ Each mark's alpha is `opacity × fade(x, y) × motion(x, y, t) × (major ? 2.2 :
     - Motion (None, Drift, Breathe, Wave, Sweep);
     - Direction (drift and sweep), Speed (drift, px/s);
     - Every (breathe, wave and sweep, in s), Strength (breathe, wave and sweep).
-  - Choosing a tile applies the type change rule from section 2. Choosing a motion applies `withMotion`.
+  - Choosing a tile applies the type change rule from section 2. Clicking the tile that is already selected changes nothing. Choosing a motion applies `withMotion`.
 - **Top bar:** a **Pattern** button (icon `grid-3x3`) next to the Background colour. It deselects everything and switches the right panel to Properties, where the Background section is.
 
 ## 5. Scene code
@@ -194,7 +195,7 @@ canvas:
     - "every only works with motion: breathe, wave or sweep";
     - "strength only works with motion: breathe, wave or sweep".
 - **Resolving:** start from `newPattern(type)`, apply `withMotion` when `motion` is given, then the given values.
-- **Writing scene code back:** `patternFields(pattern)` gives `type` plus each value that differs from its default (rounded to 2 decimals). Keys that don't apply to the type or motion are never written. `patternValue` is the bare type name when only `type` remains, otherwise the mapping.
+- **Writing scene code back:** `patternFields(pattern)` gives `type` plus each value that differs from its default (rounded to 2 decimals; opacity to 3, so 12.5 % survives). Keys that don't apply to the type or motion are never written. `patternValue` is the bare type name when only `type` remains, otherwise the mapping.
 - **Comparing:** `samePattern(a, b)` compares `patternFields` (two missing patterns are equal) and is part of `sameCanvas`.
 - **Patching:**
   - removing the pattern deletes the key;

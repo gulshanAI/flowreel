@@ -61,8 +61,9 @@ export function BackgroundSection() {
   const setPattern = (patch: Partial<Pattern>) => {
     if (pattern) updateProject({ pattern: { ...pattern, ...patch } });
   };
-  // A new type brings its own look; the colour, fade and motion carry over.
+  // A new type brings its own look; the colour, fade and motion carry over. The current type keeps its settings.
   const chooseType = (type: PatternType | null) => {
+    if ((pattern?.type ?? null) === type) return;
     updateProject({ pattern: type ? (pattern ? withType(pattern, type) : newPattern(type)) : undefined });
   };
   return (

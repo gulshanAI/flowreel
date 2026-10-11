@@ -125,7 +125,7 @@ describe('patternMarks', () => {
     const marks = dots(patternMarks(wave, W, H, 1.5));
     const biggest = marks.reduce((a, b) => (b.r > a.r ? b : a));
     expect(biggest.r).toBeGreaterThan(2.5 * 1.4);
-    const R = 0.5 * (Math.hypot(W, H) / 2 + 90);
+    const R = Math.hypot(W, H) / 4;
     expect(Math.abs(Math.hypot(biggest.x - W / 2, biggest.y - H / 2) - R)).toBeLessThan(40);
   });
 
@@ -161,12 +161,23 @@ describe('brightness', () => {
 
   it('brightens a ring that spreads from the centre in a wave', () => {
     const wave = withMotion(pattern('dots'), 'wave');
-    const R = 0.5 * (Math.hypot(W, H) / 2 + 90);
+    const R = Math.hypot(W, H) / 4;
     const front = motionAt(wave, W / 2 + R, H / 2, W, H, 1.5);
     const behind = motionAt(wave, W / 2 + R - 3 * 90, H / 2, W, H, 1.5);
     expect(front.alpha).toBeCloseTo(3.5);
     expect(front.grow).toBeCloseTo(1.5);
     expect(behind.alpha).toBeLessThan(1.01);
+  });
+
+  it.each(['wave', 'sweep'] as const)('starts each %s cycle off the canvas, so the brightness never jumps when it repeats', (motion) => {
+    const p = { ...withMotion(pattern('grid'), motion), strength: 5 };
+    const points: [number, number][] = [[W / 2, H / 2], [0, 0], [W, H], [0, H / 2], [W / 2, 0], [W / 2, H], [W, 0]];
+    for (const [x, y] of points) {
+      const end = motionAt(p, x, y, W, H, p.every - 1e-6).alpha;
+      const start = motionAt(p, x, y, W, H, 0).alpha;
+      expect(Math.abs(end - start)).toBeLessThan(0.01);
+      expect(start).toBeLessThan(1.01);
+    }
   });
 
   it('sweeps a bright band across in its direction', () => {
@@ -180,7 +191,7 @@ describe('brightness', () => {
 
 describe('paintPattern', () => {
   const fakeContext = () => {
-    const calls = { stroke: 0, fill: 0, alphas: [] as number[] };
+    const calls = { stroke: 0, fill: 0, alphas: [] as number[], caps: [] as string[] };
     const ctx = {
       globalAlpha: 1,
       strokeStyle: '',
@@ -196,6 +207,7 @@ describe('paintPattern', () => {
       stroke() {
         calls.stroke++;
         calls.alphas.push(ctx.globalAlpha);
+        calls.caps.push(ctx.lineCap);
       },
       fill() {
         calls.fill++;
@@ -212,6 +224,19 @@ describe('paintPattern', () => {
     expect(raw.strokeStyle).toBe('#38bdf8');
     expect(raw.lineWidth).toBe(1.5);
     expect(calls.alphas[0]).toBeCloseTo(0.08, 2);
+  });
+
+  it('rounds line ends, except on pieces of split lines, whose round ends would overlap and paint beads at each joint', () => {
+    const paint = (p: Pattern, t = 0) => {
+      const { ctx, calls } = fakeContext();
+      paintPattern(ctx, p, patternMarks(p, W, H, t));
+      return [...new Set(calls.caps)];
+    };
+    expect(paint(pattern('grid'))).toEqual(['round']);
+    expect(paint(pattern('plus'))).toEqual(['round']);
+    expect(paint(pattern('grid', { fade: 'center' }))).toEqual(['butt']);
+    expect(paint(withMotion(pattern('rings'), 'wave'), 1)).toEqual(['butt']);
+    expect(paint(withMotion(pattern('lines'), 'sweep'), 2)).toEqual(['butt']);
   });
 
   it('groups marks by brightness', () => {

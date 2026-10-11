@@ -30,6 +30,8 @@ const DIRECTIONS: Record<PatternDirection, Point> = {
 const PIECE = 32;
 const MAJOR_BOOST = 2.2;
 const MIN_ALPHA = 0.004;
+/** How many band widths off the canvas a wave or sweep starts and ends (its boost there is exp(−9)). */
+const EDGE = 3;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smoothstep = (a: number, b: number, v: number) => {
@@ -39,6 +41,9 @@ const smoothstep = (a: number, b: number, v: number) => {
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 /** Cosine and sine without the 6e-17 leftovers, so 90° lines are exactly vertical. */
 const snap = (v: number) => (Math.abs(v) < 1e-12 ? 0 : v);
+
+/** Whether brightness varies across the canvas, so lines and rings are split into short pieces. */
+const splitsAcross = (p: Pattern) => p.fade !== 'none' || p.motion === 'wave' || p.motion === 'sweep';
 
 /** How much of the pattern shows at (x, y): 1 everywhere, or fading away from the centre, the top or the bottom. */
 export function fadeAt(p: Pattern, x: number, y: number, w: number, h: number): number {
@@ -60,9 +65,10 @@ export function motionAt(p: Pattern, x: number, y: number, w: number, h: number,
   const phase = mod(t, p.every) / p.every;
   let boost: number;
   if (p.motion === 'breathe') return { alpha: 1 + 0.8 * k * Math.sin(Math.PI * phase) ** 2, grow: 1 };
+  // Each cycle's band starts and ends EDGE band-widths away from the canvas, so a new cycle begins without a jump.
   if (p.motion === 'wave') {
     const band = Math.max(90, 1.5 * p.spacing);
-    const front = phase * (Math.hypot(w, h) / 2 + band);
+    const front = -EDGE * band + phase * (Math.hypot(w, h) / 2 + 2 * EDGE * band);
     boost = Math.exp(-(((Math.hypot(x - w / 2, y - h / 2) - front) / band) ** 2));
   } else if (p.motion === 'sweep') {
     const [ux, uy] = DIRECTIONS[p.direction];
@@ -70,7 +76,7 @@ export function motionAt(p: Pattern, x: number, y: number, w: number, h: number,
     const corners = [0, w * ux, h * uy, w * ux + h * uy];
     const lo = Math.min(...corners);
     const hi = Math.max(...corners);
-    const at = lo - band + phase * (hi - lo + 2 * band);
+    const at = lo - EDGE * band + phase * (hi - lo + 2 * EDGE * band);
     boost = Math.exp(-(((x * ux + y * uy - at) / band) ** 2));
   } else return { alpha: 1, grow: 1 };
   return { alpha: 1 + 2.5 * k * boost, grow: 1 + 0.5 * k * boost };
@@ -125,7 +131,7 @@ function steps(min: number, max: number, start: number, step: number): number[] 
 export function patternMarks(p: Pattern, width: number, height: number, t: number): Mark[] {
   const marks: Mark[] = [];
   const s = p.spacing;
-  const varies = p.fade !== 'none' || p.motion === 'wave' || p.motion === 'sweep';
+  const varies = splitsAcross(p);
   const [ux, uy] = DIRECTIONS[p.direction];
   const travel = p.motion === 'drift' ? p.speed * t : 0;
   const offset: Point = p.type === 'rings' ? [0, 0] : [ux * travel, uy * travel];
@@ -237,7 +243,9 @@ export function paintPattern(ctx: PatternPainter, p: Pattern, marks: Mark[]): vo
   ctx.strokeStyle = p.color;
   ctx.fillStyle = p.color;
   ctx.lineWidth = p.size;
-  ctx.lineCap = 'round';
+  // Neighbouring pieces of a split line can differ in brightness and are stroked separately: round ends would
+  // overlap at each joint and paint a bright bead there, so pieces meet with flat ends.
+  ctx.lineCap = splitsAcross(p) ? 'butt' : 'round';
   for (const group of groups.values()) {
     ctx.globalAlpha = group[0].alpha;
     let strokes = false;
