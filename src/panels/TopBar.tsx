@@ -1,28 +1,39 @@
-import { useState } from 'react';
 import { useStore } from 'zustand';
-import { SIZE_PRESETS } from '../model/defaults';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
+import type { Layout } from '../ui/useMediaQuery';
 import { ColorField, NumberField, useEditGesture } from './fields';
+import { CanvasSizeField } from './CanvasSizeField';
+import { MoreMenu } from './MoreMenu';
 import { downloadSkill, useAiDrawer } from '../ai/drawerState';
 
-export function TopBar({ onExport, onPattern }: { onExport: () => void; onPattern: () => void }) {
+/**
+ * Desktop shows everything. Compact drops the wordmark and the background colour (Properties → Background has it) and
+ * moves Download skill and New into a ⋯ menu. The phone keeps only the project, undo/redo, ⋯ and Export; its canvas
+ * settings are in the Edit sheet and AI is in the tab bar.
+ */
+export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExport: () => void; onPattern?: () => void }) {
   const project = useEditor((s) => s.project);
   const { updateProject, resetProject } = useEditor.getState();
   const canUndo = useStore(useEditor.temporal, (s) => s.pastStates.length > 0);
   const canRedo = useStore(useEditor.temporal, (s) => s.futureStates.length > 0);
-  const presetIndex = SIZE_PRESETS.findIndex((p) => p.width === project.width && p.height === project.height);
-  const [customChosen, setCustomChosen] = useState(false);
-  const showCustom = customChosen || presetIndex < 0;
   const nameGesture = useEditGesture();
+  const desktop = layout === 'desktop';
+  const startNew = () => {
+    if (window.confirm('Start a new project? You can undo this.')) resetProject();
+  };
 
   return (
     <header className="topbar">
       <div className="brand">
         <Icon name="clapperboard" size={18} />
-        <span className="wordmark">Flowreel</span>
-        <span className="brand-divider" aria-hidden="true">/</span>
+        {desktop && (
+          <>
+            <span className="wordmark">Flowreel</span>
+            <span className="brand-divider" aria-hidden="true">/</span>
+          </>
+        )}
         <input
           className="name-input"
           value={project.name}
@@ -31,64 +42,47 @@ export function TopBar({ onExport, onPattern }: { onExport: () => void; onPatter
           {...nameGesture}
         />
       </div>
+      {layout !== 'phone' && (
+        <div className="topbar-group">
+          <CanvasSizeField />
+          {desktop && <ColorField className="color" label="Background" value={project.background} onChange={(background) => updateProject({ background })} />}
+          <button type="button" className={`btn${project.pattern ? ' on' : ''}`} aria-label="Background pattern" title="Background pattern (grid, dots, lines…) and its motion" onClick={onPattern}>
+            <Icon name="grid-3x3" size={14} />
+            Pattern
+          </button>
+          <NumberField label="Length" value={project.duration} min={1} max={120} suffix="s" commitOnBlur onChange={(duration) => updateProject({ duration })} />
+        </div>
+      )}
       <div className="topbar-group">
-        <select
-          className="size-select"
-          aria-label="Canvas size"
-          value={showCustom ? 'custom' : String(presetIndex)}
-          onChange={(e) => {
-            if (e.target.value === 'custom') {
-              setCustomChosen(true);
-              return;
-            }
-            setCustomChosen(false);
-            const preset = SIZE_PRESETS[Number(e.target.value)];
-            updateProject({ width: preset.width, height: preset.height });
-          }}
-        >
-          {SIZE_PRESETS.map((preset, index) => (
-            <option key={preset.label} value={index}>
-              {preset.label}
-            </option>
-          ))}
-          <option value="custom">Custom size…</option>
-        </select>
-        {showCustom && (
-          <>
-            <NumberField label="W" value={project.width} commitOnBlur onChange={(width) => updateProject({ width })} />
-            <NumberField label="H" value={project.height} commitOnBlur onChange={(height) => updateProject({ height })} />
-          </>
+        {desktop && (
+          <button type="button" className="btn" title="Download the Flowreel skill (SKILL.md) for any AI" onClick={downloadSkill}>
+            <Icon name="download" size={14} />
+            Download skill
+          </button>
         )}
-        <ColorField className="color" label="Background" value={project.background} onChange={(background) => updateProject({ background })} />
-        <button type="button" className={`btn${project.pattern ? ' on' : ''}`} aria-label="Background pattern" title="Background pattern (grid, dots, lines…) and its motion" onClick={onPattern}>
-          <Icon name="grid-3x3" size={14} />
-          Pattern
-        </button>
-        <NumberField label="Length" value={project.duration} min={1} max={120} suffix="s" commitOnBlur onChange={(duration) => updateProject({ duration })} />
-      </div>
-      <div className="topbar-group">
-        <button type="button" className="btn" title="Download the Flowreel skill (SKILL.md) for any AI" onClick={downloadSkill}>
-          <Icon name="download" size={14} />
-          Download skill
-        </button>
-        <button type="button" className="btn ai-btn" aria-label="Use with AI" title="Make animations with any AI" onClick={() => useAiDrawer.getState().setOpen(true)}>
-          <Icon name="sparkles" size={14} />
-          AI
-        </button>
+        {layout !== 'phone' && (
+          <button type="button" className="btn ai-btn" aria-label="Use with AI" title="Make animations with any AI" onClick={() => useAiDrawer.getState().setOpen(true)}>
+            <Icon name="sparkles" size={14} />
+            AI
+          </button>
+        )}
         <IconButton icon="undo-2" title="Undo (⌘Z)" disabled={!canUndo} onClick={() => useEditor.temporal.getState().undo()} />
         <IconButton icon="redo-2" title="Redo (⇧⌘Z)" disabled={!canRedo} onClick={() => useEditor.temporal.getState().redo()} />
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            if (window.confirm('Start a new project? You can undo this.')) resetProject();
-          }}
-        >
-          New
-        </button>
-        <button type="button" className="btn primary" onClick={onExport}>
+        {desktop ? (
+          <button type="button" className="btn" onClick={startNew}>
+            New
+          </button>
+        ) : (
+          <MoreMenu
+            actions={[
+              { label: 'Download skill', icon: 'download', onSelect: downloadSkill },
+              { label: 'New project', icon: 'file-plus', onSelect: startNew },
+            ]}
+          />
+        )}
+        <button type="button" className="btn primary" aria-label="Export" onClick={onExport}>
           <Icon name="download" size={16} />
-          Export
+          <span className="export-label">Export</span>
         </button>
       </div>
     </header>

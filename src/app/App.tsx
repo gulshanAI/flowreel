@@ -9,15 +9,18 @@ import { AiDrawer } from '../ai/AiDrawer';
 import { useEditor } from '../store/useEditor';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
+import { useLayout } from '../ui/useMediaQuery';
 
 export function App() {
   usePlayback();
   useShortcuts();
   const [exporting, setExporting] = useState(false);
   const [rightTab, setRightTab] = useState<RightTab>('properties');
+  const layout = useLayout();
   return (
     <div className={`app${rightTab === 'code' ? ' code-open' : ''}`}>
       <TopBar
+        layout={layout}
         onExport={() => setExporting(true)}
         onPattern={() => {
           useEditor.getState().select(null);
