@@ -11,6 +11,7 @@ import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
 import { IconPicker } from './IconPicker';
+import { BackgroundSection } from './BackgroundSection';
 
 const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: 400, label: 'Regular' },
@@ -32,12 +33,15 @@ export function PropertiesPanel() {
       {item ? (
         <ItemProperties key={item.id} item={item} />
       ) : (
-        <div className="empty-state">
-          <p>Select an item on the canvas or in the timeline to edit it.</p>
-          <p className="hint">
-            Add shapes, text and icons from the left panel. Space plays, ⌫ deletes, ⌘D duplicates, ⌘Z undoes.
-          </p>
-        </div>
+        <>
+          <BackgroundSection />
+          <div className="empty-state">
+            <p>Select an item on the canvas or in the timeline to edit it.</p>
+            <p className="hint">
+              Add shapes, text and icons from the left panel. Space plays, ⌫ deletes, ⌘D duplicates, ⌘Z undoes.
+            </p>
+          </div>
+        </>
       )}
     </div>
   );

@@ -7,7 +7,7 @@ import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, useEditGesture } from './fields';
 import { downloadSkill, useAiDrawer } from '../ai/drawerState';
 
-export function TopBar({ onExport }: { onExport: () => void }) {
+export function TopBar({ onExport, onPattern }: { onExport: () => void; onPattern: () => void }) {
   const project = useEditor((s) => s.project);
   const { updateProject, resetProject } = useEditor.getState();
   const canUndo = useStore(useEditor.temporal, (s) => s.pastStates.length > 0);
@@ -60,6 +60,10 @@ export function TopBar({ onExport }: { onExport: () => void }) {
           </>
         )}
         <ColorField className="color" label="Background" value={project.background} onChange={(background) => updateProject({ background })} />
+        <button type="button" className={`btn${project.pattern ? ' on' : ''}`} aria-label="Background pattern" title="Background pattern (grid, dots, lines…) and its motion" onClick={onPattern}>
+          <Icon name="grid-3x3" size={14} />
+          Pattern
+        </button>
         <NumberField label="Length" value={project.duration} min={1} max={120} suffix="s" commitOnBlur onChange={(duration) => updateProject({ duration })} />
       </div>
       <div className="topbar-group">

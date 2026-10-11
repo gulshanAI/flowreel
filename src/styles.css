@@ -222,3 +222,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ai-problem .line { color: var(--muted); }
 .wordmark { font-weight: 700; letter-spacing: -0.01em; color: var(--text); white-space: nowrap; }
 .brand-divider { color: var(--border-strong); }
+
+/* Background patterns */
+.pattern-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pattern-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 0 4px; font-size: 11px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.pattern-tile canvas { display: block; border-radius: 4px; }
+.pattern-tile:hover { border-color: var(--border-strong); color: var(--text); }
+.pattern-tile.active { border-color: var(--accent); color: var(--text); background: var(--accent-weak); }
+.btn.on { border-color: var(--accent); color: var(--accent); }
+

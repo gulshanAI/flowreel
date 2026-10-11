@@ -6,6 +6,7 @@ import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
 import { ExportDialog } from '../export/ExportDialog';
 import { AiDrawer } from '../ai/AiDrawer';
+import { useEditor } from '../store/useEditor';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
 
@@ -16,7 +17,13 @@ export function App() {
   const [rightTab, setRightTab] = useState<RightTab>('properties');
   return (
     <div className={`app${rightTab === 'code' ? ' code-open' : ''}`}>
-      <TopBar onExport={() => setExporting(true)} />
+      <TopBar
+        onExport={() => setExporting(true)}
+        onPattern={() => {
+          useEditor.getState().select(null);
+          setRightTab('properties');
+        }}
+      />
       <LibraryPanel />
       <main className="canvas-area">
         <EditorStage />
