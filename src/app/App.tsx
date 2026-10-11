@@ -5,6 +5,7 @@ import { RightPanel, type RightTab } from '../panels/RightPanel';
 import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
 import { ExportDialog } from '../export/ExportDialog';
+import { AiDrawer } from '../ai/AiDrawer';
 import { usePlayback } from './usePlayback';
 import { useShortcuts } from './useShortcuts';
 
@@ -23,6 +24,7 @@ export function App() {
       <RightPanel tab={rightTab} onTab={setRightTab} />
       <Timeline />
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      <AiDrawer />
     </div>
   );
 }

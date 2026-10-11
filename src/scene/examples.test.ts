@@ -3,7 +3,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import { parse } from 'yaml';
 import schema from '../../public/scene.schema.json';
 import guide from '../../docs/scene-format.md?raw';
-import skill from '../../skills/motion-scene/SKILL.md?raw';
+import skill from '../../skills/flowreel/SKILL.md?raw';
 import { sceneToProject } from './index';
 import { drawContext, frameAt } from '../render/describe';
 
@@ -82,12 +82,22 @@ describe('examples, guide and schema agree', () => {
 
   it('gives the Claude skill a valid YAML header', () => {
     const header = parse(skill.split('---\n')[1]);
-    expect(header.name).toBe('motion-scene');
-    expect(header.description).toContain('Motion Graphic Editor');
+    expect(header.name).toBe('flowreel');
+    expect(header.description).toContain('Flowreel');
+  });
+
+  it('calls the product Flowreel in the guide and the schema', () => {
+    expect(guide).toContain('Flowreel');
+    expect(guide).not.toContain('Motion Graphic Editor');
+    expect(schema.title).toBe('Flowreel scene');
+  });
+
+  it('shows flows, meters and loops in a full example in the guide', () => {
+    expect(guideScenes.some((scene) => scene.includes('flow:') && scene.includes('meter:') && scene.includes('loop:'))).toBe(true);
   });
 
   it('keeps the Claude skill in sync with the guide (run npm run sync:skill)', () => {
-    expect(skill.startsWith('---\nname: motion-scene\n')).toBe(true);
+    expect(skill.startsWith('---\nname: flowreel\n')).toBe(true);
     expect(skill.endsWith(guide)).toBe(true);
   });
 });

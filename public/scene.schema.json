@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://motion-graphic-editor.local/scene.schema.json",
-  "title": "Motion Graphic Editor scene",
+  "$id": "https://flowreel.ahabyte.com/scene.schema.json",
+  "title": "Flowreel scene",
   "description": "One animated scene: items on a canvas with positions, styles, timing and in/out animations. Reference: docs/scene-format.md.",
   "type": "object",
   "additionalProperties": false,

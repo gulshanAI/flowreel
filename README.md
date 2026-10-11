@@ -1,4 +1,4 @@
-# Motion Graphic Editor (POC)
+# Flowreel
 
 Browser editor for short motion-graphic videos that explain technical concepts.
 Place shapes, text and icons on a canvas, give each an in/out animation and a time
@@ -42,6 +42,18 @@ follows. Edit the canvas and only the matching values in the code change; commen
   `meter` (Shapes → Meter, or `meter: RAM` with `level: 0% -> 90%` and `warn: true`) fills up over time.
 - Loops: any shape, text, icon or meter can repeat `pulse`, `ping`, `shake`, `blink`, `bounce`, `float` or
   `spin` on its own rhythm, or with `on: arrivals` once per flow dot that reaches it (Properties → Loop).
+
+## Make animations with any AI
+
+Click **AI** in the top bar (or **Use with AI** in the Code tab). The drawer walks through six steps:
+1. download the Flowreel skill (`SKILL.md`, generated from `docs/scene-format.md`; the repo copy is `skills/flowreel/SKILL.md`);
+2. add it to Claude, ChatGPT, Gemini or any other AI;
+3. copy the system prompt;
+4. fill in the description template;
+5. look at the example (or load it);
+6. paste the AI's answer back to apply it on the canvas.
+
+**Download skill** in the top bar saves the same file. Run `npm run sync:skill` after editing the guide.
 
 ## Deployment
 

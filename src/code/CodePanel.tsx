@@ -12,7 +12,8 @@ import { exportFileName } from '../export/frameSchedule';
 import { downloadBlob } from '../export/exportMp4';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
-import { aiGuideText } from './aiGuide';
+import { useAiDrawer } from '../ai/drawerState';
+import { copyText } from '../ui/copyText';
 import { minimalChange } from './minimalChange';
 
 const APPLY_DELAY = 400;
@@ -111,12 +112,7 @@ export function CodePanel() {
   };
 
   const copy = async (text: string, what: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      flash(`${what} copied`);
-    } catch {
-      flash('Copy failed: the browser blocked the clipboard');
-    }
+    flash((await copyText(text)) ? `${what} copied` : 'Copy failed: the browser blocked the clipboard');
   };
 
   const copyJson = () => {
@@ -185,11 +181,11 @@ export function CodePanel() {
         </ul>
       )}
       <div className="code-footer">
-        <button type="button" className="btn" onClick={() => void copy(aiGuideText(), 'AI guide')}>
+        <button type="button" className="btn ai-btn" aria-label="Use with AI" onClick={() => useAiDrawer.getState().setOpen(true)}>
           <Icon name="sparkles" size={14} />
-          AI guide
+          Use with AI
         </button>
-        <span className="muted">{notice ?? 'Paste the guide into any AI, then paste its scene here.'}</span>
+        <span className="muted">{notice ?? 'Let any AI write the scene: get the skill, describe it, paste the answer.'}</span>
       </div>
     </div>
   );

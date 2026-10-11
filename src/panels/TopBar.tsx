@@ -5,6 +5,7 @@ import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, useEditGesture } from './fields';
+import { downloadSkill, useAiDrawer } from '../ai/drawerState';
 
 export function TopBar({ onExport }: { onExport: () => void }) {
   const project = useEditor((s) => s.project);
@@ -20,6 +21,8 @@ export function TopBar({ onExport }: { onExport: () => void }) {
     <header className="topbar">
       <div className="brand">
         <Icon name="clapperboard" size={18} />
+        <span className="wordmark">Flowreel</span>
+        <span className="brand-divider" aria-hidden="true">/</span>
         <input
           className="name-input"
           value={project.name}
@@ -60,6 +63,14 @@ export function TopBar({ onExport }: { onExport: () => void }) {
         <NumberField label="Length" value={project.duration} min={1} max={120} suffix="s" commitOnBlur onChange={(duration) => updateProject({ duration })} />
       </div>
       <div className="topbar-group">
+        <button type="button" className="btn" title="Download the Flowreel skill (SKILL.md) for any AI" onClick={downloadSkill}>
+          <Icon name="download" size={14} />
+          Download skill
+        </button>
+        <button type="button" className="btn ai-btn" aria-label="Use with AI" title="Make animations with any AI" onClick={() => useAiDrawer.getState().setOpen(true)}>
+          <Icon name="sparkles" size={14} />
+          AI
+        </button>
         <IconButton icon="undo-2" title="Undo (⌘Z)" disabled={!canUndo} onClick={() => useEditor.temporal.getState().undo()} />
         <IconButton icon="redo-2" title="Redo (⇧⌘Z)" disabled={!canRedo} onClick={() => useEditor.temporal.getState().redo()} />
         <button

@@ -1,6 +1,6 @@
 # Scene code reference
 
-Scene code describes one animated scene for the Motion Graphic Editor: what is on the canvas, where
+Scene code describes one animated scene for the Flowreel: what is on the canvas, where
 it sits, and when it animates in and out. It is YAML (the same structure written as JSON works too).
 The editor turns it into the canvas and the timeline, keeps it in sync while you edit, and exports
 the scene as an MP4 video.
@@ -322,4 +322,87 @@ items:
   - arrow: relational -> sqlTag
     after: sqlTag
     in: draw 0.4s
+```
+
+## A third example: traffic, a meter and loops
+
+```yaml
+# Many users hit one server: requests flow in and its memory fills until it is overloaded
+version: 1
+name: Server traffic
+canvas:
+  size: 9:16
+  length: 11
+defaults:
+  out: fade 0.4s
+items:
+  - id: title
+    text: Why servers run out of memory
+    fontSize: 56
+    at: [540, 190]
+    in: slideUp
+  - id: u1
+    icon: user
+    size: 110
+    at: [220, 480]
+    after: title
+    in: pop 0.4s back
+  - id: u2
+    icon: user
+    size: 110
+    at: [540, 480]
+    with: u1
+    delay: 0.15
+    in: pop 0.4s back
+  - id: u3
+    icon: user
+    size: 110
+    at: [860, 480]
+    with: u1
+    delay: 0.3
+    in: pop 0.4s back
+  - id: server
+    box: Server
+    size: [380, 150]
+    at: [540, 1000]
+    after: u3
+    in: pop 0.5s back
+    loop: pulse 0.35s    # pops each time a request arrives
+    on: arrivals
+  - arrow: u1 -> server.left
+    flow: 2
+    with: server
+    in: draw 0.6s
+  - arrow: u2 -> server
+    flow: 3
+    label: requests
+    with: server
+    in: draw 0.6s
+  - arrow: u3 -> server.right
+    flow: 2
+    with: server
+    in: draw 0.6s
+  - id: ram
+    meter: RAM
+    size: [560, 96]
+    below: server
+    gap: 90
+    level: [1s 25%, 3s 55%, 5s 80%, 6.5s 98%]
+    warn: true
+    with: server
+    delay: 0.4
+    loop: shake          # shakes when the server is overloaded
+    every: 0.7s
+    start: overloaded
+    repeat: 3
+  - id: overloaded
+    text: overloaded
+    fontSize: 44
+    color: "#0b0b0c"
+    pill: "#ef4444"
+    below: ram
+    gap: 80
+    after: ram
+    delay: 6.5
+    in: pop 0.4s back
 ```
