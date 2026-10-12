@@ -128,6 +128,14 @@ describe('item sounds', () => {
     for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(MIN_GAP - 1e-9);
   });
 
+  it('make no sound for cycles before the item appears (loop anchored to an earlier item)', () => {
+    const early = box('early', { start: 0, end: 10 });
+    const item = box('a', { start: 4, end: 8, loop: { ...newLoop('pulse'), start: { item: 'early', delay: 0 } }, sounds: { loop: { source: { builtin: 'ding' }, volume: 1 } } });
+    const at = times(soundPlan(project({ items: [early, item] }), sources()));
+    expect(at.length).toBeGreaterThan(0);
+    for (const t of at) expect(t).toBeGreaterThanOrEqual(4);
+  });
+
   it('an item without a loop has no loop sound', () => {
     const item = box('a', { sounds: { loop: { source: { builtin: 'ding' }, volume: 1 } } });
     expect(soundPlan(project({ items: [item] }), sources()).events).toEqual([]);
@@ -172,6 +180,14 @@ describe('typing', () => {
     expect(new Set(takes).size).toBe(4);
   });
 
+  it('fast typing, thinned to every few letters, still cycles through the takes', () => {
+    const item = typed('abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz'.slice(0, 52), { animIn: { type: 'typewriter', duration: 0.5, easing: 'linear' } });
+    const takes = soundPlan(project({ items: [item] }), sources()).events.map((e) => e.take);
+    expect(takes.length).toBeGreaterThan(8);
+    for (let i = 1; i < takes.length; i++) expect(takes[i]).not.toBe(takes[i - 1]);
+    expect(new Set(takes).size).toBe(4);
+  });
+
   it('empty typewriter text makes no sound', () => {
     expect(soundPlan(project({ items: [typed('')] }), sources()).events).toEqual([]);
     expect(soundPlan(project({ items: [typed('   ')] }), sources()).events).toEqual([]);
@@ -186,6 +202,19 @@ describe('typing', () => {
 });
 
 describe('missing sounds', () => {
+  it('a missing loop sound does not suppress a playable sound right after it', () => {
+    const item = box('a', { start: 1, end: 5, loop: newLoop('pulse'), sounds: { loop: { source: { file: 'voice.webm' }, volume: 1 } , out: { source: { builtin: 'ding' }, volume: 1 } } });
+    const plan = soundPlan(project({ items: [{ ...item, loop: { ...newLoop('pulse'), start: { delay: 2.95 } } }] }), sources(['voice.webm']));
+    expect(plan.missing).toEqual([{ file: 'voice.webm' }]);
+    expect(plan.events.map((e) => [e.at, sourceName(e.source)])).toEqual([[4.5, 'ding']]);
+  });
+
+  it('a zero-length item sound makes no event', () => {
+    const item = box('a', { sounds: { in: { source: { builtin: 'zero' }, volume: 1 } } });
+    const zero: PlanSources = { durationOf: () => 0, takes: () => 1 };
+    expect(soundPlan(project({ items: [item] }), zero).events).toEqual([]);
+  });
+
   it('are listed once, and the rest still plays', () => {
     const item = box('a', { sounds: { in: { source: { file: 'voice.webm' }, volume: 1 } } });
     const plan = soundPlan(project({ items: [item], sounds: [clip('voice1', 'voice', 'voice.webm'), clip('sound1', 'effect', 'whoosh', { at: 2 })] }), sources(['voice.webm']));

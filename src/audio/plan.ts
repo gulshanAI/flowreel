@@ -123,23 +123,24 @@ interface Start {
   at: number;
   sound: ItemSound;
   take: number;
+  /** How many takes the source has; ticks cycle through them once thinned. */
+  takes: number;
   /** A typing tick: spaced by TYPING_GAP rather than MIN_GAP. */
   tick: boolean;
 }
 
 function momentStarts(item: Item, moment: ItemSoundMoment, sound: ItemSound, timing: LoopTiming, takes: number): Start[] {
   const typing = 'builtin' in sound.source && sound.source.builtin === TYPING;
-  const seed = [...item.id].reduce((sum, c) => sum + c.charCodeAt(0), 0);
-  const ticks = (times: number[]): Start[] => times.map((at, i) => ({ at, sound, take: (seed + i) % Math.max(1, takes), tick: true }));
+  const ticks = (times: number[]): Start[] => times.map((at) => ({ at, sound, take: 0, takes, tick: true }));
   const once = (at: number): Start[] =>
-    typing ? ticks(Array.from({ length: TYPING_BURST.ticks }, (_, i) => at + i * TYPING_BURST.every)) : [{ at, sound, take: 0, tick: false }];
+    typing ? ticks(Array.from({ length: TYPING_BURST.ticks }, (_, i) => at + i * TYPING_BURST.every)) : [{ at, sound, take: 0, takes, tick: false }];
   switch (moment) {
     case 'in':
       return typing && item.animIn.type === 'typewriter' ? ticks(typingTicks(item)) : once(item.start);
     case 'out':
       return once(item.end - phaseDurations(item).outDur);
     case 'loop':
-      return item.loop && !item.link ? cycleStarts(item, item.loop, timing, item.end).flatMap(once) : [];
+      return item.loop && !item.link ? cycleStarts(item, item.loop, timing, item.end).filter((at) => at >= item.start).flatMap(once) : [];
   }
 }
 
@@ -199,10 +200,17 @@ export function soundPlan(project: Project, sources: PlanSources, timing: LoopTi
       const sound = item.sounds[moment];
       if (sound) starts.push(...momentStarts(item, moment, sound, timing, sources.takes(sound.source)));
     }
-    for (const start of thin(starts)) {
-      if (start.at < 0 || start.at >= videoEnd) continue;
+    const playable = starts.filter((start) => {
+      if (start.at < 0 || start.at >= videoEnd) return false;
+      const length = durationOf(start.sound.source, 0);
+      return length !== undefined && length > 0;
+    });
+    const seed = [...item.id].reduce((sum, c) => sum + c.charCodeAt(0), 0);
+    let tickNo = 0;
+    for (const kept of thin(playable)) {
+      const start = kept.tick ? { ...kept, take: (seed + tickNo++) % Math.max(1, kept.takes) } : kept;
       const length = durationOf(start.sound.source, start.take);
-      if (length === undefined) continue;
+      if (length === undefined || length <= 0) continue;
       const duration = Math.min(length, videoEnd - start.at);
       itemEvents.push({ source: start.sound.source, take: start.take, at: start.at, offset: 0, duration, gain: shape(start.at, start.at + duration, start.sound.volume, 0, 0) });
     }
