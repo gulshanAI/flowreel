@@ -372,6 +372,8 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
 A scene can have a voiceover, music and sound effects. Sounds on the timeline go in a top-level `sounds:` list (after
 `canvas`, before `items`). A sound can also be attached to an item's moments, so it moves when the item does.
 
+The built-in sound names are listed under "Sound names" at the end of the Flowreel skill (`skills/flowreel/SKILL.md`), and in `public/sounds/manifest.json`.
+
 ```yaml
 canvas: { size: 9:16, length: 20 }
 sounds:

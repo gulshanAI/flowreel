@@ -771,25 +771,27 @@ Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep t
 
 ### Verification
 
-- **Unit tests:** 716 passing.
+- **Unit tests:** 729 passing.
 - **End to end:** 10 runs in Chrome. The new `e2e/sound.e2e.mjs` uses Chrome's fake microphone and checks:
   - attaching a whoosh from Properties writes the code;
   - a recorded voiceover lands on the Voice row at the playhead and survives a reload;
   - a `.flowreel` file opens in a fresh browser with the recording;
   - the exported MP4 has an AAC track (48 kHz, stereo, about 6 s) with the whoosh at 0 s, the ding at 1 s, silence between, and the voice from 3.5 s;
   - on a 390 px touch phone, tapping a sound clip on the timeline shows its Properties in Edit.
-- The pattern end-to-end check sometimes fails on a first sample of the canvas when the machine is busy; run again.
+- The pattern end-to-end check sometimes fails on a first sample of the canvas; run again. It predates the sound work: it fails on `main` (ca308b0) too, because the test samples pixels before the dots render.
+
+- **Licence outcome (spec §12):** the lazily loaded `@mediabunny/aac-encoder` is FFmpeg's libavcodec AAC encoder compiled to WASM (LGPL-2.1-or-later) inside an MPL-2.0 package; accepted as a separate, replaceable, on-demand chunk, with `THIRD_PARTY_NOTICES.md` (repo root, and a copy in `public/`) and a README Credits link.
 
 ### Known limitations
 
 - AI voice is not built.
 - The MP4's AAC track runs about 75 ms longer than the video (encoder frame padding).
-- Preview picture can be ahead of the sound on Bluetooth output (output latency isn't compensated).
 - A sound added while the video is playing starts on the next Play.
+- A sound added with the playhead too near the end moves earlier to fit (or to 0 when its length is unknown).
 - Overlapping clips on one row hide each other; there's no stacking.
 - Typing sounds tick on fewer letters than very fast typewriter text types.
-- Uploads over 50 MB or 10 minutes are refused, and the whole file is decoded before the length is checked.
+- Uploads over 50 MB or 10 minutes are refused; the length is read from the file's headers first, and a file whose headers can't be read is decoded before the length is checked.
 - Decoded sounds of removed files stay in memory until the page reloads; saving and opening copy files in memory.
 - The schema doesn't check sound names or cap volume, fade and length, though the editor does.
 - Some built-in sound descriptions are generic, and loops were not auditioned for seamless joins.
-- Opening a project file has no confirm step (undo works).
+- Opening a project file asks first, and tells you when its scene code has problems (the project then isn't replaced).

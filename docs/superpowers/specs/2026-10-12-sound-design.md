@@ -114,7 +114,7 @@ Uploads: 50 MB and 10 minutes per file. The video length limit (1–120 s) is un
 
 ### Built-in sounds (`src/audio/builtins.ts`, `public/sounds/`)
 
-- **From files:** 40–60 effects chosen from Kenney's CC0 packs (Interface Sounds, UI Audio, Impact Sounds, Digital
+- **From files:** The shipped pack is 27 file effects plus 6 generated ones and 3 music loops (the plan narrowed the original 40–60 effects target), chosen from Kenney's CC0 packs (Interface Sounds, UI Audio, Impact Sounds, Digital
   Audio, Music Jingles), and 3–5 CC0 music loops from OpenGameArt, each license page checked. Re-encoded with ffmpeg to
   MP3, 48 kHz (mono for effects, stereo for music), loudness-matched. If no good CC0 loops are found, music ships with
   Kenney jingles only and uploads.

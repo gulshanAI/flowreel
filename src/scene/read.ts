@@ -294,7 +294,7 @@ class Reader {
       return this.fail(path, `"${name}": file names use lowercase letters, digits, - and _, with an extension, like intro-take-2.webm`);
     }
     if (builtinSound(name)) return { builtin: name };
-    return this.fail(path, `unknown sound "${name}"${didYouMean(name, BUILTIN_NAMES)}; use a name from the Sound names list in the Flowreel guide`);
+    return this.fail(path, `unknown sound "${name}"${didYouMean(name, BUILTIN_NAMES)}; use a name from the Sound names list in the Flowreel skill (SKILL.md)`);
   }
 
   /** `30%`, or a number from 0 to 2 (1 = 100%). */
