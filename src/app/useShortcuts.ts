@@ -1,11 +1,25 @@
 import { useEffect } from 'react';
 import { useEditor } from '../store/useEditor';
+import { useRecorder } from '../audio/useRecorder';
 
 export function useShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const recorder = useRecorder.getState();
+      if (recorder.phase.kind === 'recording' && (event.key === ' ' || event.key === 'Escape')) {
+        event.preventDefault();
+        // The Stop button is swapped for Record voice; a focused button would "click" it on keyup.
+        if (target instanceof HTMLButtonElement) target.blur();
+        void recorder.stop();
+        return;
+      }
+      if (recorder.phase.kind === 'countdown' && event.key === 'Escape') {
+        if (target instanceof HTMLButtonElement) target.blur();
+        recorder.cancel();
+        return;
+      }
       const state = useEditor.getState();
       const history = useEditor.temporal.getState();
       const mod = event.metaKey || event.ctrlKey;

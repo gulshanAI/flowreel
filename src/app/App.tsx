@@ -6,6 +6,7 @@ import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
 import { ExportDialog } from '../export/ExportDialog';
 import { AiDrawer } from '../ai/AiDrawer';
+import { RecordOverlay } from '../audio/RecordOverlay';
 import { useEditor } from '../store/useEditor';
 import { useLayout, type Layout } from '../ui/useMediaQuery';
 import { PhoneShell } from './PhoneShell';
@@ -23,6 +24,7 @@ export function App() {
       {layout === 'phone' ? <PhoneShell onExport={openExport} /> : <DesktopShell layout={layout} onExport={openExport} />}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       <AiDrawer />
+      <RecordOverlay />
     </>
   );
 }

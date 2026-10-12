@@ -3,6 +3,7 @@ import type { SoundSource } from '../model/types';
 import { defaultKindFor, sourceFromName, usedSources } from '../model/sound';
 import { BUILTIN_SOUNDS, SOUND_CATEGORIES } from '../audio/builtins';
 import { audioEngine } from '../audio/engine';
+import { RecordButton } from '../audio/RecordButton';
 import { useFiles } from '../assets/files';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
@@ -61,6 +62,7 @@ export function SoundsPanel({ draggable = true, onAdded }: { draggable?: boolean
 
   return (
     <div className="sounds">
+      <RecordButton onStart={onAdded} />
       <h3 className="panel-title sounds-head">
         My sounds
         <span className="muted">{megabytes.toFixed(1)} MB</span>
