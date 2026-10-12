@@ -29,7 +29,10 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
   const openRef = useRef<HTMLInputElement>(null);
   const report = (error: unknown) => window.alert(error instanceof Error ? error.message : String(error));
   const fileActions = [
-    { label: 'Save project file', icon: 'save', onSelect: () => void saveProjectFile().catch(report) },
+    { label: 'Save project file', icon: 'save', onSelect: () =>
+        void saveProjectFile()
+          .then((left) => left.length && window.alert(`Saved. Not included (not on this device): ${left.join(', ')}`))
+          .catch(report) },
     { label: 'Open project file', icon: 'folder-open', onSelect: () => openRef.current?.click() },
   ];
 
@@ -42,7 +45,11 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) void openProjectFile(file).catch(report);
+          if (file) {
+            void openProjectFile(file)
+              .then((skipped) => skipped.length && window.alert(`Opened, but some sound files were skipped: ${skipped.join('; ')}. Their sounds show as missing.`))
+              .catch(report);
+          }
           event.target.value = '';
         }}
       />

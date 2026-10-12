@@ -36,6 +36,15 @@ describe('project files', () => {
     expect(() => unpackProject(zipSync({ 'flowreel.json': bytes('{"version":2}'), 'scene.yaml': bytes('') }))).toThrow('newer Flowreel');
   });
 
+  it('call odd manifests damaged, never crash', () => {
+    const withManifest = (manifest: string) => zipSync({ 'flowreel.json': bytes(manifest), 'scene.yaml': bytes('') });
+    for (const manifest of ['null', '[]', '"x"', '{}', '{"version":"1"}', '{bad']) {
+      expect(() => unpackProject(withManifest(manifest))).toThrow('damaged');
+    }
+    expect(() => unpackProject(withManifest('{"version":2}'))).toThrow('newer Flowreel');
+    expect(unpackProject(withManifest('{"version":1,"files":[null,5,{"name":3}]}')).files).toEqual([]);
+  });
+
   it('skip listed files that are missing or have names scene code would refuse', () => {
     const zip = zipSync({
       'flowreel.json': bytes(JSON.stringify({ version: 1, files: [{ name: 'ok.mp3', mime: 'audio/mpeg' }, { name: 'Bad Name.mp3', mime: 'audio/mpeg' }, { name: 'gone.mp3', mime: 'audio/mpeg' }] })),

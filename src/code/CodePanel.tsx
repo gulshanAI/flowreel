@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { basicSetup, EditorView } from 'codemirror';
-import { Annotation, EditorState } from '@codemirror/state';
+import { Annotation, EditorState, StateEffect } from '@codemirror/state';
 import { yaml as yamlLanguage } from '@codemirror/lang-yaml';
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -18,6 +18,9 @@ import { minimalChange } from './minimalChange';
 import { missingFileWarnings } from '../scene/missing';
 import { useFiles } from '../assets/files';
 
+/** Asks the linter to run again although the code didn't change (My sounds changed). */
+const RefreshLint = StateEffect.define<null>();
+
 const APPLY_DELAY = 400;
 /** Marks editor changes that came from the store, so they aren't applied back. */
 const External = Annotation.define<boolean>();
@@ -31,7 +34,9 @@ const toDiagnostic = (problem: Located): Diagnostic => ({
 
 const toWarning = (problem: Located): Diagnostic => ({ ...toDiagnostic(problem), severity: 'warning' });
 const fileWarnings = (text: string) => {
-  const names = new Set(useFiles.getState().files.map((file) => file.name));
+  const { files, ready } = useFiles.getState();
+  if (!ready) return []; // nothing to compare with until My sounds has loaded
+  const names = new Set(files.map((file) => file.name));
   return missingFileWarnings(text, (name) => names.has(name));
 };
 
@@ -50,7 +55,8 @@ export function CodePanel() {
   const projectName = useEditor((s) => s.project.name);
   const problems = useMemo(() => sceneToProject(sceneText).problems, [sceneText]);
   const files = useFiles((s) => s.files);
-  const missing = useMemo(() => (problems.length ? 0 : fileWarnings(sceneText).length), [sceneText, problems, files]);
+  const filesReady = useFiles((s) => s.ready);
+  const missing = useMemo(() => (problems.length ? 0 : fileWarnings(sceneText).length), [sceneText, problems, files, filesReady]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const pendingRef = useRef<number | undefined>(undefined);
@@ -82,7 +88,7 @@ export function CodePanel() {
               const found = sceneToProject(text).problems;
               return found.length ? found.map(toDiagnostic) : fileWarnings(text).map(toWarning);
             },
-            { delay: APPLY_DELAY },
+            { delay: APPLY_DELAY, needsRefresh: (update) => update.transactions.some((tr) => tr.effects.some((effect) => effect.is(RefreshLint))) },
           ),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || update.transactions.some((tr) => tr.annotation(External))) return;
@@ -122,6 +128,11 @@ export function CodePanel() {
     const current = view.state.doc.toString();
     if (current !== sceneText) view.dispatch({ changes: minimalChange(current, sceneText), annotations: External.of(true) });
   }, [sceneText]);
+
+  // The linter only re-runs when the code changes (forceLinting does nothing once it has run); refresh it when My sounds changes or finishes loading.
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: RefreshLint.of(null) });
+  }, [files, filesReady]);
 
   const flash = (message: string) => {
     setNotice(message);

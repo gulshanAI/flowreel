@@ -33,14 +33,21 @@ export function unpackProject(bytes: Uint8Array): { sceneText: string; files: Pa
   const manifest = entries['flowreel.json'];
   const scene = entries['scene.yaml'];
   if (!manifest || !scene) throw new ProjectFileError("This isn't a Flowreel project file");
-  let info: { version?: unknown; files?: { name?: unknown; mime?: unknown }[] };
+  const damaged = () => new ProjectFileError('This project file is damaged');
+  let info: unknown;
   try {
     info = JSON.parse(strFromU8(manifest));
   } catch {
-    throw new ProjectFileError('This project file is damaged');
+    throw damaged();
   }
-  if (info.version !== PROJECT_FILE_VERSION) throw new ProjectFileError('This project file was made by a newer Flowreel');
-  const files = (Array.isArray(info.files) ? info.files : []).flatMap(({ name, mime }) => {
+  if (typeof info !== 'object' || info === null) throw damaged();
+  const { version, files: listed } = info as { version?: unknown; files?: unknown };
+  if (typeof version !== 'number') throw damaged();
+  if (version > PROJECT_FILE_VERSION) throw new ProjectFileError('This project file was made by a newer Flowreel');
+  if (version !== PROJECT_FILE_VERSION) throw damaged();
+  const files = (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { name, mime } = entry as { name?: unknown; mime?: unknown };
     const data = typeof name === 'string' ? entries[`files/${name}`] : undefined;
     return typeof name === 'string' && FILE_NAME.test(name) && data ? [{ name, mime: typeof mime === 'string' ? mime : '', bytes: data }] : [];
   });
