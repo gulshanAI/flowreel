@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import type { ItemType } from '../model/types';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
 import { TYPE_ICON } from '../ui/typeIcons';
 import { IconPicker } from './IconPicker';
 import { startLibraryDrag } from './libraryDrag';
+import { SoundsPanel } from './SoundsPanel';
+
+type LibraryTab = 'shapes' | 'sounds';
 
 const SHAPES: { type: ItemType; label: string }[] = [
   { type: 'rect', label: 'Rectangle' },
@@ -17,12 +21,24 @@ const SHAPES: { type: ItemType; label: string }[] = [
 /** Shapes and icons to add. On a phone `onAdded` closes the sheet; touch screens don't drag them (iOS would on long-press). */
 export function LibraryPanel({ draggable = true, onAdded }: { draggable?: boolean; onAdded?: () => void }) {
   const addItem = useEditor((s) => s.addItem);
+  const [tab, setTab] = useState<LibraryTab>('shapes');
   const add = (type: ItemType, options?: { iconName?: string }) => {
     addItem(type, options);
     onAdded?.();
   };
   return (
     <aside className="panel library">
+      <div className="segmented library-switch" role="tablist" aria-label="Library">
+        {(['shapes', 'sounds'] as const).map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+            {id === 'shapes' ? 'Shapes' : 'Sounds'}
+          </button>
+        ))}
+      </div>
+      {tab === 'sounds' ? (
+        <SoundsPanel draggable={draggable} onAdded={onAdded} />
+      ) : (
+        <>
       <h3 className="panel-title">Shapes</h3>
       <div className="shape-grid">
         {SHAPES.map((shape) => (
@@ -42,6 +58,8 @@ export function LibraryPanel({ draggable = true, onAdded }: { draggable?: boolea
       </div>
       <h3 className="panel-title">Icons</h3>
       <IconPicker draggableIcons={draggable} onPick={(name) => add('icon', { iconName: name })} />
+        </>
+      )}
     </aside>
   );
 }

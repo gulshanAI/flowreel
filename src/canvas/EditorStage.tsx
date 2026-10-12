@@ -9,12 +9,13 @@ import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
-import { hasLibraryDrag, readLibraryDrag } from '../panels/libraryDrag';
+import { hasLibraryDrag, hasSoundDrag, readLibraryDrag, readSoundDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
 import { useTouch } from '../ui/useMediaQuery';
 import { linkLabel } from '../model/createItem';
 import { defaultRoute, moveLink, withEnd } from '../model/links';
 import { round2 } from '../model/math';
+import { sourceFromName } from '../model/sound';
 import { NodeView } from './NodeView';
 import { dragPatch, transformPatch } from './transformMath';
 import { acceptBox } from './boundBox';
@@ -316,6 +317,13 @@ export function EditorStage() {
   };
 
   const onDrop = (event: DragEvent) => {
+    const sound = readSoundDrag(event.dataTransfer);
+    if (sound) {
+      event.preventDefault();
+      const item = itemAt(toCanvas(event.clientX, event.clientY));
+      if (item) updateItem(item.id, { sounds: { ...item.sounds, in: { source: sourceFromName(sound), volume: 1 } } });
+      return;
+    }
     const data = readLibraryDrag(event.dataTransfer);
     if (!data || scale === 0) return;
     event.preventDefault();
@@ -328,7 +336,7 @@ export function EditorStage() {
       className="stage-wrap"
       ref={wrapRef}
       onDragOver={(event) => {
-        if (hasLibraryDrag(event.dataTransfer)) event.preventDefault();
+        if (hasLibraryDrag(event.dataTransfer) || hasSoundDrag(event.dataTransfer)) event.preventDefault();
       }}
       onDrop={onDrop}
     >

@@ -24,3 +24,15 @@ export function readLibraryDrag(dataTransfer: DataTransfer): LibraryDragData | n
     return null;
   }
 }
+
+const SOUND_MIME = 'application/x-flowreel-sound';
+
+/** Drags a sound by name (a built-in name or a file in My sounds) onto the timeline or an item. */
+export function startSoundDrag(dataTransfer: DataTransfer, name: string): void {
+  dataTransfer.setData(SOUND_MIME, name);
+  dataTransfer.effectAllowed = 'copy';
+}
+
+export const hasSoundDrag = (dataTransfer: DataTransfer): boolean => dataTransfer.types.includes(SOUND_MIME);
+
+export const readSoundDrag = (dataTransfer: DataTransfer): string | null => dataTransfer.getData(SOUND_MIME) || null;

@@ -296,3 +296,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .tl-row { touch-action: pan-y; }
   .tl-edge { width: 16px; }
 }
+
+/* sounds library */
+.library-switch { margin: 10px 12px 2px; }
+.sounds { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+.sounds-head { display: flex; justify-content: space-between; align-items: baseline; }
+.sounds-actions { display: flex; gap: 6px; padding: 0 12px 8px; }
+.sounds .hint { margin: 0 14px 8px; font-size: 12px; color: var(--muted); }
+.sounds .hint.error { color: #f87171; }
+.sound-row { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 6px; }
+.sound-row:hover { background: var(--panel-2); }
+.sound-name { display: flex; flex: 1; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 4px; color: var(--text); text-align: left; background: none; border: 0; cursor: pointer; }
+.sound-name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sound-row.soon { gap: 8px; padding: 6px 14px; color: var(--muted); cursor: default; }
+.sounds .muted { color: var(--muted); font-size: 12px; flex: none; }
+.library > .sounds { flex: 1; }
