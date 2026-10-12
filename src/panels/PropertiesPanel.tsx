@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Anim, AnimType, FontWeight, Heads, Item, ItemStyle, Link, LinkEnd, Loop, LoopType, Meter, Route, Side, TextProps } from '../model/types';
+import type { Anim, AnimType, FontWeight, Glow, GlowWindow, Heads, Item, ItemStyle, Link, LinkEnd, Loop, LoopType, Meter, Route, Side, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
 import { defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
 import { levelText, parseLevel, smoothLevel, toSmooth, toSteps } from '../model/meter';
 import { settledLength } from '../engine/resolveItem';
 import { LOOP_TYPES, newLoop } from '../engine/loop';
+import { MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine/glow';
 import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
@@ -196,6 +197,8 @@ function ItemProperties({ item }: { item: Item }) {
       )}
 
       {!isLine && <LoopSection item={item} update={update} />}
+
+      <GlowSection item={item} update={update} />
 
       <Section title="Timing">
         <div className="grid2">
@@ -536,6 +539,78 @@ function LoopSection({ item, update }: { item: Item; update: (patch: Partial<Ite
             {loop.type === 'ping' && <ColorField label="Ring" value={loop.color} onChange={(color) => setLoop({ color })} />}
           </div>
           <p className="hint">Repeat 0 = forever. Arriving dots: one cycle per flow dot that reaches this item.</p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** A 2 s window starting at the playhead, kept inside the item's time on screen. */
+function windowAt(item: Item, time: number): GlowWindow {
+  const from = Math.min(Math.max(time, item.start), Math.max(item.start, item.end - MIN_GLOW_WINDOW));
+  return { from, to: Math.min(item.end, from + 2) };
+}
+
+function GlowSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const project = useEditor((s) => s.project);
+  const time = useEditor((s) => s.time);
+  const glow = item.glow;
+  const setGlow = (patch: Partial<Glow>) => update({ glow: { ...glow!, ...patch } });
+  const setWindow = (index: number, next: GlowWindow) => setGlow({ windows: glow!.windows.map((w, i) => (i === index ? next : w)) });
+  const removeWindow = (index: number) => {
+    const windows = glow!.windows.filter((_, i) => i !== index);
+    update({ glow: windows.length ? { ...glow!, windows } : undefined });
+  };
+  const whenOptions = [
+    { value: '', label: 'Time' },
+    ...project.items.filter((other) => other.id !== item.id).map((other) => ({ value: other.id, label: `While ${other.name} is on screen` })),
+  ];
+  return (
+    <Section
+      title="Glow"
+      actions={
+        <button type="button" className="link-btn" onClick={() => update({ glow: glow ? undefined : newGlow([windowAt(item, time)]) })}>
+          {glow ? 'Remove' : 'Add'}
+        </button>
+      }
+    >
+      {glow && (
+        <>
+          {glow.windows.map((w, index) => (
+            <div key={index} className="glow-window">
+              <SelectField
+                label="When"
+                value={'item' in w ? w.item : ''}
+                options={whenOptions}
+                onChange={(id) => setWindow(index, id ? { item: id } : windowAt(item, time))}
+              />
+              <IconButton icon="x" title="Remove this window" onClick={() => removeWindow(index)} />
+              {!('item' in w) && (
+                <div className="grid2">
+                  <NumberField label="From" value={w.from} min={0} step={0.1} suffix="s" onChange={(from) => setWindow(index, { ...w, from })} />
+                  <NumberField label="To" value={w.to ?? item.end} min={0} step={0.1} suffix="s" onChange={(to) => setWindow(index, { ...w, to })} />
+                </div>
+              )}
+            </div>
+          ))}
+          {glow.windows.length < MAX_GLOW_WINDOWS && (
+            <button type="button" className="link-btn glow-add" onClick={() => setGlow({ windows: [...glow.windows, windowAt(item, time)] })}>
+              + Glow here
+            </button>
+          )}
+          <div className="grid2">
+            <ColorField label="Color" value={glow.color} onChange={(color) => setGlow({ color })} />
+            <NumberField label="Strength" value={glow.strength} min={0.1} max={5} step={0.1} onChange={(strength) => setGlow({ strength })} />
+          </div>
+          <label className="toggle-row">
+            <input type="checkbox" checked={glow.breathe} onChange={(e) => setGlow({ breathe: e.target.checked })} />
+            Breathe
+          </label>
+          <label className="toggle-row">
+            <input type="checkbox" checked={glow.focus} onChange={(e) => setGlow({ focus: e.target.checked })} />
+            Spotlight (dim everything else)
+          </label>
+          <p className="hint">Times are video time. &ldquo;While … is on screen&rdquo; follows a caption, so the glow matches the explanation.</p>
         </>
       )}
     </Section>

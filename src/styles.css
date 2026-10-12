@@ -83,6 +83,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .textarea:focus { border-color: var(--accent); }
 .toggle-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .toggle-row input { accent-color: var(--accent); }
+.glow-window { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.glow-window .grid2 { grid-column: 1 / -1; }
+.glow-add { align-self: flex-start; }
 
 .props-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 8px; border-bottom: 1px solid var(--border); }
 .name-input { flex: 1; min-width: 0; padding: 5px 8px; font-weight: 600; background: transparent; border: 1px solid transparent; border-radius: 6px; outline: none; }
@@ -134,6 +137,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-bar-in, .tl-bar-out { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.08); pointer-events: none; }
 .tl-bar-in { left: 0; }
 .tl-bar-out { right: 0; }
+.tl-bar-glow { position: absolute; bottom: 0; height: 3px; border-radius: 2px; opacity: 0.9; pointer-events: none; }
 .tl-bar.selected .tl-bar-in, .tl-bar.selected .tl-bar-out { background: rgba(245, 165, 36, 0.22); }
 .tl-bar-label { position: relative; padding: 0 10px; overflow: hidden; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .tl-edge { position: absolute; top: 0; bottom: 0; z-index: 1; width: 7px; cursor: ew-resize; }

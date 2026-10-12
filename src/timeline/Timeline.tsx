@@ -1,8 +1,9 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Item } from '../model/types';
 import { MIN_ITEM_LENGTH } from '../model/defaults';
 import { clamp } from '../model/math';
 import { phaseDurations } from '../engine/resolveItem';
+import { glowSpans, type GlowTiming } from '../engine/glow';
 import { beginGesture, endGesture } from '../store/editorStore';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
@@ -28,6 +29,10 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
   const { width } = useElementSize(tracksRef);
   const pps = width > 0 ? width / project.duration : 0;
   const rows = [...project.items].reverse(); // top row = topmost layer
+  const spanOf = useMemo(() => {
+    const spans = new Map(project.items.map((item) => [item.id, { start: item.start, end: item.end }]));
+    return (id: string) => spans.get(id);
+  }, [project.items]);
 
   const timeAt = (clientX: number) => {
     const rect = tracksRef.current!.getBoundingClientRect();
@@ -137,7 +142,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={item} pps={pps} selected={item.id === selectedId} onPointerDown={startBarDrag} />
+              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} onPointerDown={startBarDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
@@ -152,10 +157,12 @@ interface TrackBarProps {
   item: Item;
   pps: number;
   selected: boolean;
+  /** When other items are on screen, for glows that follow them. */
+  spanOf: GlowTiming['spanOf'];
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => void;
 }
 
-function TrackBar({ item, pps, selected, onPointerDown }: TrackBarProps) {
+function TrackBar({ item, pps, selected, spanOf, onPointerDown }: TrackBarProps) {
   const { inDur, outDur } = phaseDurations(item);
   return (
     <div
@@ -166,6 +173,14 @@ function TrackBar({ item, pps, selected, onPointerDown }: TrackBarProps) {
     >
       <div className="tl-bar-in" style={{ width: inDur * pps }} />
       <div className="tl-bar-out" style={{ width: outDur * pps }} />
+      {item.glow &&
+        glowSpans(item, item.glow, spanOf).map((span, i) => (
+          <div
+            key={i}
+            className="tl-bar-glow"
+            style={{ left: (span.start - item.start) * pps, width: (span.end - span.start) * pps, background: item.glow!.color }}
+          />
+        ))}
       <span className="tl-bar-label">{item.name}</span>
       <div className="tl-edge left" onPointerDown={(event) => onPointerDown(event, item, 'start')} />
       <div className="tl-edge right" onPointerDown={(event) => onPointerDown(event, item, 'end')} />
