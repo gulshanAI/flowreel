@@ -311,3 +311,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sound-row.soon { gap: 8px; padding: 6px 14px; color: var(--muted); cursor: default; }
 .sounds .muted { color: var(--muted); font-size: 12px; flex: none; }
 .library > .sounds { flex: 1; }
+
+.tl-sound-label { gap: 6px; }
+.tl-sound-label .link-btn { margin-left: auto; font-size: 11px; }
+.tl-sound-row { background: rgba(255, 255, 255, 0.015); }
+.tl-sound-hint { position: absolute; top: 7px; left: 10px; font-size: 11px; color: var(--faint); pointer-events: none; }
+.tl-clip.voice { background: #1e3a5f; border-color: #2f5f96; }
+.tl-clip.music { background: #3b2a5c; border-color: #5b4391; }
+.tl-clip.effect { background: #4a3a1c; border-color: #7a5d22; }
+.tl-clip.selected { border-color: var(--accent); }
+.tl-clip.missing { background: repeating-linear-gradient(135deg, #4b1d1d 0 6px, #2a1414 6px 12px); border-color: #b91c1c; }
+.tl-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tl-clip-fade { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.3); pointer-events: none; }
+.tl-clip-fade.in { left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tl-clip-fade.out { right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.tl-sound-mark { position: absolute; top: 2px; width: 6px; height: 6px; margin-left: -3px; background: #93c5fd; border-radius: 50%; pointer-events: none; }

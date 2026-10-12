@@ -37,7 +37,7 @@ try {
   await page.goto('http://localhost:5198/');
   await page.getByRole('tab', { name: 'Code' }).click();
   await replaceCode(example);
-  assert.equal(await page.locator('.tl-row').count(), 5, 'one timeline row per item in the example');
+  assert.equal(await page.locator('.tl-row:not(.tl-sound-row)').count(), 5, 'one timeline row per item in the example');
   assert.match(await page.locator('.code-status').textContent(), /In sync/);
 
   // Scrub to 7 s (everything on screen), then drag the "users" box 100 px down.
@@ -59,7 +59,7 @@ try {
   // A typo shows a hint and leaves the canvas alone.
   await replaceCode(example.replace('icon: database', 'icon: databse'));
   assert.match(await page.locator('.code-problems').textContent(), /did you mean "database"/);
-  assert.equal(await page.locator('.tl-row').count(), 5);
+  assert.equal(await page.locator('.tl-row:not(.tl-sound-row)').count(), 5);
   await page.screenshot({ path: join(outDir, 'scene-code-problem.png') });
   await replaceCode(example);
 

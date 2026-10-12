@@ -12,6 +12,9 @@ import { TYPE_ICON } from '../ui/typeIcons';
 import { useElementSize } from '../ui/useElementSize';
 import { formatTime, tickStep } from './formatTime';
 import { trackPointer } from './pointer';
+import { SoundLabels, SoundTracks } from './SoundRows';
+import { soundMarks } from './soundTimeline';
+import { drawContext } from '../render/describe';
 
 type BarMode = 'move' | 'start' | 'end';
 /** Finger movement, in pixels, still counted as a tap on a timeline row. */
@@ -33,6 +36,8 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     const spans = new Map(project.items.map((item) => [item.id, { start: item.start, end: item.end }]));
     return (id: string) => spans.get(id);
   }, [project.items]);
+
+  const timing = useMemo(() => drawContext(project, () => undefined), [project]);
 
   const timeAt = (clientX: number) => {
     const rect = tracksRef.current!.getBoundingClientRect();
@@ -131,6 +136,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">No items yet</div>}
+          <SoundLabels />
         </div>
         <div className="tl-tracks" ref={tracksRef}>
           <div className="tl-ruler" onPointerDown={startScrub}>
@@ -142,10 +148,11 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} onPointerDown={startBarDrag} />
+              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={item.sounds ? soundMarks(item, timing) : []} onPointerDown={startBarDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
+          {pps > 0 && <SoundTracks pps={pps} timeAt={timeAt} />}
           {pps > 0 && <div className="tl-playhead" style={{ left: time * pps }} />}
         </div>
       </div>
@@ -159,10 +166,12 @@ interface TrackBarProps {
   selected: boolean;
   /** When other items are on screen, for glows that follow them. */
   spanOf: GlowTiming['spanOf'];
+  /** When this item's sounds play, as video times. */
+  marks: number[];
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => void;
 }
 
-function TrackBar({ item, pps, selected, spanOf, onPointerDown }: TrackBarProps) {
+function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown }: TrackBarProps) {
   const { inDur, outDur } = phaseDurations(item);
   return (
     <div
@@ -181,6 +190,9 @@ function TrackBar({ item, pps, selected, spanOf, onPointerDown }: TrackBarProps)
             style={{ left: (span.start - item.start) * pps, width: (span.end - span.start) * pps, background: item.glow!.color }}
           />
         ))}
+      {marks.map((t, i) => (
+        <span key={i} className="tl-sound-mark" style={{ left: (t - item.start) * pps }} />
+      ))}
       <span className="tl-bar-label">{item.name}</span>
       <div className="tl-edge left" onPointerDown={(event) => onPointerDown(event, item, 'start')} />
       <div className="tl-edge right" onPointerDown={(event) => onPointerDown(event, item, 'end')} />
