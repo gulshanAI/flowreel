@@ -7,6 +7,7 @@ import skill from '../../skills/flowreel/SKILL.md?raw';
 import { sceneToProject } from './index';
 import { drawContext, frameAt } from '../render/describe';
 import { getIconNode, ICON_NAMES } from '../icons/lucide';
+import { BUILTIN_NAMES } from '../audio/builtins';
 
 const examples = import.meta.glob('../../examples/*.scene.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
@@ -53,6 +54,13 @@ describe('examples, guide and schema agree', () => {
     ['an empty glow list', { items: [{ box: 'a', glow: [] }] }],
     ['a glow strength above 5', { items: [{ box: 'a', glow: true, glowStrength: 9 }] }],
     ['a glow window that is neither a time nor an id', { items: [{ box: 'a', glow: 'soon!' }] }],
+    ['an unknown built-in sound', { sounds: [{ sound: 'whosh' }] }],
+    ['a sound entry with two kinds', { sounds: [{ sound: 'ding', voice: 'a.webm' }] }],
+    ['a sound entry with no kind', { sounds: [{ at: 2 }] }],
+    ['loop on a voice', { sounds: [{ voice: 'a.webm', loop: true }] }],
+    ['a volume of 30 (meaning 30%)', { sounds: [{ sound: 'ding', volume: 30 }] }],
+    ['loopSound without a loop', { items: [{ box: 'a', loopSound: 'ding' }] }],
+    ['a file name with capitals', { items: [{ box: 'a', sound: 'My Take.webm' }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
@@ -116,6 +124,16 @@ describe('examples, guide and schema agree', () => {
     expect(begin + ((loop.repeat ?? 1) - 1) * Math.max(loop.every, loop.duration) + loop.duration).toBeLessThanOrEqual(project.duration);
   });
 
+  it('SKILL.md lists exactly the built-in sound names', () => {
+    const section = skill.slice(skill.indexOf('## Sound names'), skill.indexOf('## Icon names'));
+    const listed = [...section.matchAll(/`([a-z][a-z0-9-]*)` \(/g)].map((match) => match[1]);
+    expect([...listed].sort()).toEqual([...BUILTIN_NAMES].sort());
+  });
+
+  it('the schema lists exactly the built-in sound names', () => {
+    expect([...(schema.$defs.builtinSound.enum as string[])].sort()).toEqual([...BUILTIN_NAMES].sort());
+  });
+
   it('gives the Claude skill a valid YAML header', () => {
     const header = parse(skill.split('---\n')[1]);
     expect(header.name).toBe('flowreel');
@@ -136,7 +154,8 @@ describe('examples, guide and schema agree', () => {
     expect(skill.startsWith('---\nname: flowreel\n')).toBe(true);
     const body = skill.slice(skill.indexOf('\n---\n\n', 4) + 6);
     expect(body.startsWith(guide)).toBe(true);
-    expect(body.slice(guide.length).startsWith('\n## Icon names\n')).toBe(true);
+    expect(body.slice(guide.length).startsWith('\n## Sound names\n')).toBe(true);
+    expect(body).toContain('\n## Icon names\n');
   });
 
   it('lists exactly the icons Flowreel has in the skill, no more and no less', () => {

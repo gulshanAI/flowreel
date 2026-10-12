@@ -156,8 +156,8 @@ soundPlan(project, durationOf: (source) => number | undefined): { events: SoundE
 
 - **Clips:** `duration = length ?? (sourceDuration − trim)`, cut at the video's end. Music with `loop` repeats the
   `[trim, sourceEnd]` section back to back until `at + length` (or the video's end). Gain: `volume`, a linear fade in
-  over `fadeIn` from `at`, a fade out over `fadeOut` ending at the clip's end, and a 10 ms ramp at both ends of every
-  event so cuts don't click.
+  over `fadeIn` from `at`, a fade out over `fadeOut` ending at the clip's end, and a 10 ms ramp at both ends of every clip and item sound (repeats of looping music join without a dip, so seamless loops stay seamless),
+  so cuts don't click.
 - **Ducking:** voice spans `[at − 0.15, end + 0.3]` are merged. Music with `duck` is multiplied by `DUCK_LEVEL = 0.3`
   inside them, with 0.25 s ramps.
 - **Item sounds:**
@@ -168,9 +168,9 @@ soundPlan(project, durationOf: (source) => number | undefined): { events: SoundE
   - Only within the item's `[start, end]` and the video.
 - **Typing:** the built-in `typing` on an item's `in` whose in-animation is `typewriter` plays one tick per typed
   character (spaces skipped) at the moment it appears, cycling the variants with a seeded order. Elsewhere `typing`
-  plays one longer burst.
+  plays one longer burst. Ticks are at least `TYPING_GAP = 0.035` s apart, so very fast typing ticks on fewer letters.
 - **Limits:** per item, a start less than `MIN_GAP = 0.12` s after its previous kept start is dropped; at most
-  `MAX_VOICES = 24` events sound at once (later ones are dropped).
+  `MAX_VOICES = 24` item sounds sound at once (later ones are dropped; clips on the timeline are never dropped).
 - **Missing sources** (a file not on this device, or a name no longer built in) produce no events and are listed in
   `missing`.
 

@@ -12,7 +12,7 @@ const iconDir = new URL('../node_modules/lucide-static/icons/', import.meta.url)
 
 const HEADER = `---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, and animated background patterns, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list at the end.
+description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, animated background patterns, and voiceover, music and sound effects, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list and sounds from the Sound names list at the end.
 ---
 
 `;
@@ -60,7 +60,22 @@ them; any other name is refused, even if it exists on the Lucide website. Older 
 ${[...byLetter].map(([letter, list]) => `**${letter}**: ${list.join(', ')}`).join('\n\n')}
 `;
 
+const sounds = JSON.parse(readFileSync(new URL('../public/sounds/manifest.json', import.meta.url), 'utf8'));
+const CATEGORY_LABELS = { whoosh: 'Whooshes', pop: 'Pops', click: 'Clicks and ticks', typing: 'Typing', notify: 'Notifications', success: 'Success', error: 'Errors', impact: 'Impacts', glitch: 'Glitches', riser: 'Risers', jingle: 'Jingles', music: 'Music' };
+const soundSection = `
+## Sound names
+
+These are all ${sounds.length} built-in sounds. The entries of \`sounds:\` and the item keys \`sound\`, \`soundOut\` and
+\`loopSound\` take exactly one of them, or the name of a file in My sounds (it has an extension, like \`intro.webm\`).
+
+${Object.entries(CATEGORY_LABELS)
+  .map(([category, label]) => [label, sounds.filter((s) => s.category === category)])
+  .filter(([, list]) => list.length)
+  .map(([label, list]) => `**${label}**: ${list.map((s) => `\`${s.name}\` (${s.description.toLowerCase()})`).join(', ')}`)
+  .join('\n\n')}
+`;
+
 const guide = readFileSync(new URL('../docs/scene-format.md', import.meta.url), 'utf8');
 mkdirSync(new URL('../skills/flowreel/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../skills/flowreel/SKILL.md', import.meta.url), HEADER + guide + iconSection);
-console.log(`skills/flowreel/SKILL.md updated (${names.length} icons), src/icons/aliases.json (${Object.keys(aliases).length} older names)`);
+writeFileSync(new URL('../skills/flowreel/SKILL.md', import.meta.url), HEADER + guide + soundSection + iconSection);
+console.log(`skills/flowreel/SKILL.md updated (${names.length} icons, ${sounds.length} sounds), src/icons/aliases.json (${Object.keys(aliases).length} older names)`);

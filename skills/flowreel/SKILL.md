@@ -1,14 +1,14 @@
 ---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, and animated background patterns, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list at the end.
+description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, animated background patterns, and voiceover, music and sound effects, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list and sounds from the Sound names list at the end.
 ---
 
 # Scene code reference
 
 Scene code describes one animated scene for the Flowreel: what is on the canvas, where
-it sits, and when it animates in and out. It is YAML (the same structure written as JSON works too).
+it sits, and when it animates in and out, and the sounds that go with it. It is YAML (the same structure written as JSON works too).
 The editor turns it into the canvas and the timeline, keeps it in sync while you edit, and exports
-the scene as an MP4 video.
+the scene as an MP4 video with its sound.
 
 ## A complete example
 
@@ -62,6 +62,7 @@ items:
 | `canvas.background` | color | `"#0b0b0c"` |
 | `canvas.pattern` | a background pattern: a type name, `none`, or a mapping (see [Background patterns](#background-patterns)) | none |
 | `canvas.length` | video length in seconds, 1–120 | `10` |
+| `sounds` | sounds on the timeline: a list (see [Sounds](#sounds)) | none |
 | `name` | project name | `Untitled` |
 | `version` | always `1` | `1` |
 
@@ -366,6 +367,68 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
   explains it). Give anything else that must stay readable its own `focus` glow.
 - `glowColor`, `glowStrength`, `breathe` and `focus` only work together with `glow`.
 
+## Sounds
+
+A scene can have a voiceover, music and sound effects. Sounds on the timeline go in a top-level `sounds:` list (after
+`canvas`, before `items`). A sound can also be attached to an item's moments, so it moves when the item does.
+
+```yaml
+canvas: { size: 9:16, length: 20 }
+sounds:
+  - voice: my-voiceover.m4a   # a file in My sounds (it has an extension)
+    at: 0.5
+  - music: music-calm         # built in (no extension)
+    volume: 25%
+items:
+  - id: title
+    text: How caching works
+    sound: whoosh             # when it starts to appear
+  - id: server
+    box: Server
+    at: [540, 900]
+    loop: pulse
+    on: arrivals
+    loopSound: pop            # on every request that reaches it
+```
+
+### Sounds on the timeline
+
+Each entry of `sounds:` has exactly one of these keys; its value is the sound.
+
+| Key | Row | Plays |
+|---|---|---|
+| `voice` | Voice | once; music gets quieter while it plays |
+| `music` | Music | loops to the end of the video, fades in and out, and gets quieter under the voice |
+| `sound` | Effects | once |
+
+A value with an extension (`intro.webm`, `song.mp3`) is a file in **My sounds**: the editor's uploads and recordings,
+which stay on the device. Anything else is a built-in sound from the **Sound names** list. A file that isn't on this
+device doesn't stop the scene; that sound stays silent until the file is added.
+
+| Key | Value | Default |
+|---|---|---|
+| `id` | an id | `voice1`, `music1`, `sound1`, … in order |
+| `at` | when it starts, in seconds (`7.5` or `7.5s`) | `0` |
+| `trim` | seconds skipped at the start of the sound | `0` |
+| `length` | seconds it plays (at least 0.05) | the whole sound; music: to the end of the video |
+| `volume` | `30%` (up to `200%`), or a number from 0 to 2 | `100%`; music `30%` |
+| `fade` | fade in and out, in seconds (0–10); or `fadeIn` and `fadeOut` | none; music: in 1 s, out 2 s |
+| `loop` | music only: repeat to fill its length | `true` |
+| `duck` | music only: get quieter (30%) while a voice plays | `true` |
+
+### Sounds on items
+
+| Key | Plays |
+|---|---|
+| `sound` | when the item starts to appear |
+| `soundOut` | when it starts to leave |
+| `loopSound` | at the start of each loop cycle (needs `loop`); with `on: arrivals`, once per arriving dot |
+
+The value is a sound name, with an optional volume: `sound: whoosh 60%`. `typing` on text with `in: typewriter` ticks
+once per letter as it types (very fast typing ticks on fewer letters, at least 0.035 s apart); anywhere else it is a
+short burst of key ticks. One item plays at most one sound every 0.12 s, and at most 24 item sounds play at once
+(sounds on the timeline are never dropped).
+
 ## Rules for writing good scenes
 
 1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
@@ -392,6 +455,9 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
     without distracting.
 13. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
     component it explains. Save `focus: true` for the one moment that matters most.
+14. Use sound the way an editor would: one sound per moment that matters (`whoosh` or `swoosh` for things
+    flying in, `pop` for boxes appearing, `typing` on typewriter text, `riser` before a reveal, `ding` or
+    `chime` for a result, `error` for a failure). Keep music at 20–35%, and never put a sound on every item.
 
 ## A second example
 
@@ -534,6 +600,35 @@ items:
     delay: 6.5
     in: pop 0.4s back
 ```
+
+## Sound names
+
+These are all 36 built-in sounds. The entries of `sounds:` and the item keys `sound`, `soundOut` and
+`loopSound` take exactly one of them, or the name of a file in My sounds (it has an extension, like `intro.webm`).
+
+**Whooshes**: `whoosh` (air rushing past: something flies in), `swoosh` (a quick, bright swipe)
+
+**Pops**: `pop` (a soft pop: a box appears), `pop-2` (a rounded pluck: a dot lands), `pop-3` (a quick maximise pop: a card opens)
+
+**Clicks and ticks**: `click` (a clean ui click), `click-2` (a softer ui click), `tick` (a tiny tick), `switch` (a switch flick), `toggle` (a toggle snapping on)
+
+**Typing**: `typing` (key ticks, one per typed letter)
+
+**Notifications**: `ding` (a single clear bell), `notify` (a short bong: something to notice), `notify-2` (a glassy chime: a new message)
+
+**Success**: `chime` (two rising bell notes: done, correct), `success` (a bright confirmation: it worked), `success-2` (a rising power-up: level done)
+
+**Errors**: `error` (a short error buzz), `error-2` (a longer error tone)
+
+**Impacts**: `thud` (a soft heavy thud), `thud-2` (a second soft thud), `impact` (a light hit: something lands), `punch` (a punchy hit)
+
+**Glitches**: `glitch` (a low random glitch), `glitch-2` (a phase-jump glitch), `zap` (a phaser zap), `zap-2` (a long electric zap)
+
+**Risers**: `riser` (tension building for 2 s before a reveal), `riser-long` (a 4 s build-up)
+
+**Jingles**: `jingle-intro` (a steel-drum jingle to open a reel), `jingle-outro` (a steel-drum jingle to close a reel), `jingle-win` (a bright 8-bit win jingle), `jingle-short` (a short pizzicato sting)
+
+**Music**: `music-calm` (calm, dreamy ambient loop), `music-tech` (loopable techno for tech explainers), `music-upbeat` (upbeat loop with a driving chord progression)
 
 ## Icon names
 

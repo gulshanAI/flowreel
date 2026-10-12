@@ -40,6 +40,7 @@ items:
     in: pop 0.5s back
     loop: pulse 0.35s    # pops each time a request arrives
     on: arrivals
+    loopSound: pop       # a pop for every request
   - arrow: u1 -> server.left
     flow: 2
     with: server

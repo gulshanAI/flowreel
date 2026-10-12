@@ -1,9 +1,9 @@
 # Scene code reference
 
 Scene code describes one animated scene for the Flowreel: what is on the canvas, where
-it sits, and when it animates in and out. It is YAML (the same structure written as JSON works too).
+it sits, and when it animates in and out, and the sounds that go with it. It is YAML (the same structure written as JSON works too).
 The editor turns it into the canvas and the timeline, keeps it in sync while you edit, and exports
-the scene as an MP4 video.
+the scene as an MP4 video with its sound.
 
 ## A complete example
 
@@ -57,6 +57,7 @@ items:
 | `canvas.background` | color | `"#0b0b0c"` |
 | `canvas.pattern` | a background pattern: a type name, `none`, or a mapping (see [Background patterns](#background-patterns)) | none |
 | `canvas.length` | video length in seconds, 1–120 | `10` |
+| `sounds` | sounds on the timeline: a list (see [Sounds](#sounds)) | none |
 | `name` | project name | `Untitled` |
 | `version` | always `1` | `1` |
 
@@ -361,6 +362,68 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
   explains it). Give anything else that must stay readable its own `focus` glow.
 - `glowColor`, `glowStrength`, `breathe` and `focus` only work together with `glow`.
 
+## Sounds
+
+A scene can have a voiceover, music and sound effects. Sounds on the timeline go in a top-level `sounds:` list (after
+`canvas`, before `items`). A sound can also be attached to an item's moments, so it moves when the item does.
+
+```yaml
+canvas: { size: 9:16, length: 20 }
+sounds:
+  - voice: my-voiceover.m4a   # a file in My sounds (it has an extension)
+    at: 0.5
+  - music: music-calm         # built in (no extension)
+    volume: 25%
+items:
+  - id: title
+    text: How caching works
+    sound: whoosh             # when it starts to appear
+  - id: server
+    box: Server
+    at: [540, 900]
+    loop: pulse
+    on: arrivals
+    loopSound: pop            # on every request that reaches it
+```
+
+### Sounds on the timeline
+
+Each entry of `sounds:` has exactly one of these keys; its value is the sound.
+
+| Key | Row | Plays |
+|---|---|---|
+| `voice` | Voice | once; music gets quieter while it plays |
+| `music` | Music | loops to the end of the video, fades in and out, and gets quieter under the voice |
+| `sound` | Effects | once |
+
+A value with an extension (`intro.webm`, `song.mp3`) is a file in **My sounds**: the editor's uploads and recordings,
+which stay on the device. Anything else is a built-in sound from the **Sound names** list. A file that isn't on this
+device doesn't stop the scene; that sound stays silent until the file is added.
+
+| Key | Value | Default |
+|---|---|---|
+| `id` | an id | `voice1`, `music1`, `sound1`, … in order |
+| `at` | when it starts, in seconds (`7.5` or `7.5s`) | `0` |
+| `trim` | seconds skipped at the start of the sound | `0` |
+| `length` | seconds it plays (at least 0.05) | the whole sound; music: to the end of the video |
+| `volume` | `30%` (up to `200%`), or a number from 0 to 2 | `100%`; music `30%` |
+| `fade` | fade in and out, in seconds (0–10); or `fadeIn` and `fadeOut` | none; music: in 1 s, out 2 s |
+| `loop` | music only: repeat to fill its length | `true` |
+| `duck` | music only: get quieter (30%) while a voice plays | `true` |
+
+### Sounds on items
+
+| Key | Plays |
+|---|---|
+| `sound` | when the item starts to appear |
+| `soundOut` | when it starts to leave |
+| `loopSound` | at the start of each loop cycle (needs `loop`); with `on: arrivals`, once per arriving dot |
+
+The value is a sound name, with an optional volume: `sound: whoosh 60%`. `typing` on text with `in: typewriter` ticks
+once per letter as it types (very fast typing ticks on fewer letters, at least 0.035 s apart); anywhere else it is a
+short burst of key ticks. One item plays at most one sound every 0.12 s, and at most 24 item sounds play at once
+(sounds on the timeline are never dropped).
+
 ## Rules for writing good scenes
 
 1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
@@ -387,6 +450,9 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
     without distracting.
 13. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
     component it explains. Save `focus: true` for the one moment that matters most.
+14. Use sound the way an editor would: one sound per moment that matters (`whoosh` or `swoosh` for things
+    flying in, `pop` for boxes appearing, `typing` on typewriter text, `riser` before a reveal, `ding` or
+    `chime` for a result, `error` for a failure). Keep music at 20–35%, and never put a sound on every item.
 
 ## A second example
 

@@ -1,0 +1,55 @@
+# A voiceover with music under it, and effects on the moments that matter
+version: 1
+name: Voiceover
+canvas:
+  size: 9:16
+  length: 12
+  pattern: dots
+sounds:
+  - voice: my-voiceover.m4a # record or upload it in the editor; silent until then
+    at: 0.5
+  - music: music-calm
+    volume: 25%
+  - sound: riser
+    at: 7
+items:
+  - id: title
+    text: What is a CDN?
+    fontSize: 80
+    at: [540, 420]
+    time: 0 - 12
+    in: slideUp
+    sound: whoosh
+  - id: hook
+    text: copies of your site, close to every user
+    pill: true
+    below: title
+    after: title
+    in: typewriter 1.2s
+    sound: typing
+  - id: origin
+    icon: server
+    size: 180
+    at: [540, 900]
+    after: hook
+    in: pop 0.5s back
+    sound: pop
+  - id: edge
+    icon: globe
+    size: 180
+    at: [540, 1350]
+    with: origin
+    delay: 0.4
+    in: pop 0.5s back
+    sound: pop-2
+  - arrow: origin -> edge
+    after: edge
+    in: draw 0.6s
+    flow: 6
+  - id: done
+    text: Faster for everyone
+    pill: "#16a34a"
+    at: [540, 1700]
+    time: 9 - 12
+    in: pop
+    sound: chime

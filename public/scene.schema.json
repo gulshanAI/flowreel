@@ -68,6 +68,13 @@
         }
       }
     },
+    "sounds": {
+      "description": "Sounds on the timeline: voice, music and effects (see Sounds in docs/scene-format.md).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clip"
+      }
+    },
     "items": {
       "type": "array",
       "items": {
@@ -328,6 +335,12 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "sound": {
+          "$ref": "#/$defs/itemSound"
+        },
+        "soundOut": {
+          "$ref": "#/$defs/itemSound"
         }
       }
     },
@@ -442,6 +455,9 @@
         },
         "loopColor": {
           "$ref": "#/$defs/color"
+        },
+        "loopSound": {
+          "$ref": "#/$defs/itemSound"
         }
       },
       "dependentRequired": {
@@ -461,6 +477,9 @@
           "loop"
         ],
         "loopColor": [
+          "loop"
+        ],
+        "loopSound": [
           "loop"
         ]
       }
@@ -1273,6 +1292,178 @@
           ]
         }
       ]
+    },
+    "builtinSound": {
+      "description": "A built-in sound (the Sound names list).",
+      "enum": [
+        "chime",
+        "click",
+        "click-2",
+        "ding",
+        "error",
+        "error-2",
+        "glitch",
+        "glitch-2",
+        "impact",
+        "jingle-intro",
+        "jingle-outro",
+        "jingle-short",
+        "jingle-win",
+        "music-calm",
+        "music-tech",
+        "music-upbeat",
+        "notify",
+        "notify-2",
+        "pop",
+        "pop-2",
+        "pop-3",
+        "punch",
+        "riser",
+        "riser-long",
+        "success",
+        "success-2",
+        "switch",
+        "swoosh",
+        "thud",
+        "thud-2",
+        "tick",
+        "toggle",
+        "typing",
+        "whoosh",
+        "zap",
+        "zap-2"
+      ]
+    },
+    "soundFile": {
+      "description": "A file in My sounds.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*\\.[a-z0-9]+$"
+    },
+    "soundName": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/builtinSound"
+        },
+        {
+          "$ref": "#/$defs/soundFile"
+        }
+      ]
+    },
+    "seconds": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+        }
+      ]
+    },
+    "volume": {
+      "description": "30%, up to 200%, or a number from 0 to 2.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d*\\.?\\d+\\s*%\\s*$"
+        }
+      ]
+    },
+    "itemSound": {
+      "description": "A sound name with an optional volume: \"whoosh\" or \"whoosh 60%\".",
+      "type": "string",
+      "pattern": "^\\s*[a-z0-9][a-z0-9._-]*(\\s+\\d*\\.?\\d+\\s*%)?\\s*$"
+    },
+    "clip": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "voice": {
+          "$ref": "#/$defs/soundName"
+        },
+        "music": {
+          "$ref": "#/$defs/soundName"
+        },
+        "sound": {
+          "$ref": "#/$defs/soundName"
+        },
+        "at": {
+          "$ref": "#/$defs/seconds"
+        },
+        "trim": {
+          "$ref": "#/$defs/seconds"
+        },
+        "length": {
+          "$ref": "#/$defs/seconds"
+        },
+        "volume": {
+          "$ref": "#/$defs/volume"
+        },
+        "fade": {
+          "$ref": "#/$defs/seconds"
+        },
+        "fadeIn": {
+          "$ref": "#/$defs/seconds"
+        },
+        "fadeOut": {
+          "$ref": "#/$defs/seconds"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "duck": {
+          "type": "boolean"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "voice"
+          ]
+        },
+        {
+          "required": [
+            "music"
+          ]
+        },
+        {
+          "required": [
+            "sound"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "music"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "loop"
+              ]
+            },
+            {
+              "required": [
+                "duck"
+              ]
+            }
+          ]
+        }
+      }
     }
   }
 }
