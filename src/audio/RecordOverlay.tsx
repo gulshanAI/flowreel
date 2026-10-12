@@ -6,6 +6,7 @@ import { useRecorder } from './useRecorder';
 export function RecordOverlay() {
   const phase = useRecorder((s) => s.phase);
   const message = useRecorder((s) => s.error ?? s.notice);
+  const unsaved = useRecorder((s) => s.unsaved !== null);
   const isError = useRecorder((s) => s.error !== null);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -29,6 +30,11 @@ export function RecordOverlay() {
     return (
       <div className={`record-overlay message${isError ? ' error' : ''}`} role={isError ? 'alert' : 'status'}>
         <span>{message}</span>
+        {unsaved && (
+          <button type="button" className="btn primary" onClick={() => useRecorder.getState().downloadUnsaved()}>
+            Download recording
+          </button>
+        )}
         <button type="button" className="btn" onClick={() => useRecorder.getState().dismissMessage()}>
           Dismiss
         </button>

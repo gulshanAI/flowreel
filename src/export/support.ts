@@ -6,3 +6,8 @@ export function exportProblem(env: { secure: boolean; encoder: boolean }): strin
   if (!env.encoder) return 'This browser can’t encode MP4 (H.264) video. Please use Chrome, Edge or Safari.';
   return undefined;
 }
+
+export class UnsupportedExportError extends Error {}
+
+/** The browser can't encode AAC, even with Mediabunny's encoder: export without sound instead. */
+export class NoAacError extends Error {}

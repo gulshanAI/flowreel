@@ -1,7 +1,8 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
-
 /** Every sound is decoded to, mixed at and exported at this rate. */
 export const SAMPLE_RATE = 48000;
+
+/** Mediabunny's demuxers are only fetched when needed (a file the browser can't decode, or a length check). */
+const mediabunny = () => import('mediabunny');
 
 let decoder: OfflineAudioContext | undefined;
 
@@ -18,7 +19,24 @@ export async function decodeAudio(blob: Blob): Promise<AudioBuffer> {
   }
 }
 
+/** The sound's length in seconds from its headers, without decoding it; null when that can't be told. */
+export async function probeDuration(blob: Blob): Promise<number | null> {
+  try {
+    const { ALL_FORMATS, BlobSource, Input } = await mediabunny();
+    const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+    try {
+      const seconds = await input.computeDuration();
+      return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+    } finally {
+      input.dispose();
+    }
+  } catch {
+    return null;
+  }
+}
+
 async function decodeWithMediabunny(blob: Blob): Promise<AudioBuffer> {
+  const { ALL_FORMATS, AudioBufferSink, BlobSource, Input } = await mediabunny();
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   try {
     const track = await input.getPrimaryAudioTrack();

@@ -3,7 +3,8 @@ import { strToU8, zipSync } from 'fflate';
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newClip } from '../model/sound';
-import { packProject, renameFiles, unpackProject } from './projectFile';
+import { MAX_FILE_BYTES } from '../model/sound';
+import { MAX_PROJECT_BYTES, packProject, renameFiles, unpackProject } from './projectFile';
 
 const bytes = (text: string) => strToU8(text);
 
@@ -61,5 +62,29 @@ describe('project files', () => {
     const renamed = renameFiles(project, new Map([['take.webm', 'take-2.webm']]));
     expect(renamed.sounds!.map((clip) => clip.source)).toEqual([{ file: 'take-2.webm' }, { builtin: 'ding' }]);
     expect(renamed.items[0].sounds!.in!.source).toEqual({ file: 'take-2.webm' });
+  });
+
+  it('only reads the entries it uses', () => {
+    const zip = zipSync({
+      'flowreel.json': bytes(JSON.stringify({ version: 1, files: [{ name: 'a.webm', mime: '' }] })),
+      'scene.yaml': bytes('x'),
+      'files/a.webm': [bytes('A'), { level: 0 }],
+      'files/../evil.sh': bytes('boom'),
+      'other/readme.txt': bytes('hi'),
+    });
+    expect(unpackProject(zip).files.map((file) => file.name)).toEqual(['a.webm']);
+  });
+
+  it('refuses a sound file bigger than 50 MB without inflating it', () => {
+    const zip = zipSync({
+      'flowreel.json': bytes(JSON.stringify({ version: 1, files: [{ name: 'big.wav', mime: '' }] })),
+      'scene.yaml': bytes('x'),
+      'files/big.wav': new Uint8Array(MAX_FILE_BYTES + 1),
+    });
+    expect(() => unpackProject(zip)).toThrow('This project file is too large');
+  });
+
+  it('refuses bytes over the total cap before reading them', () => {
+    expect(() => unpackProject({ length: MAX_PROJECT_BYTES + 1 } as Uint8Array)).toThrow('This project file is too large');
   });
 });

@@ -9,12 +9,7 @@ import { ensureFonts } from '../render/fonts';
 import { getIconImage, loadIconImage } from '../icons/iconImages';
 import { drawSceneOnLayer } from './drawScene';
 import { frameCount } from './frameSchedule';
-import { exportProblem } from './support';
-
-export class UnsupportedExportError extends Error {}
-
-/** The browser can't encode AAC, even with Mediabunny's encoder: export without sound instead. */
-export class NoAacError extends Error {}
+import { NoAacError, UnsupportedExportError, exportProblem } from './support';
 
 const AAC = { numberOfChannels: 2, sampleRate: 48000 };
 
@@ -108,15 +103,4 @@ export async function exportMp4(project: Project, { fps, sound = true, onProgres
     stage.destroy();
   }
   return { blob: new Blob([output.target.buffer!], { type: 'video/mp4' }), leftOut: mix?.missing ?? [] };
-}
-
-export function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

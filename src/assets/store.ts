@@ -31,6 +31,9 @@ export type Analyze = (blob: Blob) => Promise<{ duration: number; peaks: number[
 /** A file that can't be added, with a message for the person adding it. */
 export class FileProblem extends Error {}
 
+/** Reads a sound's length cheaply, before it is decoded; null when that can't be told. */
+export type ProbeDuration = (blob: Blob) => Promise<number | null>;
+
 export interface FileStore {
   list(): Promise<FileMeta[]>;
   get(name: string): Promise<FileRecord | undefined>;
@@ -115,7 +118,7 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   return true;
 }
 
-export function createFileStore(backend: FileBackend, analyze: Analyze): FileStore {
+export function createFileStore(backend: FileBackend, analyze: Analyze, probeDuration?: ProbeDuration): FileStore {
   // Name picking and writing happen one add (or remove) at a time, so simultaneous adds never pick the same name.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
@@ -131,13 +134,17 @@ export function createFileStore(backend: FileBackend, analyze: Analyze): FileSto
         if (blob.size > MAX_FILE_BYTES) throw new FileProblem(`${preferred} is larger than 50 MB`);
         const existing = await backend.get(preferred);
         if (existing && (await sameBytes(existing.blob, blob))) return preferred;
+        const tooLong = () => new FileProblem(`${preferred} is longer than 10 minutes`);
+        // A long file is refused from its headers, before the memory a full decode would take.
+        const probed = await probeDuration?.(blob).catch(() => null);
+        if (probed != null && probed > MAX_FILE_SECONDS) throw tooLong();
         let info: { duration: number; peaks: number[] };
         try {
           info = await analyze(blob);
         } catch {
           throw new FileProblem(`Flowreel can't play ${preferred}; try an MP3, WAV or M4A file`);
         }
-        if (info.duration > MAX_FILE_SECONDS) throw new FileProblem(`${preferred} is longer than 10 minutes`);
+        if (info.duration > MAX_FILE_SECONDS) throw tooLong();
         const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
         try {
           await backend.put({ name, mime: blob.type, size: blob.size, duration: info.duration, peaks: info.peaks, added: Date.now(), blob });

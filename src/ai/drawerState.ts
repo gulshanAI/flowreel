@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { downloadBlob } from '../export/exportMp4';
+import { downloadBlob } from '../export/download';
 import { SKILL_FILE_NAME, SKILL_TEXT } from './prompts';
 
 /** Whether the "Make animations with any AI" drawer is open. */

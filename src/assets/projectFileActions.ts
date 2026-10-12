@@ -2,10 +2,10 @@ import { useEditor } from '../store/useEditor';
 import { usedSources } from '../model/sound';
 import { sceneToProject } from '../scene';
 import { patchScene } from '../scene/patch';
-import { downloadBlob } from '../export/exportMp4';
+import { downloadBlob } from '../export/download';
 import { exportFileName } from '../export/frameSchedule';
 import { fileStore, useFiles } from './files';
-import { packProject, renameFiles, unpackProject, type PackedFile } from './projectFile';
+import { MAX_PROJECT_BYTES, ProjectFileError, packProject, renameFiles, unpackProject, type PackedFile } from './projectFile';
 
 /** Downloads the project as one .flowreel file: its scene code and its own sound files. */
 /** Returns the names of file sounds the project uses that aren't on this device (so aren't in the file). */
@@ -25,8 +25,9 @@ export async function saveProjectFile(): Promise<string[]> {
 }
 
 /** Opens a .flowreel file: adds its sound files to My sounds (renaming any whose name is taken), then loads its scene. */
-/** Returns a note for each sound file that couldn't be added (its sounds will show as missing). */
-export async function openProjectFile(file: File): Promise<string[]> {
+/** Returns a note for each sound file that couldn't be added (its sounds will show as missing), and how many problems the scene code has (when any, the project isn't replaced). */
+export async function openProjectFile(file: File): Promise<{ skipped: string[]; problems: number }> {
+  if (file.size > MAX_PROJECT_BYTES) throw new ProjectFileError('This project file is too large');
   const { sceneText, files } = unpackProject(new Uint8Array(await file.arrayBuffer()));
   const renamed = new Map<string, string>();
   const skipped: string[] = [];
@@ -38,7 +39,7 @@ export async function openProjectFile(file: File): Promise<string[]> {
       skipped.push(error instanceof Error ? error.message : `${packed.name} couldn't be added`);
     }
   }
-  const { project } = sceneToProject(sceneText);
+  const { project, problems } = sceneToProject(sceneText);
   useEditor.getState().applySceneText(renamed.size && project ? patchScene(sceneText, renameFiles(project, renamed)) : sceneText);
-  return skipped;
+  return { skipped, problems: problems.length };
 }

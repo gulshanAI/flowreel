@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { useEditor } from '../store/useEditor';
 import { useFiles } from '../assets/files';
 import { recordingName } from '../assets/names';
+import { downloadBlob } from '../export/download';
 import { audioEngine } from './engine';
 import type { Project } from '../model/types';
 import { COUNTDOWN, openMicrophone, recordingStart, startRecording, type Recording } from './record';
@@ -13,6 +14,10 @@ interface RecorderState {
   error: string | null;
   /** A plain-language result worth telling the creator (for example, the recording was saved but not added). */
   notice: string | null;
+  /** A take that couldn't be saved to My sounds, kept so it can be downloaded. */
+  unsaved: { blob: Blob; name: string } | null;
+  /** Downloads the unsaved take. */
+  downloadUnsaved(): void;
   noiseSuppression: boolean;
   setNoiseSuppression(on: boolean): void;
   /** Hides the error or notice. */
@@ -54,13 +59,18 @@ export const useRecorder = create<RecorderState>()((set, get) => ({
   phase: { kind: 'idle' },
   error: null,
   notice: null,
+  unsaved: null,
+  downloadUnsaved: () => {
+    const { unsaved } = get();
+    if (unsaved) downloadBlob(unsaved.blob, unsaved.name);
+  },
   noiseSuppression: true,
   setNoiseSuppression: (noiseSuppression) => set({ noiseSuppression }),
-  dismissMessage: () => set({ error: null, notice: null }),
+  dismissMessage: () => set({ error: null, notice: null, unsaved: null }),
 
   start: async () => {
     if (get().phase.kind !== 'idle' || asking) return;
-    set({ error: null, notice: null });
+    set({ error: null, notice: null, unsaved: null });
     if (!navigator.mediaDevices?.getUserMedia) {
       set({ error: NOT_SECURE });
       return;
@@ -129,10 +139,12 @@ export const useRecorder = create<RecorderState>()((set, get) => ({
     set({ phase: { kind: 'saving' } });
     useEditor.getState().setPlaying(false);
     audioEngine.muted = false;
+    let take: { blob: Blob; name: string } | null = null;
     try {
       const blob = await current.recording.stop();
       const taken = new Set(useFiles.getState().files.map((file) => file.name));
-      const name = await useFiles.getState().add(blob, recordingName(blob.type, taken));
+      take = { blob, name: recordingName(blob.type, taken) };
+      const name = await useFiles.getState().add(blob, take.name);
       if (sameProject(current, useEditor.getState().project)) {
         useEditor.getState().addClip('voice', { file: name }, current.from);
         set({ phase: { kind: 'idle' } });
@@ -141,7 +153,8 @@ export const useRecorder = create<RecorderState>()((set, get) => ({
       }
     } catch (error) {
       release(current.stream);
-      set({ phase: { kind: 'idle' }, error: error instanceof Error ? error.message : String(error) });
+      const reason = error instanceof Error ? error.message : String(error);
+      set({ phase: { kind: 'idle' }, error: take ? `The recording couldn't be saved: ${reason}` : reason, unsaved: take });
     }
   },
 

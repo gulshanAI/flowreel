@@ -33,7 +33,13 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
         void saveProjectFile()
           .then((left) => left.length && window.alert(`Saved. Not included (not on this device): ${left.join(', ')}`))
           .catch(report) },
-    { label: 'Open project file', icon: 'folder-open', onSelect: () => openRef.current?.click() },
+    {
+      label: 'Open project file',
+      icon: 'folder-open',
+      onSelect: () => {
+        if (window.confirm('Open a project file? This replaces the current project; you can undo it.')) openRef.current?.click();
+      },
+    },
   ];
 
   return (
@@ -47,7 +53,10 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
           const file = event.target.files?.[0];
           if (file) {
             void openProjectFile(file)
-              .then((skipped) => skipped.length && window.alert(`Opened, but some sound files were skipped: ${skipped.join('; ')}. Their sounds show as missing.`))
+              .then(({ skipped, problems }) => {
+                if (problems) window.alert(`Opened, but its scene code has ${problems} problem${problems === 1 ? '' : 's'}; see the Code tab.`);
+                if (skipped.length) window.alert(`Opened, but some sound files were skipped: ${skipped.join('; ')}. Their sounds show as missing.`);
+              })
               .catch(report);
           }
           event.target.value = '';

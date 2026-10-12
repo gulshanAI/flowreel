@@ -4,7 +4,8 @@ import { useFiles } from '../assets/files';
 import { soundPlan } from '../audio/plan';
 import { planSources } from '../audio/buffers';
 import { sourceName } from '../model/sound';
-import { NoAacError, downloadBlob, exportMp4 } from './exportMp4';
+import { downloadBlob } from './download';
+import { NoAacError } from './support';
 import { soundSummary } from './soundSummary';
 import { exportFileName, frameCount } from './frameSchedule';
 
@@ -38,7 +39,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     useEditor.getState().setPlaying(false);
     setPhase({ kind: 'running', progress: 0, stage: 'frames', frames: 0 });
     try {
-      const { blob, leftOut } = await exportMp4(project, {
+      const { blob, leftOut } = await (await import('./exportMp4')).exportMp4(project, {
         fps,
         sound: includeSound,
         signal: controller.signal,

@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import type { Item, Project, SoundSource } from '../model/types';
-import { FILE_NAME } from '../model/sound';
+import { FILE_NAME, MAX_FILE_BYTES } from '../model/sound';
 
 export const PROJECT_FILE_VERSION = 1;
 
@@ -10,6 +10,9 @@ export interface PackedFile {
   mime: string;
   bytes: Uint8Array;
 }
+
+/** The most a project file may be, and may inflate to, in bytes. */
+export const MAX_PROJECT_BYTES = 512 * 1024 * 1024;
 
 export class ProjectFileError extends Error {}
 
@@ -23,13 +26,28 @@ export function packProject(sceneText: string, files: readonly PackedFile[]): Ui
   return zipSync(zip);
 }
 
+const tooLarge = () => new ProjectFileError('This project file is too large');
+
 export function unpackProject(bytes: Uint8Array): { sceneText: string; files: PackedFile[] } {
+  if (bytes.length > MAX_PROJECT_BYTES) throw tooLarge();
   let entries: Record<string, Uint8Array>;
+  let total = 0;
+  let oversize = false;
   try {
-    entries = unzipSync(bytes);
+    // Only the entries we use are inflated, and only when they claim a sane size.
+    entries = unzipSync(bytes, {
+      filter: ({ name, originalSize }) => {
+        const wanted = name === 'flowreel.json' || name === 'scene.yaml' || (name.startsWith('files/') && FILE_NAME.test(name.slice(6)));
+        if (!wanted) return false;
+        total += originalSize;
+        if (originalSize > MAX_FILE_BYTES || total > MAX_PROJECT_BYTES) oversize = true;
+        return !oversize;
+      },
+    });
   } catch {
     throw new ProjectFileError("This isn't a Flowreel project file");
   }
+  if (oversize) throw tooLarge();
   const manifest = entries['flowreel.json'];
   const scene = entries['scene.yaml'];
   if (!manifest || !scene) throw new ProjectFileError("This isn't a Flowreel project file");

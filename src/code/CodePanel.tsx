@@ -9,7 +9,7 @@ import { useEditor } from '../store/useEditor';
 import { beginGesture, endGesture } from '../store/editorStore';
 import { sceneToProject, type Located } from '../scene';
 import { exportFileName } from '../export/frameSchedule';
-import { downloadBlob } from '../export/exportMp4';
+import { downloadBlob } from '../export/download';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { useAiDrawer } from '../ai/drawerState';

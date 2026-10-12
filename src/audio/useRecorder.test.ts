@@ -2,9 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const engine = vi.hoisted(() => ({ muted: false }));
 vi.mock('./engine', () => ({ audioEngine: engine }));
+const files = vi.hoisted(() => ({ fail: false }));
 vi.mock('../assets/files', () => ({
-  useFiles: { getState: () => ({ files: [], add: async () => 'voice-1.webm' }) },
+  useFiles: {
+    getState: () => ({
+      files: [],
+      add: async () => {
+        if (files.fail) throw new Error('disk full');
+        return 'voice-1.webm';
+      },
+    }),
+  },
 }));
+const download = vi.hoisted(() => vi.fn());
+vi.mock('../export/download', () => ({ downloadBlob: download }));
 
 import { useEditor } from '../store/useEditor';
 import { useRecorder } from './useRecorder';
@@ -36,9 +47,11 @@ describe('useRecorder', () => {
     vi.stubGlobal('MediaRecorder', FakeRecorder);
     track.stop.mockClear();
     engine.muted = false;
+    files.fail = false;
+    download.mockClear();
     useEditor.getState().resetProject();
     useEditor.getState().setTime(2);
-    useRecorder.setState({ phase: { kind: 'idle' }, error: null, notice: null });
+    useRecorder.setState({ phase: { kind: 'idle' }, error: null, notice: null, unsaved: null });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -98,5 +111,20 @@ describe('useRecorder', () => {
     expect(useRecorder.getState().phase.kind).toBe('idle');
     useRecorder.getState().dismissMessage();
     expect(useRecorder.getState().error).toBeNull();
+  });
+
+  it('keeps a recording that could not be saved and offers it as a download', async () => {
+    files.fail = true;
+    void useRecorder.getState().start();
+    await tick(3010);
+    await useRecorder.getState().stop();
+    const state = useRecorder.getState();
+    expect(state.phase.kind).toBe('idle');
+    expect(state.error).toContain("couldn't be saved: disk full");
+    expect(state.unsaved?.name).toMatch(/^voice-1\./);
+    state.downloadUnsaved();
+    expect(download).toHaveBeenCalledWith(state.unsaved!.blob, state.unsaved!.name);
+    state.dismissMessage();
+    expect(useRecorder.getState().unsaved).toBeNull();
   });
 });

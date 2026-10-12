@@ -71,4 +71,23 @@ describe('the file store', () => {
     await expect(store.add(audio('abc'), 'take.webm')).rejects.toThrow("There isn't enough space on this device for take.webm; remove some files from My sounds or save a project file.");
     expect(await store.list()).toEqual([]);
   });
+
+  it('refuses a sound over 10 minutes from its probed length, without decoding it', async () => {
+    let decoded = 0;
+    const counting: Analyze = async () => {
+      decoded++;
+      return { duration: 1, peaks: [] };
+    };
+    const store = createFileStore(memoryBackend(), counting, async () => 601);
+    await expect(store.add(audio('a'), 'long.mp3')).rejects.toThrow('longer than 10 minutes');
+    expect(decoded).toBe(0);
+  });
+
+  it('decodes as before when the probe cannot tell the length, or fails', async () => {
+    await expect(createFileStore(memoryBackend(), analyze(601), async () => null).add(audio('a'), 'long.mp3')).rejects.toThrow('longer than 10 minutes');
+    const failing = createFileStore(memoryBackend(), analyze(2), async () => {
+      throw new Error('no headers');
+    });
+    expect(await failing.add(audio('a'), 'ok.mp3')).toBe('ok.mp3');
+  });
 });

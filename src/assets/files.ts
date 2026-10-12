@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { channelsOf, decodeAudio } from '../audio/decode';
+import { channelsOf, decodeAudio, probeDuration } from '../audio/decode';
 import { fileNameFor } from './names';
 import { peaksOf } from './peaks';
 import { createFileStore, memoryBackend, openFileBackend, type Analyze, type FileMeta, type FileStore } from './store';
@@ -9,7 +9,7 @@ const analyze: Analyze = async (blob) => {
   return { duration: buffer.duration, peaks: peaksOf(channelsOf(buffer), buffer.sampleRate) };
 };
 
-let store: FileStore = createFileStore(memoryBackend(), analyze);
+let store: FileStore = createFileStore(memoryBackend(), analyze, probeDuration);
 /** The store My sounds lives in (memory until `init` opens IndexedDB). */
 export const fileStore = (): FileStore => store;
 
@@ -40,13 +40,13 @@ export const useFiles = create<FilesState>()((set, get) => ({
     (opening ??= (async () => {
       try {
         const { backend, fallback } = await openFileBackend();
-        const opened = createFileStore(backend, analyze);
+        const opened = createFileStore(backend, analyze, probeDuration);
         const files = await opened.list();
         store = opened;
         set({ files, ready: true, fallback });
       } catch {
         // The database opened but can't be read: keep this session's files in memory.
-        store = createFileStore(memoryBackend(), analyze);
+        store = createFileStore(memoryBackend(), analyze, probeDuration);
         set({ files: [], ready: true, fallback: true });
       }
     })()),
