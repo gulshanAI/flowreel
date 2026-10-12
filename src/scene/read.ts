@@ -285,45 +285,45 @@ class Reader {
     return typeof value === 'boolean' ? value : this.fail(path, `expected true or false, got ${show(value)}`);
   }
 
-/** A built-in sound name (`whoosh`) or a file in My sounds (`intro.webm`). */
-soundSource(value: unknown, path: Path): SoundSource | undefined {
-  const name = typeof value === 'string' ? value.trim() : '';
-  if (!name) return this.fail(path, `expected a sound name like whoosh, or a file name like intro.webm, got ${show(value)}`);
-  if (isFileName(name)) {
-    if (FILE_NAME.test(name)) return { file: name };
-    return this.fail(path, `"${name}": file names use lowercase letters, digits, - and _, with an extension, like intro-take-2.webm`);
+  /** A built-in sound name (`whoosh`) or a file in My sounds (`intro.webm`). */
+  soundSource(value: unknown, path: Path): SoundSource | undefined {
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!name) return this.fail(path, `expected a sound name like whoosh, or a file name like intro.webm, got ${show(value)}`);
+    if (isFileName(name)) {
+      if (FILE_NAME.test(name)) return { file: name };
+      return this.fail(path, `"${name}": file names use lowercase letters, digits, - and _, with an extension, like intro-take-2.webm`);
+    }
+    if (builtinSound(name)) return { builtin: name };
+    return this.fail(path, `unknown sound "${name}"${didYouMean(name, BUILTIN_NAMES)}; use a name from the Sound names list in the Flowreel guide`);
   }
-  if (builtinSound(name)) return { builtin: name };
-  return this.fail(path, `unknown sound "${name}"${didYouMean(name, BUILTIN_NAMES)}; use a name from the Sound names list in the Flowreel guide`);
-}
 
-/** `30%`, or a number from 0 to 2 (1 = 100%). */
-volume(value: unknown, path: Path): number | undefined {
-  if (isNum(value)) {
-    if (value >= 0 && value <= VOLUME_MAX) return value;
-    return this.fail(
-      path,
-      value > VOLUME_MAX ? `volume is a percentage like 30%, or a number from 0 to 2; write ${value}% for ${value} percent` : 'volume must be between 0% and 200%',
-    );
+  /** `30%`, or a number from 0 to 2 (1 = 100%). */
+  volume(value: unknown, path: Path): number | undefined {
+    if (isNum(value)) {
+      if (value >= 0 && value <= VOLUME_MAX) return value;
+      return this.fail(
+        path,
+        value > VOLUME_MAX ? `volume is a percentage like 30%, or a number from 0 to 2; write ${value}% for ${value} percent` : 'volume must be between 0% and 200%',
+      );
+    }
+    const match = typeof value === 'string' ? PERCENT.exec(value) : null;
+    if (!match) return this.fail(path, `expected a volume like 30%, got ${show(value)}`);
+    const share = Number(match[1]) / 100;
+    return share > VOLUME_MAX ? this.fail(path, 'volume must be between 0% and 200%') : share;
   }
-  const match = typeof value === 'string' ? PERCENT.exec(value) : null;
-  if (!match) return this.fail(path, `expected a volume like 30%, got ${show(value)}`);
-  const share = Number(match[1]) / 100;
-  return share > VOLUME_MAX ? this.fail(path, 'volume must be between 0% and 200%') : share;
-}
 
-/** A sound on an item's moment: `whoosh` or `whoosh 60%`. */
-itemSound(value: unknown, path: Path): { source: SoundSource; volume?: number } | undefined {
-  const shape = `expected a sound like "whoosh" or "whoosh 60%", got ${show(value)}`;
-  if (typeof value !== 'string') return this.fail(path, shape);
-  const [name = '', level, ...rest] = value.trim().split(/\s+/);
-  if (rest.length) return this.fail(path, shape);
-  const source = this.soundSource(name, path);
-  if (!source) return undefined;
-  if (level === undefined) return { source };
-  const volume = this.volume(level, path);
-  return volume === undefined ? undefined : { source, volume };
-}
+  /** A sound on an item's moment: `whoosh` or `whoosh 60%`. */
+  itemSound(value: unknown, path: Path): { source: SoundSource; volume?: number } | undefined {
+    const shape = `expected a sound like "whoosh" or "whoosh 60%", got ${show(value)}`;
+    if (typeof value !== 'string') return this.fail(path, shape);
+    const [name = '', level, ...rest] = value.trim().split(/\s+/);
+    if (rest.length) return this.fail(path, shape);
+    const source = this.soundSource(name, path);
+    if (!source) return undefined;
+    if (level === undefined) return { source };
+    const volume = this.volume(level, path);
+    return volume === undefined ? undefined : { source, volume };
+  }
 
   fontWeight(value: unknown, path: Path): FontWeight | undefined {
     if (value === 400 || value === 500 || value === 600 || value === 700) return value;
@@ -515,9 +515,13 @@ function readItemSounds(r: Reader, raw: Obj, at: (key: string) => Path, item: Sc
   for (const key of ITEM_SOUND_KEYS) {
     // Keys the kind doesn't take were reported already (e.g. loopSound on an arrow).
     if (raw[key] === undefined || !KEYS_FOR[item.kind].includes(key)) continue;
-    if (key === 'loopSound' && raw.loop === undefined) {
-      r.fail(at(key), 'loopSound only works with loop');
-      continue;
+    if (key === 'loopSound') {
+      if (raw.loop === undefined) {
+        r.fail(at(key), 'loopSound only works with loop');
+        continue;
+      }
+      // A loop that failed to read is reported already.
+      if (!item.loop) continue;
     }
     const sound = r.itemSound(raw[key], at(key));
     if (sound) item.sounds = { ...item.sounds, [SOUND_KEY_MOMENT[key]]: sound };

@@ -404,4 +404,8 @@ items:
   ])('reports %s', (_name, text, message) => {
     expect(messages(text).join(' | ')).toContain(message);
   });
+
+  it('a loop that failed to read gives one problem, not two', () => {
+    expect(messages('items:\n  - box: a\n    loop: wobble\n    loopSound: ding\n')).toHaveLength(1);
+  });
 });
