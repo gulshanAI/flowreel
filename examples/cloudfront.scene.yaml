@@ -1,0 +1,603 @@
+# How CloudFront works: edge locations keep copies of your files close to every user
+version: 1
+name: How CloudFront works
+canvas:
+  size: 9:16
+  length: 46
+  pattern:
+    type: dots
+    fade: center
+    motion: drift
+    speed: 10
+defaults:
+  out: fade 0.4s
+
+items:
+  # ── Always on screen ───────────────────────────────────────────────
+  - id: title
+    text: How CloudFront works
+    fontSize: 68
+    at: [540, 150]
+    time: 0
+    in: slideUp
+  - id: tag
+    text: AWS · content delivery network
+    fontSize: 32
+    pill: true
+    below: title
+    gap: 18
+    time: 0.4
+    in: pop 0.4s back
+
+  # ── Act 1: one origin, far from the user ──────────────────────────
+  - id: globe
+    icon: earth
+    size: 760
+    color: "#232328"
+    thickness: 0.8
+    at: [540, 830]
+    time: 0.6 - 18
+    in: fade 1s
+  - id: origin1
+    box: Origin server
+    size: [340, 110]
+    at: [320, 560]
+    time: 1 - 18
+    in: pop 0.5s back
+    glow: s1
+  - id: originPlace
+    text: Virginia, USA
+    fontSize: 28
+    fontWeight: regular
+    color: "#8a8a90"
+    above: origin1
+    gap: 14
+    time: 1.3 - 18
+  - id: you
+    icon: user
+    size: 110
+    at: [760, 1080]
+    time: 1.4 - 18
+    in: pop 0.4s back
+    glow: s2
+    glowColor: "#ef4444"
+  - id: youPlace
+    text: you · Mumbai
+    fontSize: 28
+    fontWeight: regular
+    color: "#8a8a90"
+    below: you
+    gap: 12
+    time: 1.7 - 18
+  - id: far
+    arrow: you -> origin1
+    route: curve
+    color: "#8a8a90"
+    label: 13,000 km
+    fontSize: 32
+    flow: 2
+    flowSpeed: 160
+    flowColor: "#ef4444"
+    time: 6 - 12
+    in: draw 0.8s
+    glow: s2
+    glowColor: "#ef4444"
+  - id: wait
+    icon: loader-circle
+    size: 60
+    color: "#ef4444"
+    rightOf: you
+    gap: 24
+    time: 6.6 - 10
+    loop: spin
+
+  # ── Act 2: edge locations all over the world ──────────────────────
+  - id: e1
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [400, 700]
+    time: 10.6 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 2s
+    loopColor: "#f5a524"
+  - id: e2
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [560, 520]
+    time: 10.8 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 2.2s
+    loopColor: "#f5a524"
+  - id: e3
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [720, 660]
+    time: 11 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 1.8s
+    loopColor: "#f5a524"
+  - id: e4
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [260, 880]
+    time: 11.2 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 2.4s
+    loopColor: "#f5a524"
+  - id: e5
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [540, 820]
+    time: 11.4 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 2s
+    loopColor: "#f5a524"
+  - id: e6
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [420, 1080]
+    time: 11.6 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 2.2s
+    loopColor: "#f5a524"
+  - id: e7
+    circle: ""
+    size: 26
+    fill: "#f5a524"
+    border: none
+    at: [600, 1160]
+    time: 11.8 - 18
+    in: pop 0.4s back
+    loop: ping
+    every: 1.9s
+    loopColor: "#f5a524"
+  - id: edgeNear
+    circle: ""
+    size: 34
+    fill: "#22c55e"
+    border: none
+    at: [900, 800]
+    time: 12.4 - 18
+    in: pop 0.5s back
+    loop: ping
+    every: 1.4s
+    loopColor: "#22c55e"
+    glow: s3b
+    glowColor: "#22c55e"
+  - id: near
+    arrow: you -> edgeNear
+    route: straight
+    color: "#22c55e"
+    label: ≈ 20 ms
+    fontSize: 32
+    flow: 4
+    flowSpeed: 360
+    flowColor: "#22c55e"
+    time: 14.6 - 18
+    in: draw 0.5s
+  - id: count
+    text: 600+ edge locations · 100+ cities
+    fontSize: 34
+    color: "#f5a524"
+    at: [540, 1330]
+    time: 12.6 - 18
+    in: slideUp 0.5s
+
+  # ── Act 3: the first request is a miss ────────────────────────────
+  - id: origin
+    box: Origin · Virginia
+    size: [460, 120]
+    at: [540, 430]
+    time: 18.4 - 39.4
+    in: pop 0.5s back
+    glow: s5
+    glowColor: "#ef4444"
+  - id: regional
+    box: Regional edge cache
+    size: [460, 120]
+    at: [540, 720]
+    time: 18.6 - 39.4
+    in: pop 0.5s back
+    glow: s5
+    glowColor: "#ef4444"
+  - id: edge
+    box: Edge location · Mumbai
+    size: [500, 130]
+    at: [540, 1010]
+    color: "#f5a524"
+    border: "#f5a524"
+    time: 18.8 - 39.4
+    in: pop 0.5s back
+    glow: [s4, d4, s7, d7]  # the spotlight keeps both caption lines bright
+    glowColor: "#22c55e"
+    focus: true
+  - id: me
+    icon: user
+    size: 110
+    at: [540, 1300]
+    time: 19 - 39.4
+    in: pop 0.4s back
+    glow: [s4, s7]
+    glowColor: "#38bdf8"
+    glowStrength: 0.5
+    focus: true
+  - id: ask
+    arrow: me -> edge
+    color: "#38bdf8"
+    label: GET cat.jpg
+    flow: 2
+    flowColor: "#38bdf8"
+    time: 19.6 - 25.4
+    in: draw 0.5s
+    glow: s4
+    glowColor: "#38bdf8"
+    glowStrength: 0.5
+    focus: true
+  - id: miss1
+    arrow: edge -> regional
+    color: "#ef4444"
+    dash: true
+    label: miss
+    flow: 2
+    flowColor: "#ef4444"
+    time: 21.8 - 25.4
+    in: draw 0.5s
+  - id: miss2
+    arrow: regional -> origin
+    color: "#ef4444"
+    dash: true
+    label: miss
+    flow: 2
+    flowColor: "#ef4444"
+    time: 22.6 - 25.4
+    in: draw 0.5s
+  - id: back1
+    arrow: origin -> regional
+    color: "#22c55e"
+    flow: 2
+    flowColor: "#22c55e"
+    time: 25.6 - 30.4
+    in: draw 0.4s
+  - id: back2
+    arrow: regional -> edge
+    color: "#22c55e"
+    flow: 2
+    flowColor: "#22c55e"
+    time: 26 - 30.4
+    in: draw 0.4s
+  - id: back3
+    arrow: edge -> me
+    color: "#22c55e"
+    label: cat.jpg
+    flow: 2
+    flowColor: "#22c55e"
+    time: 26.4 - 30.4
+    in: draw 0.4s
+  - id: copyRegional
+    icon: copy-check
+    size: 64
+    color: "#22c55e"
+    rightOf: regional
+    gap: 36
+    time: 26.2 - 39.4
+    in: pop 0.4s back
+    glow: s6
+    glowColor: "#22c55e"
+  - id: copyEdge
+    icon: copy-check
+    size: 64
+    color: "#22c55e"
+    rightOf: edge
+    gap: 36
+    time: 26.6 - 39.4
+    in: pop 0.4s back
+    glow: s6
+    glowColor: "#22c55e"
+
+  # ── Act 4: everyone after gets a hit ──────────────────────────────
+  - id: u2
+    icon: user
+    size: 96
+    at: [260, 1300]
+    time: 30.6 - 39.4
+    in: pop 0.4s back
+    glow: s7
+    glowColor: "#22c55e"
+    glowStrength: 0.4
+    focus: true
+  - id: u3
+    icon: user
+    size: 96
+    at: [820, 1300]
+    time: 30.8 - 39.4
+    in: pop 0.4s back
+    glow: s7
+    glowColor: "#22c55e"
+    glowStrength: 0.4
+    focus: true
+  - id: hit1
+    arrow: edge.bottom -> u2
+    route: straight
+    color: "#22c55e"
+    flow: 4
+    flowSpeed: 480
+    flowColor: "#22c55e"
+    time: 31.2 - 39.4
+    in: draw 0.4s
+    glow: s7
+    glowColor: "#22c55e"
+    glowStrength: 0.4
+    focus: true
+  - id: hit2
+    arrow: edge.bottom -> me
+    route: straight
+    color: "#22c55e"
+    label: hit
+    flow: 4
+    flowSpeed: 480
+    flowColor: "#22c55e"
+    time: 31.2 - 39.4
+    in: draw 0.4s
+    glow: s7
+    glowColor: "#22c55e"
+    glowStrength: 0.4
+    focus: true
+  - id: hit3
+    arrow: edge.bottom -> u3
+    route: straight
+    color: "#22c55e"
+    flow: 4
+    flowSpeed: 480
+    flowColor: "#22c55e"
+    time: 31.2 - 39.4
+    in: draw 0.4s
+    glow: s7
+    glowColor: "#22c55e"
+    glowStrength: 0.4
+    focus: true
+  - id: ttl
+    icon: hourglass
+    size: 60
+    color: "#f5a524"
+    rightOf: copyEdge
+    gap: 16
+    time: 35.2 - 39.4
+    in: pop 0.4s back
+    loop: pulse
+    glow: s8
+  - id: refresh
+    arrow: edge.left -> origin.left
+    color: "#f5a524"
+    dash: true
+    label: anything new?
+    flow: 1
+    time: 36.4 - 39.4
+    in: draw 0.6s
+    glow: s8
+
+  # ── Wrap-up: why it matters ───────────────────────────────────────
+  - id: why1i
+    icon: zap
+    size: 88
+    color: "#f5a524"
+    at: [540, 470]
+    time: 39.8
+    in: pop 0.4s back
+  - id: why1
+    text: Faster
+    fontSize: 52
+    below: why1i
+    gap: 14
+    time: 39.9
+    in: slideUp 0.5s
+  - id: why1d
+    text: files come from a city near you
+    fontSize: 34
+    fontWeight: regular
+    color: "#8a8a90"
+    below: why1
+    gap: 10
+    time: 40.1
+  - id: why2i
+    icon: server
+    size: 88
+    color: "#f5a524"
+    at: [540, 790]
+    time: 40.6
+    in: pop 0.4s back
+  - id: why2
+    text: Lighter
+    fontSize: 52
+    below: why2i
+    gap: 14
+    time: 40.7
+    in: slideUp 0.5s
+  - id: why2d
+    text: the origin answers far fewer requests
+    fontSize: 34
+    fontWeight: regular
+    color: "#8a8a90"
+    below: why2
+    gap: 10
+    time: 40.9
+  - id: why3i
+    icon: shield-check
+    size: 88
+    color: "#f5a524"
+    at: [540, 1110]
+    time: 41.4
+    in: pop 0.4s back
+  - id: why3
+    text: Safer
+    fontSize: 52
+    below: why3i
+    gap: 14
+    time: 41.5
+    in: slideUp 0.5s
+  - id: why3d
+    text: AWS Shield guards every edge location
+    fontSize: 34
+    fontWeight: regular
+    color: "#8a8a90"
+    below: why3
+    gap: 10
+    time: 41.7
+  - id: sum
+    text: "CloudFront = copies of your files,\nclose to every user"
+    fontSize: 40
+    color: "#0b0b0c"
+    pill: "#f5a524"
+    at: [540, 1520]
+    time: 42.6
+    in: pop 0.5s back
+    glow: true
+    breathe: true
+
+  # ── One caption per step, in the same spot ───────────────────────
+  - id: s1
+    text: "1 · your site lives on one server"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 1.6 - 6
+    in: pop 0.4s back
+  - id: d1
+    text: the origin, in one AWS Region
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s1
+    gap: 24
+    time: 2 - 6
+  - id: s2
+    text: "2 · far-away users wait"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 6 - 10.4
+    in: pop 0.4s back
+  - id: d2
+    text: "Mumbai → Virginia and back ≈ 200 ms,\nfor every image, script and video"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s2
+    gap: 24
+    time: 6.4 - 10.4
+  - id: s3
+    text: "3 · CloudFront puts copies near users"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 10.4 - 14.4
+    in: pop 0.4s back
+  - id: d3
+    text: "an edge location is a small AWS data center\nin a city close to you"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s3
+    gap: 24
+    time: 10.8 - 14.4
+  - id: s3b
+    text: "so your request travels a few km, not 13,000"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 14.4 - 18
+    in: pop 0.4s back
+  - id: s4
+    text: "4 · you reach the nearest edge"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 18.6 - 21.8
+    in: pop 0.4s back
+  - id: d4
+    text: DNS picks the closest edge location for you
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s4
+    gap: 24
+    time: 19 - 21.8
+  - id: s5
+    text: "5 · first time: a cache miss"
+    fontSize: 40
+    color: "#0b0b0c"
+    pill: "#ef4444"
+    at: [540, 1560]
+    time: 21.8 - 25.6
+    in: pop 0.4s back
+  - id: d5
+    text: "the edge doesn't have the file yet, so it asks\nthe regional cache, then the origin"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s5
+    gap: 24
+    time: 22.2 - 25.6
+  - id: s6
+    text: "6 · copies are kept on the way back"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 25.6 - 30.4
+    in: pop 0.4s back
+  - id: d6
+    text: "you get the file, and both caches\nsave a copy for the next person"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s6
+    gap: 24
+    time: 26 - 30.4
+  - id: s7
+    text: "7 · everyone after: a cache hit"
+    fontSize: 40
+    color: "#0b0b0c"
+    pill: "#22c55e"
+    at: [540, 1560]
+    time: 30.6 - 35
+    in: pop 0.4s back
+  - id: d7
+    text: "served straight from the edge in ≈ 20 ms;\nthe origin isn't even asked"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s7
+    gap: 24
+    time: 31 - 35
+  - id: s8
+    text: "8 · copies expire after a TTL"
+    fontSize: 40
+    pill: true
+    at: [540, 1560]
+    time: 35 - 39.4
+    in: pop 0.4s back
+  - id: d8
+    text: "24 hours by default; then the edge checks\nthe origin for a newer version"
+    fontSize: 32
+    fontWeight: regular
+    color: "#8a8a90"
+    below: s8
+    gap: 24
+    time: 35.4 - 39.4
