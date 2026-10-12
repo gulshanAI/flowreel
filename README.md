@@ -44,6 +44,8 @@ follows. Edit the canvas and only the matching values in the code change; commen
   `meter` (Shapes → Meter, or `meter: RAM` with `level: 0% -> 90%` and `warn: true`) fills up over time.
 - Loops: any shape, text, icon or meter can repeat `pulse`, `ping`, `shake`, `blink`, `bounce`, `float` or
   `spin` on its own rhythm, or with `on: arrivals` once per flow dot that reaches it (Properties → Loop).
+- Glow: any item, arrows included, can light up with `glow: 3s - 5s` or while a caption is on screen (`glow: step2`),
+  optionally `breathe`, and `focus: true` dims everything else like a spotlight (Properties → Glow).
 - Background patterns: `grid`, `dots`, `lines`, `plus`, `isometric`, `hexagons` or `rings` behind every item,
   with an optional edge `fade` and a `motion` (`drift`, `breathe`, `wave`, `sweep`). Click **Pattern** in the
   top bar (or the empty canvas) to pick one, or write `pattern: dots` under `canvas:`.

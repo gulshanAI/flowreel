@@ -1,0 +1,103 @@
+# How a cache answers first: each step's caption lights up the part it talks about
+version: 1
+name: Cache hit
+canvas:
+  size: 9:16
+  length: 12
+  pattern:
+    type: dots
+    fade: center
+defaults:
+  out: fade 0.4s
+items:
+  - id: title
+    text: Why is the second request fast?
+    fontSize: 56
+    at: [540, 200]
+    time: 0
+    in: slideUp
+  - id: client
+    box: Browser
+    size: [320, 130]
+    at: [540, 480]
+    time: 0.4
+    in: pop 0.5s back
+    glow: step1             # lights up while step 1 is explained
+  - id: api
+    box: API server
+    size: [320, 130]
+    at: [540, 860]
+    time: 0.6
+    in: pop 0.5s back
+    glow: step2
+  - id: cache
+    circle: cache
+    size: 170
+    at: [860, 1220]
+    time: 0.8
+    in: pop 0.5s back
+    glow: step3
+    glowColor: "#22c55e"
+    breathe: true
+    focus: true             # the key moment: everything else dims
+  - id: db
+    icon: database
+    size: 150
+    at: [260, 1220]
+    time: 1
+    in: pop 0.5s back
+  - id: ask
+    arrow: client -> api
+    label: GET /user/42
+    time: 1.2
+    in: draw 0.5s
+    glow: step1
+  - id: lookup
+    arrow: api -> cache
+    label: lookup
+    time: 1.4
+    in: draw 0.5s
+    glow: step2
+    glowColor: "#38bdf8"
+  - arrow: api -> db
+    dash: true
+    label: only on a miss
+    time: 1.6
+    in: draw 0.5s
+
+  # One caption per step, in the same spot
+  - id: step1
+    text: "1 · the browser asks the API"
+    fontSize: 40
+    pill: true
+    at: [540, 1600]
+    time: 2 - 4.5
+    in: pop 0.4s back
+  - id: step2
+    text: "2 · the API checks the cache first"
+    fontSize: 40
+    pill: true
+    at: [540, 1600]
+    time: 4.5 - 7
+    in: pop 0.4s back
+  - id: step3
+    text: "3 · a hit: no database trip"
+    fontSize: 40
+    color: "#0b0b0c"
+    pill: "#22c55e"
+    at: [540, 1600]
+    time: 7 - 12
+    in: pop 0.4s back
+  - id: fast
+    text: 2 ms instead of 40 ms
+    fontSize: 36
+    fontWeight: regular
+    color: "#8a8a90"
+    below: step3
+    gap: 24
+    time: 8
+    in: fade 0.6s
+    glow: step3             # part of the answer: a faint glow in the spotlight keeps it bright
+    glowColor: "#22c55e"
+    glowStrength: 0.3
+    focus: true

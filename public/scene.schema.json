@@ -465,6 +465,78 @@
         ]
       }
     },
+    "glow": {
+      "description": "A highlight: a soft halo while it is on, optionally breathing, optionally dimming everything else (see Glow and spotlight in docs/scene-format.md).",
+      "properties": {
+        "glow": {
+          "description": "When it glows: true (the whole time), a time (3s, from then on), a range (\"3s - 5s\"), an item id (while that item is on screen), or a list of times, ranges and ids.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/glowWindow"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "$ref": "#/$defs/glowWindow"
+              }
+            }
+          ]
+        },
+        "glowColor": {
+          "$ref": "#/$defs/color"
+        },
+        "glowStrength": {
+          "description": "How far the halo spreads.",
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "breathe": {
+          "description": "Slowly brightens and dims.",
+          "type": "boolean"
+        },
+        "focus": {
+          "description": "Spotlight: everything else dims while it glows.",
+          "type": "boolean"
+        }
+      },
+      "dependentRequired": {
+        "glowColor": [
+          "glow"
+        ],
+        "glowStrength": [
+          "glow"
+        ],
+        "breathe": [
+          "glow"
+        ],
+        "focus": [
+          "glow"
+        ]
+      }
+    },
+    "glowWindow": {
+      "description": "A time (from then until the item leaves), a range like \"3s - 5s\", or an item id (while that item is on screen).",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*((-|–|to)\\s*(\\d*\\.?\\d+\\s*(s|ms)?)?)?\\s*$"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_-]*\\s*$"
+        }
+      ]
+    },
     "textItem": {
       "type": "object",
       "required": [
@@ -482,6 +554,9 @@
         },
         {
           "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -532,6 +607,9 @@
         },
         {
           "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -586,6 +664,9 @@
         },
         {
           "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -633,6 +714,9 @@
         },
         {
           "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -741,6 +825,9 @@
         },
         {
           "$ref": "#/$defs/lineLook"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -767,6 +854,9 @@
         },
         {
           "$ref": "#/$defs/lineLook"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {
@@ -832,6 +922,9 @@
         },
         {
           "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
         }
       ],
       "properties": {

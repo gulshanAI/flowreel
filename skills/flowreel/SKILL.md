@@ -1,6 +1,6 @@
 ---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations and animated background patterns, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list at the end.
+description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, and animated background patterns, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list at the end.
 ---
 
 # Scene code reference
@@ -332,6 +332,40 @@ circles, text, icons and meters.
 - `every`, `repeat`, `start`, `on`, `strength` and `loopColor` only work together with `loop`. Lines
   and arrows don't loop.
 
+## Glow and spotlight
+
+A glow lights an item up while the story talks about it: a soft halo in the glow colour that fades
+in and out. Every item can glow, lines and arrows included (the glow follows the path).
+
+```yaml
+- id: step2
+  text: "2 · the API checks the cache"
+  time: 3 - 5
+- id: api
+  box: API server
+  glow: step2           # glows while step2 is on screen
+- id: cache
+  circle: cache
+  glow: [3s - 4s, 7s]   # from 3 s to 4 s, and from 7 s until it leaves
+  glowColor: "#38bdf8"  # default the accent
+  glowStrength: 1.5     # how far the halo spreads (0.1–5)
+  breathe: true         # slowly brightens and dims
+  focus: true           # spotlight: everything else dims while it glows
+```
+
+- `glow` takes:
+  - `true` (the whole time on screen);
+  - a time like `3s` (from then until the item leaves);
+  - a range like `3s - 5s`;
+  - an item id (while that item is on screen);
+  - a list of up to 20 times, ranges and ids.
+
+  Times are video time, like `time:`. Windows outside the item's own time never show.
+- `focus: true` dims every other item and the background pattern to about a third while the glow is
+  on. The glowing item stays bright, and so does the item its window follows (the caption that
+  explains it). Give anything else that must stay readable its own `focus` glow.
+- `glowColor`, `glowStrength`, `breathe` and `focus` only work together with `glow`.
+
 ## Rules for writing good scenes
 
 1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
@@ -356,6 +390,8 @@ circles, text, icons and meters.
 12. Set the mood with a faint background `pattern` (opacity 0.05–0.2): `grid` or `dots` with
     `fade: center` keeps the middle clear for the story; `motion: drift` at a slow `speed` adds life
     without distracting.
+13. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
+    component it explains. Save `focus: true` for the one moment that matters most.
 
 ## A second example
 

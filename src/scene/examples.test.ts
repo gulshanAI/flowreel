@@ -48,9 +48,36 @@ describe('examples, guide and schema agree', () => {
     ['a cycle with drift', { canvas: { pattern: { type: 'dots', motion: 'drift', every: '3s' } } }],
     ['a direction for a wave', { canvas: { pattern: { type: 'dots', motion: 'wave', direction: 'up' } } }],
     ['a strength without motion', { canvas: { pattern: { type: 'dots', strength: 2 } } }],
+    ['a glow colour without a glow', { items: [{ box: 'a', glowColor: '#ffffff' }] }],
+    ['a spotlight without a glow', { items: [{ box: 'a', focus: true }] }],
+    ['an empty glow list', { items: [{ box: 'a', glow: [] }] }],
+    ['a glow strength above 5', { items: [{ box: 'a', glow: true, glowStrength: 9 }] }],
+    ['a glow window that is neither a time nor an id', { items: [{ box: 'a', glow: 'soon!' }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('accepts every glow form the editor reads', () => {
+    const scene = {
+      items: [
+        { id: 'cap', text: 'step', glow: true },
+        { id: 'a', box: 'a', glow: '3s - 5s', glowColor: '#38bdf8', glowStrength: 1.5, breathe: true, focus: true },
+        { circle: 'b', glow: ['2s', '500ms to 2s', 'cap', 4] },
+        { arrow: 'cap -> a', glow: 'cap' },
+        { meter: 'RAM', glow: 1.5 },
+      ],
+    };
+    expect(validate(scene), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneToProject(JSON.stringify(scene)).problems).toEqual([]);
+  });
+
+  it('documents glows that follow captions, with a spotlight, in an example', () => {
+    const text = Object.entries(examples).find(([path]) => path.endsWith('cache-hit.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(text).project!;
+    expect(project.items.filter((item) => item.glow?.windows.some((w) => 'item' in w)).length).toBeGreaterThanOrEqual(3);
+    expect(project.items.some((item) => item.glow?.focus)).toBe(true);
+    expect(project.items.some((item) => item.link && item.glow)).toBe(true);
   });
 
   it('documents connected arrows with labels in an example', () => {
