@@ -1,0 +1,248 @@
+[
+  {
+    "name": "pop",
+    "category": "pop",
+    "description": "A soft pop: a box appears",
+    "take": "kenney-interface-sounds/Audio/drop_002.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "pop-2",
+    "category": "pop",
+    "description": "A rounded pluck: a dot lands",
+    "take": "kenney-interface-sounds/Audio/pluck_002.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "pop-3",
+    "category": "pop",
+    "description": "A quick maximise pop: a card opens",
+    "take": "kenney-interface-sounds/Audio/maximize_003.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "click",
+    "category": "click",
+    "description": "A clean UI click",
+    "take": "kenney-ui-audio/Audio/click1.ogg",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "click-2",
+    "category": "click",
+    "description": "A softer UI click",
+    "take": "kenney-ui-audio/Audio/click3.ogg",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "tick",
+    "category": "click",
+    "description": "A tiny tick",
+    "take": "kenney-interface-sounds/Audio/tick_004.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "switch",
+    "category": "click",
+    "description": "A switch flick",
+    "take": "kenney-ui-audio/Audio/switch10.ogg",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "toggle",
+    "category": "click",
+    "description": "A toggle snapping on",
+    "take": "kenney-interface-sounds/Audio/toggle_001.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "typing",
+    "category": "typing",
+    "description": "Key ticks, one per typed letter",
+    "takes": [
+      "kenney-ui-audio/Audio/click2.ogg",
+      "kenney-ui-audio/Audio/click4.ogg",
+      "kenney-ui-audio/Audio/click5.ogg",
+      "kenney-ui-audio/Audio/mouseclick1.ogg",
+      "kenney-ui-audio/Audio/switch12.ogg"
+    ],
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "notify",
+    "category": "notify",
+    "description": "A short bong: something to notice",
+    "take": "kenney-interface-sounds/Audio/bong_001.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "notify-2",
+    "category": "notify",
+    "description": "A glassy chime: a new message",
+    "take": "kenney-interface-sounds/Audio/glass_001.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "success",
+    "category": "success",
+    "description": "A bright confirmation: it worked",
+    "take": "kenney-interface-sounds/Audio/confirmation_001.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "success-2",
+    "category": "success",
+    "description": "A rising power-up: level done",
+    "take": "kenney-digital-audio/Audio/powerUp2.ogg",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "error",
+    "category": "error",
+    "description": "A short error buzz",
+    "take": "kenney-interface-sounds/Audio/error_001.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "error-2",
+    "category": "error",
+    "description": "A longer error tone",
+    "take": "kenney-interface-sounds/Audio/error_003.ogg",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "thud",
+    "category": "impact",
+    "description": "A soft heavy thud",
+    "take": "kenney-impact-sounds/Audio/impactSoft_heavy_000.ogg",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "thud-2",
+    "category": "impact",
+    "description": "A second soft thud",
+    "take": "kenney-impact-sounds/Audio/impactSoft_heavy_001.ogg",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "impact",
+    "category": "impact",
+    "description": "A light hit: something lands",
+    "take": "kenney-impact-sounds/Audio/impactGeneric_light_000.ogg",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "punch",
+    "category": "impact",
+    "description": "A punchy hit",
+    "take": "kenney-impact-sounds/Audio/impactPunch_medium_000.ogg",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "glitch",
+    "category": "glitch",
+    "description": "A low random glitch",
+    "take": "kenney-digital-audio/Audio/lowRandom.ogg",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "glitch-2",
+    "category": "glitch",
+    "description": "A phase-jump glitch",
+    "take": "kenney-digital-audio/Audio/phaseJump3.ogg",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "zap",
+    "category": "glitch",
+    "description": "A phaser zap",
+    "take": "kenney-digital-audio/Audio/phaserUp3.ogg",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "zap-2",
+    "category": "glitch",
+    "description": "A long electric zap",
+    "take": "kenney-digital-audio/Audio/zap1.ogg",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "jingle-intro",
+    "category": "jingle",
+    "description": "A steel-drum jingle to open a reel",
+    "take": "kenney-music-jingles/Audio/Steel jingles/jingles_STEEL07.ogg",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "jingle-outro",
+    "category": "jingle",
+    "description": "A steel-drum jingle to close a reel",
+    "take": "kenney-music-jingles/Audio/Steel jingles/jingles_STEEL02.ogg",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "jingle-win",
+    "category": "jingle",
+    "description": "A bright 8-bit win jingle",
+    "take": "kenney-music-jingles/Audio/8-Bit jingles/jingles_NES13.ogg",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "jingle-short",
+    "category": "jingle",
+    "description": "A short pizzicato sting",
+    "take": "kenney-music-jingles/Audio/Pizzicato jingles/jingles_PIZZI04.ogg",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)"
+  },
+  {
+    "name": "music-calm",
+    "category": "music",
+    "description": "Calm, dreamy ambient loop",
+    "take": "oga-heavenly-loop/heavenly-loop.ogg",
+    "source": "https://opengameart.org/content/heavenly-loop",
+    "author": "isaiah658"
+  },
+  {
+    "name": "music-tech",
+    "category": "music",
+    "description": "Loopable techno for tech explainers",
+    "take": "oga-hyperton/hyperton.mp3",
+    "source": "https://opengameart.org/content/hyperton",
+    "author": "Sudocolon"
+  },
+  {
+    "name": "music-upbeat",
+    "category": "music",
+    "description": "Upbeat loop with a driving chord progression",
+    "take": "oga-shine-blitz/shineblitz.ogg",
+    "source": "https://opengameart.org/content/shine-blitz",
+    "author": "zesona"
+  }
+]

@@ -1,8 +1,368 @@
 [
-  { "name": "whoosh", "category": "whoosh", "description": "Air rushing past: something flies in", "duration": 0.6, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
-  { "name": "swoosh", "category": "whoosh", "description": "A quick, bright swipe", "duration": 0.35, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
-  { "name": "riser", "category": "riser", "description": "Tension building for 2 s before a reveal", "duration": 2, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
-  { "name": "riser-long", "category": "riser", "description": "A 4 s build-up", "duration": 4, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
-  { "name": "ding", "category": "notify", "description": "A single clear bell", "duration": 1.2, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
-  { "name": "chime", "category": "success", "description": "Two rising bell notes: done, correct", "duration": 1.6, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" }
+  {
+    "name": "whoosh",
+    "category": "whoosh",
+    "description": "Air rushing past: something flies in",
+    "duration": 0.6,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "swoosh",
+    "category": "whoosh",
+    "description": "A quick, bright swipe",
+    "duration": 0.35,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "riser",
+    "category": "riser",
+    "description": "Tension building for 2 s before a reveal",
+    "duration": 2,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "riser-long",
+    "category": "riser",
+    "description": "A 4 s build-up",
+    "duration": 4,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "ding",
+    "category": "notify",
+    "description": "A single clear bell",
+    "duration": 1.2,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "chime",
+    "category": "success",
+    "description": "Two rising bell notes: done, correct",
+    "duration": 1.6,
+    "generated": true,
+    "source": "Flowreel (src/audio/synth.ts)",
+    "author": "Flowreel",
+    "license": "generated"
+  },
+  {
+    "name": "pop",
+    "category": "pop",
+    "description": "A soft pop: a box appears",
+    "duration": 0.19,
+    "file": "pop.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "pop-2",
+    "category": "pop",
+    "description": "A rounded pluck: a dot lands",
+    "duration": 0.16,
+    "file": "pop-2.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "pop-3",
+    "category": "pop",
+    "description": "A quick maximise pop: a card opens",
+    "duration": 0.21,
+    "file": "pop-3.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "click",
+    "category": "click",
+    "description": "A clean UI click",
+    "duration": 0.09,
+    "file": "click.mp3",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "click-2",
+    "category": "click",
+    "description": "A softer UI click",
+    "duration": 0.08,
+    "file": "click-2.mp3",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "tick",
+    "category": "click",
+    "description": "A tiny tick",
+    "duration": 0.06,
+    "file": "tick.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "switch",
+    "category": "click",
+    "description": "A switch flick",
+    "duration": 0.39,
+    "file": "switch.mp3",
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "toggle",
+    "category": "click",
+    "description": "A toggle snapping on",
+    "duration": 0.14,
+    "file": "toggle.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "typing",
+    "category": "typing",
+    "description": "Key ticks, one per typed letter",
+    "duration": 0.05,
+    "variants": [
+      "typing-1.mp3",
+      "typing-2.mp3",
+      "typing-3.mp3",
+      "typing-4.mp3",
+      "typing-5.mp3"
+    ],
+    "source": "https://kenney.nl/assets/ui-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "notify",
+    "category": "notify",
+    "description": "A short bong: something to notice",
+    "duration": 0.12,
+    "file": "notify.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "notify-2",
+    "category": "notify",
+    "description": "A glassy chime: a new message",
+    "duration": 0.28,
+    "file": "notify-2.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "success",
+    "category": "success",
+    "description": "A bright confirmation: it worked",
+    "duration": 0.29,
+    "file": "success.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "success-2",
+    "category": "success",
+    "description": "A rising power-up: level done",
+    "duration": 0.47,
+    "file": "success-2.mp3",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "error",
+    "category": "error",
+    "description": "A short error buzz",
+    "duration": 0.16,
+    "file": "error.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "error-2",
+    "category": "error",
+    "description": "A longer error tone",
+    "duration": 0.53,
+    "file": "error-2.mp3",
+    "source": "https://kenney.nl/assets/interface-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "thud",
+    "category": "impact",
+    "description": "A soft heavy thud",
+    "duration": 0.53,
+    "file": "thud.mp3",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "thud-2",
+    "category": "impact",
+    "description": "A second soft thud",
+    "duration": 0.57,
+    "file": "thud-2.mp3",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "impact",
+    "category": "impact",
+    "description": "A light hit: something lands",
+    "duration": 0.16,
+    "file": "impact.mp3",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "punch",
+    "category": "impact",
+    "description": "A punchy hit",
+    "duration": 0.43,
+    "file": "punch.mp3",
+    "source": "https://kenney.nl/assets/impact-sounds",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "glitch",
+    "category": "glitch",
+    "description": "A low random glitch",
+    "duration": 0.55,
+    "file": "glitch.mp3",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "glitch-2",
+    "category": "glitch",
+    "description": "A phase-jump glitch",
+    "duration": 0.44,
+    "file": "glitch-2.mp3",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "zap",
+    "category": "glitch",
+    "description": "A phaser zap",
+    "duration": 0.54,
+    "file": "zap.mp3",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "zap-2",
+    "category": "glitch",
+    "description": "A long electric zap",
+    "duration": 1.02,
+    "file": "zap-2.mp3",
+    "source": "https://kenney.nl/assets/digital-audio",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "jingle-intro",
+    "category": "jingle",
+    "description": "A steel-drum jingle to open a reel",
+    "duration": 1.55,
+    "file": "jingle-intro.mp3",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "jingle-outro",
+    "category": "jingle",
+    "description": "A steel-drum jingle to close a reel",
+    "duration": 1.39,
+    "file": "jingle-outro.mp3",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "jingle-win",
+    "category": "jingle",
+    "description": "A bright 8-bit win jingle",
+    "duration": 1.05,
+    "file": "jingle-win.mp3",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "jingle-short",
+    "category": "jingle",
+    "description": "A short pizzicato sting",
+    "duration": 0.56,
+    "file": "jingle-short.mp3",
+    "source": "https://kenney.nl/assets/music-jingles",
+    "author": "Kenney (kenney.nl)",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "music-calm",
+    "category": "music",
+    "description": "Calm, dreamy ambient loop",
+    "duration": 33.6,
+    "file": "music-calm.mp3",
+    "source": "https://opengameart.org/content/heavenly-loop",
+    "author": "isaiah658",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "music-tech",
+    "category": "music",
+    "description": "Loopable techno for tech explainers",
+    "duration": 90,
+    "file": "music-tech.mp3",
+    "source": "https://opengameart.org/content/hyperton",
+    "author": "Sudocolon",
+    "license": "CC0-1.0"
+  },
+  {
+    "name": "music-upbeat",
+    "category": "music",
+    "description": "Upbeat loop with a driving chord progression",
+    "duration": 61.62,
+    "file": "music-upbeat.mp3",
+    "source": "https://opengameart.org/content/shine-blitz",
+    "author": "zesona",
+    "license": "CC0-1.0"
+  }
 ]
