@@ -10,8 +10,8 @@ import { exportFileName, frameCount } from './frameSchedule';
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'running'; progress: number }
-  | { kind: 'done'; fileName: string; sizeMb: number }
+  | { kind: 'running'; progress: number; stage: 'mixing' | 'frames'; frames: number }
+  | { kind: 'done'; fileName: string; sizeMb: number; leftOut: string[] }
   | { kind: 'error'; message: string }
   | { kind: 'no-aac'; message: string };
 
@@ -26,25 +26,27 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const files = useFiles((s) => s.files);
   const missing = useMemo(() => soundPlan(project, planSources(files)).missing.map(sourceName), [project, files]);
-  const hasSound = Boolean(project.sounds?.length) || project.items.some((i) => i.sounds);
+  const hasSound = soundSummary(project) !== 'No sound';
+  const [withSound, setWithSound] = useState(true);
 
   const total = frameCount(project.duration, fps);
 
-  const start = async (withSound = true) => {
+  const start = async (includeSound = true) => {
+    setWithSound(includeSound);
     const controller = new AbortController();
     abortRef.current = controller;
     useEditor.getState().setPlaying(false);
-    setPhase({ kind: 'running', progress: 0 });
+    setPhase({ kind: 'running', progress: 0, stage: 'frames', frames: 0 });
     try {
-      const blob = await exportMp4(project, {
+      const { blob, leftOut } = await exportMp4(project, {
         fps,
-        sound: withSound,
+        sound: includeSound,
         signal: controller.signal,
-        onProgress: (progress) => setPhase({ kind: 'running', progress }),
+        onProgress: (progress, stage, frames) => setPhase({ kind: 'running', progress, stage, frames }),
       });
       const fileName = exportFileName(project.name);
       downloadBlob(blob, fileName);
-      setPhase({ kind: 'done', fileName, sizeMb: blob.size / 1_000_000 });
+      setPhase({ kind: 'done', fileName, sizeMb: blob.size / 1_000_000, leftOut: leftOut.map(sourceName) });
     } catch (error) {
       if (controller.signal.aborted) setPhase({ kind: 'idle' });
       else if (error instanceof NoAacError) setPhase({ kind: 'no-aac', message: error.message });
@@ -70,7 +72,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <dt>Frames</dt>
           <dd>{total}</dd>
           <dt>Format</dt>
-          <dd>MP4 (H.264{hasSound ? ', AAC' : ''})</dd>
+          <dd>MP4 (H.264{hasSound && withSound ? ', AAC' : ''})</dd>
           <dt>Sound</dt>
           <dd>{soundSummary(project)}</dd>
         </dl>
@@ -97,15 +99,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               <div style={{ width: `${Math.round(phase.progress * 100)}%` }} />
             </div>
             <p className="muted">
-              {hasSound && phase.progress < 0.1
+              {phase.stage === 'mixing'
                 ? 'Mixing sound…'
-                : `Rendering frame ${Math.min(total, Math.round(phase.progress * total))} of ${total}…`}
+                : `Rendering frame ${Math.min(total, Math.round(phase.frames * total))} of ${total}…`}
             </p>
           </>
         )}
         {phase.kind === 'done' && (
           <p>
-            Saved <strong>{phase.fileName}</strong> ({phase.sizeMb.toFixed(1)} MB).
+            Saved <strong>{phase.fileName}</strong> ({phase.sizeMb.toFixed(1)} MB).{phase.leftOut.length > 0 && ` Left out: ${phase.leftOut.join(', ')}`}
           </p>
         )}
         {(phase.kind === 'error' || phase.kind === 'no-aac') && <p className="error">{phase.message}</p>}
