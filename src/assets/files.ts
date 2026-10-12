@@ -1,0 +1,65 @@
+import { create } from 'zustand';
+import { channelsOf, decodeAudio } from '../audio/decode';
+import { fileNameFor } from './names';
+import { peaksOf } from './peaks';
+import { createFileStore, memoryBackend, openFileBackend, type Analyze, type FileMeta, type FileStore } from './store';
+
+const analyze: Analyze = async (blob) => {
+  const buffer = await decodeAudio(blob);
+  return { duration: buffer.duration, peaks: peaksOf(channelsOf(buffer), buffer.sampleRate) };
+};
+
+let store: FileStore = createFileStore(memoryBackend(), analyze);
+/** The store My sounds lives in (memory until `init` opens IndexedDB). */
+export const fileStore = (): FileStore => store;
+
+interface FilesState {
+  files: FileMeta[];
+  ready: boolean;
+  /** IndexedDB is blocked: files last only until the page closes. */
+  fallback: boolean;
+  /** The browser said it may clear these files (it refused persistent storage). */
+  mayClear: boolean;
+  init(): Promise<void>;
+  /** Adds a sound (any file name; it is made valid) and returns the name it got. Throws FileProblem. */
+  add(blob: Blob, preferredName: string): Promise<string>;
+  remove(name: string): Promise<void>;
+}
+
+let opening: Promise<void> | null = null;
+
+export const useFiles = create<FilesState>()((set, get) => ({
+  files: [],
+  ready: false,
+  fallback: false,
+  mayClear: false,
+  // Opens IndexedDB once; adding and removing wait for it, so nothing lands in the memory store and is lost.
+  init: () =>
+    (opening ??= (async () => {
+      const { backend, fallback } = await openFileBackend();
+      store = createFileStore(backend, analyze);
+      set({ files: await store.list(), ready: true, fallback });
+    })()),
+  add: async (blob, preferredName) => {
+    await get().init();
+    const name = await store.add(blob, fileNameFor(preferredName, blob.type));
+    set({ files: await store.list() });
+    void keepFiles().then((kept) => set({ mayClear: !kept }));
+    return name;
+  },
+  remove: async (name) => {
+    await get().init();
+    await store.remove(name);
+    set({ files: await store.list() });
+  },
+}));
+
+/** Asks the browser to keep this site's files (no prompt in Chrome and Safari; Firefox asks). */
+async function keepFiles(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return true;
+    return (await navigator.storage.persisted()) || (await navigator.storage.persist());
+  } catch {
+    return true;
+  }
+}

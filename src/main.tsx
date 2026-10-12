@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './app/App';
+import { useFiles } from './assets/files';
 import { ensureFonts } from './render/fonts';
 import { useEditor } from './store/useEditor';
 import { saveProject, saveSceneText } from './store/persistence';
@@ -16,6 +17,8 @@ useEditor.subscribe((state, previous) => {
     saveSceneText(sceneText);
   }, 300);
 });
+
+void useFiles.getState().init();
 
 // Render only once Inter is loaded: canvas text and text-box measuring both depend on it.
 void ensureFonts().finally(() => {
