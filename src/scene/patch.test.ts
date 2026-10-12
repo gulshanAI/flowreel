@@ -8,6 +8,7 @@ import { moveLink } from '../model/links';
 import { newLoop } from '../engine/loop';
 import { newGlow } from '../engine/glow';
 import { newPattern, withMotion } from '../model/pattern';
+import { newClip } from '../model/sound';
 import { fitTextBox } from '../model/textFit';
 import type { Item, Project } from '../model/types';
 
@@ -295,3 +296,71 @@ describe('patchScene', () => {
   });
 });
 
+
+describe('patching sounds', () => {
+  const scene = `# Sounds
+canvas: { size: 9:16, length: 10 }
+sounds:
+  - music: riser-long # the bed
+    volume: 30%
+  - sound: ding # a bell
+    at: 2
+items:
+  - id: title # the title
+    text: Hi
+`;
+  const project = () => sceneToProject(scene).project!;
+
+  it('changes a clip\'s volume and keeps the comments', () => {
+    const p = project();
+    const next = { ...p, sounds: p.sounds!.map((clip) => (clip.id === 'music1' ? { ...clip, volume: 0.5 } : clip)) };
+    const text = patchScene(scene, next);
+    expect(text).toContain('  - music: riser-long # the bed\n    volume: 50%\n');
+    expect(text).toContain('  - sound: ding # a bell\n');
+    expect(sameProject(sceneToProject(text).project!, next)).toBe(true);
+  });
+
+  it('adds a clip at the end of the list and pins the ids of the others', () => {
+    const p = project();
+    const next = { ...p, sounds: [...p.sounds!, newClip('voice1', 'voice', { file: 'take.webm' }, 3)] };
+    const text = patchScene(scene, next);
+    expect(text).toContain('  - id: voice1\n    voice: take.webm\n    at: 3\n');
+    expect(sameProject(sceneToProject(text).project!, next)).toBe(true);
+  });
+
+  it('removes the sounds list with the last clip', () => {
+    const text = patchScene(scene, { ...project(), sounds: undefined });
+    expect(text).not.toContain('sounds:');
+    expect(text).toContain('  - id: title # the title\n');
+  });
+
+  it('adds the sounds list before the items when there was none', () => {
+    const plain = 'canvas: { size: 9:16, length: 10 }\nitems:\n  - id: title\n    text: Hi\n';
+    const p = sceneToProject(plain).project!;
+    const text = patchScene(plain, { ...p, sounds: [newClip('sound1', 'effect', { builtin: 'whoosh' }, 1)] });
+    expect(text.indexOf('sounds:')).toBeLessThan(text.indexOf('items:'));
+    expect(text).toContain('  - id: sound1\n    sound: whoosh\n    at: 1\n');
+  });
+
+  it('sets and removes an item sound, keeping the item\'s comment', () => {
+    const p = project();
+    const withSound = { ...p, items: [{ ...p.items[0], sounds: { in: { source: { builtin: 'whoosh' }, volume: 1 } } }] };
+    const added = patchScene(scene, withSound);
+    expect(added).toContain('  - id: title # the title\n    text: Hi\n    sound: whoosh\n');
+    expect(patchScene(added, p)).not.toContain('sound: whoosh');
+  });
+
+  it('turning a voice clip into music swaps its key', () => {
+    const text = 'sounds:\n  - voice: take.webm # me\nitems: []\n';
+    const p = sceneToProject(text).project!;
+    const next = { ...p, sounds: [{ ...p.sounds![0], kind: 'music' as const, loop: true, duck: true, volume: 0.3, fadeIn: 1, fadeOut: 2 }] };
+    const patched = patchScene(text, next);
+    expect(patched).not.toContain('voice:');
+    expect(patched).toContain('music: take.webm');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('leaves the text alone when nothing changed', () => {
+    expect(patchScene(scene, project())).toBe(scene);
+  });
+});

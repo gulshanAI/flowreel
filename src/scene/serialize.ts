@@ -1,12 +1,13 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
-import type { Anim, GlowWindow, Item, ItemType, Link, LinkEnd, Point, Project } from '../model/types';
+import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Point, Project, SoundClip } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { levelText } from '../model/meter';
 import { defaultEvery, LOOP_DEFAULTS } from '../engine/loop';
 import { round2 } from '../model/math';
-import { CANVAS_PRESETS, DEFAULT_EASING, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { clipDefaults, KIND_KEY, sourceName } from '../model/sound';
+import { CANVAS_PRESETS, DEFAULT_EASING, ITEM_SOUND_KEYS, SOUND_KEY_MOMENT, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { sameAnim } from './compare';
 import { patternValue } from './patternFields';
 
@@ -143,6 +144,40 @@ export function glowValues(item: Item): Record<string, unknown> {
   return value;
 }
 
+const percentText = (volume: number) => `${Math.round(volume * 100)}%`;
+
+/** `whoosh`, or `whoosh 60%` when it isn't at full volume. */
+export const itemSoundText = (sound: ItemSound): string =>
+  sound.volume === 1 ? sourceName(sound.source) : `${sourceName(sound.source)} ${percentText(sound.volume)}`;
+
+/** An item's sound keys. */
+export function itemSoundValues(item: Item): Record<string, unknown> {
+  const value: Record<string, unknown> = {};
+  for (const key of ITEM_SOUND_KEYS) {
+    const sound = item.sounds?.[SOUND_KEY_MOMENT[key]];
+    if (sound) value[key] = itemSoundText(sound);
+  }
+  return value;
+}
+
+/** A sound on the timeline as scene code: its id and source, and only the values that aren't its kind's defaults. */
+export function clipValue(clip: SoundClip): Record<string, unknown> {
+  const d = clipDefaults(clip.kind);
+  const value: Record<string, unknown> = { id: clip.id, [KIND_KEY[clip.kind]]: sourceName(clip.source) };
+  if (clip.at) value.at = round2(clip.at);
+  if (clip.trim) value.trim = round2(clip.trim);
+  if (clip.length !== null) value.length = round2(clip.length);
+  if (clip.volume !== d.volume) value.volume = percentText(clip.volume);
+  if (clip.fadeIn === clip.fadeOut && (clip.fadeIn !== d.fadeIn || clip.fadeOut !== d.fadeOut)) value.fade = round2(clip.fadeIn);
+  else {
+    if (clip.fadeIn !== d.fadeIn) value.fadeIn = round2(clip.fadeIn);
+    if (clip.fadeOut !== d.fadeOut) value.fadeOut = round2(clip.fadeOut);
+  }
+  if (clip.kind === 'music' && clip.loop !== d.loop) value.loop = clip.loop;
+  if (clip.kind === 'music' && clip.duck !== d.duck) value.duck = clip.duck;
+  return value;
+}
+
 /** Look keys of a line or arrow, only where they differ from the defaults. */
 function linkValues(item: Item, link: Link): Record<string, unknown> {
   const value: Record<string, unknown> = {};
@@ -177,7 +212,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item), glowValues(item));
+  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item), glowValues(item), itemSoundValues(item));
   value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);
@@ -204,6 +239,7 @@ export function serializeProject(project: Project): string {
       ...(project.pattern && { pattern: patternValue(project.pattern) }),
       length: round2(project.duration),
     },
+    ...(project.sounds?.length ? { sounds: project.sounds.map(clipValue) } : {}),
     items: project.items.map(sceneItemValue),
   });
   flowLeafArrays(doc.contents);

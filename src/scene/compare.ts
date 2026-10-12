@@ -1,5 +1,6 @@
-import type { Anim, Flow, Glow, GlowWindow, Item, Link, LinkEnd, Loop, Meter, Pattern, Project, TextProps } from '../model/types';
+import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Pattern, Project, SoundClip, TextProps } from '../model/types';
 import { sameLevel } from '../model/meter';
+import { ITEM_SOUND_MOMENTS, sameSource } from '../model/sound';
 import { patternFields } from './patternFields';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
@@ -93,6 +94,34 @@ export function sameText(a: TextProps | undefined, b: TextProps | undefined, isT
   );
 }
 
+const sameItemSound = (a?: ItemSound, b?: ItemSound): boolean =>
+  !a || !b ? !a && !b : sameSource(a.source, b.source) && near(a.volume, b.volume, 0.005);
+
+export const sameItemSounds = (a?: Item['sounds'], b?: Item['sounds']): boolean =>
+  ITEM_SOUND_MOMENTS.every((moment) => sameItemSound(a?.[moment], b?.[moment]));
+
+export function sameClip(a: SoundClip, b: SoundClip): boolean {
+  return (
+    a.id === b.id &&
+    a.kind === b.kind &&
+    sameSource(a.source, b.source) &&
+    near(a.at, b.at, 0.005) &&
+    near(a.trim, b.trim, 0.005) &&
+    (a.length === null ? b.length === null : b.length !== null && near(a.length, b.length, 0.005)) &&
+    near(a.volume, b.volume, 0.005) &&
+    near(a.fadeIn, b.fadeIn, 0.005) &&
+    near(a.fadeOut, b.fadeOut, 0.005) &&
+    a.loop === b.loop &&
+    a.duck === b.duck
+  );
+}
+
+export function sameClips(a?: SoundClip[], b?: SoundClip[]): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((clip, i) => sameClip(clip, y[i]));
+}
+
 export function sameItem(a: Item, b: Item): boolean {
   return (
     a.id === b.id &&
@@ -109,6 +138,7 @@ export function sameItem(a: Item, b: Item): boolean {
     sameMeter(a.meter, b.meter) &&
     sameLoop(a.loop, b.loop) &&
     sameGlow(a.glow, b.glow) &&
+    sameItemSounds(a.sounds, b.sounds) &&
     near(a.start, b.start, 0.005) &&
     near(a.end, b.end, 0.005) &&
     sameAnim(a.animIn, b.animIn) &&
@@ -132,5 +162,5 @@ export function sameCanvas(a: Project, b: Project): boolean {
 }
 
 export function sameProject(a: Project, b: Project): boolean {
-  return sameCanvas(a, b) && a.items.length === b.items.length && a.items.every((item, i) => sameItem(item, b.items[i]));
+  return sameCanvas(a, b) && sameClips(a.sounds, b.sounds) && a.items.length === b.items.length && a.items.every((item, i) => sameItem(item, b.items[i]));
 }

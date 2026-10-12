@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { serializeProject } from './serialize';
+import { clipValue, serializeProject } from './serialize';
+import { newClip } from '../model/sound';
 import { sceneToProject } from './index';
 import { sameProject } from './compare';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
@@ -168,3 +169,45 @@ describe('background patterns in scene code', () => {
   });
 });
 
+
+describe('sounds', () => {
+  const withSounds = (): Project => {
+    const base = sceneToProject('items:\n  - id: title\n    text: Hi\n  - id: server\n    box: Server\n    loop: pulse\n').project!;
+    return {
+      ...base,
+      items: [
+        { ...base.items[0], sounds: { in: { source: { builtin: 'whoosh' }, volume: 1 }, out: { source: { file: 'bye.mp3' }, volume: 0.6 } } },
+        { ...base.items[1], sounds: { loop: { source: { builtin: 'ding' }, volume: 1 } } },
+      ],
+      sounds: [
+        newClip('voice1', 'voice', { file: 'intro.webm' }, 0.5),
+        { ...newClip('music1', 'music', { builtin: 'riser-long' }), volume: 0.25, fadeIn: 1.5, fadeOut: 1.5, duck: false },
+        { ...newClip('hit', 'effect', { builtin: 'riser' }, 7.5), trim: 0.2, length: 1.5 },
+      ],
+    };
+  };
+
+  it('writes sounds between the canvas and the items, leaving out each kind\'s defaults', () => {
+    const text = serializeProject(withSounds());
+    expect(text.indexOf('sounds:')).toBeGreaterThan(text.indexOf('canvas:'));
+    expect(text.indexOf('sounds:')).toBeLessThan(text.indexOf('items:'));
+    expect(text).toContain('  - id: voice1\n    voice: intro.webm\n    at: 0.5\n');
+    expect(text).toContain('  - id: music1\n    music: riser-long\n    volume: 25%\n    fade: 1.5\n    duck: false\n');
+    expect(text).toContain('  - id: hit\n    sound: riser\n    at: 7.5\n    trim: 0.2\n    length: 1.5\n');
+    expect(text).toContain('    sound: whoosh\n    soundOut: bye.mp3 60%\n');
+    expect(text).toContain('    loopSound: ding\n');
+  });
+
+  it('round-trips through scene code', () => {
+    const project = withSounds();
+    expect(sameProject(sceneToProject(serializeProject(project)).project!, project)).toBe(true);
+  });
+
+  it('writes fadeIn and fadeOut separately when they differ from each other', () => {
+    expect(clipValue({ ...newClip('music1', 'music', { builtin: 'riser' }), fadeIn: 0, fadeOut: 3 })).toEqual({ id: 'music1', music: 'riser', fadeIn: 0, fadeOut: 3 });
+  });
+
+  it('writes no sounds list when there are none', () => {
+    expect(serializeProject(defaultProject())).not.toContain('sounds:');
+  });
+});

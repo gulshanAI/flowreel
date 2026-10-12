@@ -1,17 +1,17 @@
 import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
-import type { Item, Pattern, Project } from '../model/types';
+import type { Item, Pattern, Project, SoundClip } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { GLOW_KEYS, LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readScene } from './read';
-import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameGlow, sameItem, sameLoop, samePattern } from './compare';
+import { resolveScene, sceneIds } from './resolve';
+import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, samePattern } from './compare';
 import { ID_PATTERN } from '../model/ids';
 import {
   animText,
@@ -19,7 +19,9 @@ import {
   centerOf,
   colorValue,
   flowLeafArrays,
+  clipValue,
   glowValues,
+  itemSoundValues,
   linkValue,
   loopValues,
   pillValue,
@@ -60,12 +62,16 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
   if (doc.contents.flow) toBlockStyle(doc.contents);
   const current = readScene(doc.toJS());
   if (current.problems.length) return serializeProject(project);
-  let touched = restructure(doc, assignIds(current.scene.items), project);
+  const ids = sceneIds(current.scene);
+  let touched = restructure(doc, ids.items, project);
+  touched = restructureSounds(doc, ids.sounds, project) || touched;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const read = readScene(doc.toJS());
     if (read.problems.length) break;
     const { project: have, problems } = resolveScene(read.scene, measure);
-    if (problems.length || have.items.length !== project.items.length) break;
+    const haveSounds = have.sounds ?? [];
+    const wantSounds = project.sounds ?? [];
+    if (problems.length || have.items.length !== project.items.length || haveSounds.length !== wantSounds.length) break;
     let changed = false;
     if (!sameCanvas(have, project)) {
       patchCanvas(doc, have, project);
@@ -78,6 +84,19 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
       if (got.id !== want.id || got.type !== want.type) return serializeProject(project);
       if (!sameItem(got, want)) {
         patchItem(doc, nodes[i], got, want);
+        changed = true;
+      }
+    }
+    const soundSeq = doc.get('sounds', true);
+    const soundNodes = isSeq(soundSeq) ? (soundSeq.items as YAMLMap[]) : [];
+    for (const [i, want] of wantSounds.entries()) {
+      const got = haveSounds[i];
+      if (got.id !== want.id) return serializeProject(project);
+      if (!sameClip(got, want)) {
+        const node = soundNodes[i];
+        // A clip that changes kind keeps its id (voice1 stays voice1), which its new key wouldn't generate: write it.
+        if (got.kind !== want.kind && !node.has('id')) node.items.unshift(doc.createPair('id', want.id));
+        patchKeys((key, value) => setValue(doc, node, key, value), (keys) => keys.forEach((key) => node.delete(key)), CLIP_KEYS, clipValue(got), clipValue(want));
         changed = true;
       }
     }
@@ -163,6 +182,47 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
   return true;
 }
 
+/** Adds, removes and reorders sound nodes to match the project; drops `sounds:` with the last one. Returns whether anything moved. */
+function restructureSounds(doc: Document, ids: string[], project: Project): boolean {
+  const wanted = (project.sounds ?? []).map((clip) => clip.id);
+  if (wanted.length === ids.length && wanted.every((id, i) => id === ids[i])) return false;
+  if (!wanted.length) {
+    doc.delete('sounds');
+    return true;
+  }
+  let seq: unknown = doc.get('sounds', true);
+  if (!isSeq(seq)) {
+    seq = doc.createNode([]);
+    if (doc.has('sounds')) doc.set('sounds', seq);
+    else insertBefore(doc, 'sounds', seq, 'items');
+  }
+  const list = seq as YAMLSeq;
+  const nodes = list.items as YAMLMap[];
+  // Pin generated ids first, so removing or reordering sounds can't renumber the others.
+  nodes.forEach((node, i) => {
+    if (!node.has('id')) node.items.unshift(doc.createPair('id', ids[i]));
+  });
+  const byId = new Map(ids.map((id, i) => [id, nodes[i]]));
+  list.items = project.sounds!.map((clip) => byId.get(clip.id) ?? clipNode(doc, clip));
+  list.flow = false;
+  return true;
+}
+
+/** Adds a top-level key just before `before` (or at the end when there is no `before`). */
+function insertBefore(doc: Document, key: string, value: unknown, before: string): void {
+  const map = doc.contents as YAMLMap;
+  const index = map.items.findIndex((pair) => isScalar(pair.key) && pair.key.value === before);
+  const pair = doc.createPair(key, value);
+  if (index < 0) map.items.push(pair);
+  else map.items.splice(index, 0, pair);
+}
+
+function clipNode(doc: Document, clip: SoundClip) {
+  const node = doc.createNode(clipValue(clip));
+  flowLeafArrays(node);
+  return node;
+}
+
 function itemNode(doc: Document, item: Item) {
   const node = doc.createNode(sceneItemValue(item));
   flowLeafArrays(node);
@@ -223,6 +283,7 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   if (want.type === 'meter') patchMeter(set, remove, have, want);
   if (!sameLoop(have.loop, want.loop)) patchKeys(set, remove, LOOP_KEYS, loopValues(have), loopValues(want));
   if (!sameGlow(have.glow, want.glow)) patchKeys(set, remove, GLOW_KEYS, glowValues(have), glowValues(want));
+  if (!sameItemSounds(have.sounds, want.sounds)) patchKeys(set, remove, ITEM_SOUND_KEYS, itemSoundValues(have), itemSoundValues(want));
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
   if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);
