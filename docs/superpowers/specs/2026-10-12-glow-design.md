@@ -88,18 +88,21 @@ the same transform, so the glow follows moves, loops, rotation and opacity, and 
 gets these, with `k` = strength:
 
 ```
-shadowColor: color, shadowBlur: 30·k, shadowOpacity: 1, opacity: r.glow
+shadowColor: color, shadowOpacity: 1, opacity: r.glow
 ```
+
+Each glow is drawn twice: a wide soft halo (`shadowBlur: 44·k`) and a tight bright one (`shadowBlur: 12·k`). A single
+blur looked faint in the editor's first check.
 
 Each node is a copy of the item's **body**:
 
 | Item | Body copied | Glow copy |
 |---|---|---|
-| box, circle | its Rect / Ellipse | filled: inflated by 3 px, `fill: color`, no stroke. Fill `none`: the same outline, `stroke: color`, `strokeWidth: max(strokeWidth, 1) + 4`, no fill. |
+| box, circle | its Rect / Ellipse | filled: inflated by 3 px, `fill: color`, no stroke. Fill `none`: a 3 px ring in `color`, inflated by 3 px, no fill. |
 | meter | its track Rect | as for a box |
 | text with a pill | the pill Rect | as a filled box |
 | text without a pill | the Text node, including partly typed text | `fill: color` |
-| icon | its Image | the icon drawn in the glow colour (`ctx.icon(name, color, …)`) |
+| icon | its Image | the icon drawn in the glow colour with strokes 1 thicker (`ctx.icon(name, color, strokeWidth + 1, …)`) |
 | line, arrow | the drawn part of the line or arrow | `stroke: color`, `fill: color` (heads), `strokeWidth + 6`, no dash |
 
 Filled copies hide under the item itself, so only the rim and the halo show. Labels, flow dots and line-label chips
@@ -114,8 +117,8 @@ don't glow on their own.
 ## 5. Editing
 
 - **Properties:** a **Glow** section for every item.
-  - Header action: **Add**, or **Remove** when the item has a glow. Add creates a glow with one window: 2 s from the
-    playhead, kept inside the item's time on screen.
+  - Header action: **Add**, or **Remove** when the item has a glow. Add creates a glow with one 2 s window. The window starts one
+    fade (0.3 s) before the playhead, so the glow is fully on there, and it stays inside the item's time on screen.
   - One row per window:
     - a "When" select: **Time**, or "While ‹item› is on screen" for each other item;
     - From and To fields for time windows. To shows the item's end when the window runs until the item leaves.

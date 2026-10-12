@@ -6,7 +6,7 @@ import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
 import { levelText, parseLevel, smoothLevel, toSmooth, toSteps } from '../model/meter';
 import { settledLength } from '../engine/resolveItem';
 import { LOOP_TYPES, newLoop } from '../engine/loop';
-import { MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine/glow';
+import { GLOW_FADE, MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine/glow';
 import { drawContext, linkPath } from '../render/describe';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
@@ -545,9 +545,9 @@ function LoopSection({ item, update }: { item: Item; update: (patch: Partial<Ite
   );
 }
 
-/** A 2 s window starting at the playhead, kept inside the item's time on screen. */
+/** A 2 s window, fully lit at the playhead (it starts one fade earlier), kept inside the item's time on screen. */
 function windowAt(item: Item, time: number): GlowWindow {
-  const from = Math.min(Math.max(time, item.start), Math.max(item.start, item.end - MIN_GLOW_WINDOW));
+  const from = Math.min(Math.max(time - GLOW_FADE, item.start), Math.max(item.start, item.end - MIN_GLOW_WINDOW));
   return { from, to: Math.min(item.end, from + 2) };
 }
 

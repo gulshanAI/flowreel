@@ -131,49 +131,52 @@ export const backdropOpacity = (ctx: DrawContext, t: number): number => 1 - FOCU
 const flowSeed = (item: Item) => `${item.id}:${item.link!.flow!.dots}`;
 const dotRadius = (item: Item) => Math.max(4, item.style.strokeWidth * 1.5);
 
-const GLOW_BLUR = 30;
-/** Filled glows are this much larger than the item, so a thin rim of colour shows around it. */
+/** Each glow is two halos: a wide soft one and a tight bright one (blur radii at strength 1). */
+const GLOW_FAR = 44;
+const GLOW_NEAR = 12;
+/** Glows are this much larger than the item, so a thin rim of colour shows around it. */
 const GLOW_RIM = 3;
-const GLOW_OUTLINE = 4;
 const GLOW_LINE = 6;
+/** Icons glow from a copy with thicker strokes, so a rim shows around them too. */
+const GLOW_ICON_STROKE = 1;
 
-/** A copy of one of the item's shapes in the glow colour with a soft halo; drawn behind the item, which hides all but the rim and halo. */
+/** A copy of one of the item's shapes in the glow colour, drawn behind the item, which hides all but its rim and halo. */
 function glowCopy(body: NodeDesc, item: Item, glow: Glow, amount: number, ctx: DrawContext): NodeDesc | undefined {
   const { color } = glow;
-  const halo = { shadowColor: color, shadowBlur: GLOW_BLUR * glow.strength, shadowOpacity: 1, opacity: amount };
+  const look = { shadowColor: color, shadowOpacity: 1, opacity: amount };
   const c = body.config as Record<string, number>;
   switch (body.kind) {
     case 'Rect':
     case 'Ellipse': {
-      if (!body.config.fill || body.config.fill === 'transparent') {
-        // Without a fill the outline lights up; a filled copy would show as a solid block.
-        return { kind: body.kind, config: { ...c, fillEnabled: false, stroke: color, strokeWidth: Math.max(c.strokeWidth ?? 0, 1) + GLOW_OUTLINE, ...halo } };
-      }
       const grown =
         body.kind === 'Rect'
           ? { x: c.x - GLOW_RIM, y: c.y - GLOW_RIM, width: c.width + 2 * GLOW_RIM, height: c.height + 2 * GLOW_RIM, cornerRadius: (c.cornerRadius ?? 0) + GLOW_RIM }
           : { radiusX: c.radiusX + GLOW_RIM, radiusY: c.radiusY + GLOW_RIM };
-      return { kind: body.kind, config: { ...c, ...grown, fill: color, strokeWidth: 0, ...halo } };
+      // Without a fill a ring goes round the outline; a filled copy would show as a solid block.
+      const paint = !body.config.fill || body.config.fill === 'transparent' ? { fillEnabled: false, stroke: color, strokeWidth: GLOW_RIM } : { fill: color, strokeWidth: 0 };
+      return { kind: body.kind, config: { ...c, ...grown, ...paint, ...look } };
     }
     case 'Text':
-      return { kind: 'Text', config: { ...c, fill: color, ...halo } };
+      return { kind: 'Text', config: { ...c, fill: color, ...look } };
     case 'Image': {
-      const image = item.icon && ctx.icon(item.icon.name, color, item.style.strokeWidth, iconRenderSize(item));
-      return image ? { kind: 'Image', config: { ...c, image, ...halo } } : undefined;
+      const image = item.icon && ctx.icon(item.icon.name, color, item.style.strokeWidth + GLOW_ICON_STROKE, iconRenderSize(item));
+      return image ? { kind: 'Image', config: { ...c, image, ...look } } : undefined;
     }
     case 'Line':
     case 'Arrow':
       return {
         kind: body.kind,
-        config: { ...c, stroke: color, ...(body.kind === 'Arrow' && { fill: color }), strokeWidth: c.strokeWidth + GLOW_LINE, dashEnabled: false, ...halo },
+        config: { ...c, stroke: color, ...(body.kind === 'Arrow' && { fill: color }), strokeWidth: c.strokeWidth + GLOW_LINE, dashEnabled: false, ...look },
       };
   }
 }
 
-/** Glow nodes for an item whose main shape is `body` (none while its glow is off). */
+/** Glow nodes for an item whose main shape is `body`, wide halo first (none while its glow is off). */
 function glowNodes(body: NodeDesc | undefined, item: Item, r: Resolved, ctx: DrawContext): NodeDesc[] {
-  const copy = body && item.glow && r.glow > 0 ? glowCopy(body, item, item.glow, r.glow, ctx) : undefined;
-  return copy ? [copy] : [];
+  const glow = item.glow;
+  const copy = body && glow && r.glow > 0 ? glowCopy(body, item, glow, r.glow, ctx) : undefined;
+  if (!copy || !glow) return [];
+  return [GLOW_FAR, GLOW_NEAR].map((blur) => ({ kind: copy.kind, config: { ...copy.config, shadowBlur: blur * glow.strength } }));
 }
 
 const LINK_HIT_PADDING = 12;

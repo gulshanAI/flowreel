@@ -352,22 +352,23 @@ describe('frameAt and the loop timing in drawContext', () => {
 describe('describeItem glow', () => {
   const glowing = (type: ItemType, over: Partial<Item> = {}) => make(type, { glow: newGlow([{ from: 0, to: null }]), ...over });
   const lit = { ...REST, glow: 0.5 };
-  const halo = { shadowColor: '#f5a524', shadowBlur: 30, shadowOpacity: 1, opacity: 0.5 };
+  const halo = { shadowColor: '#f5a524', shadowOpacity: 1, opacity: 0.5 };
 
   it('draws nothing extra while the glow is off', () => {
     expect(describeItem(glowing('rect'), REST, ctx()).behind).toEqual([]);
   });
 
-  it('puts a filled copy, a rim larger, behind a box', () => {
-    const [node] = describeItem(glowing('rect', { width: 100, height: 50 }), lit, ctx()).behind!;
-    expect(node.kind).toBe('Rect');
-    expect(node.config).toMatchObject({ x: -3, y: -3, width: 106, height: 56, fill: '#f5a524', strokeWidth: 0, ...halo });
+  it('puts two filled copies, a rim larger, behind a box: a wide soft halo and a tight bright one', () => {
+    const [far, near] = describeItem(glowing('rect', { width: 100, height: 50 }), lit, ctx()).behind!;
+    expect(far.kind).toBe('Rect');
+    expect(far.config).toMatchObject({ x: -3, y: -3, width: 106, height: 56, fill: '#f5a524', strokeWidth: 0, shadowBlur: 44, ...halo });
+    expect(near.config).toMatchObject({ x: -3, y: -3, width: 106, height: 56, fill: '#f5a524', shadowBlur: 12, ...halo });
   });
 
-  it('lights up the outline of a box without fill, instead of filling it', () => {
-    const rect = glowing('rect', { style: { ...make('rect').style, fill: 'transparent', strokeWidth: 2 } });
+  it('rings the outline of a box without fill, instead of filling it', () => {
+    const rect = glowing('rect', { width: 100, height: 50, style: { ...make('rect').style, fill: 'transparent', strokeWidth: 2 } });
     const [node] = describeItem(rect, lit, ctx()).behind!;
-    expect(node.config).toMatchObject({ fillEnabled: false, stroke: '#f5a524', strokeWidth: 6, ...halo });
+    expect(node.config).toMatchObject({ x: -3, y: -3, width: 106, height: 56, fillEnabled: false, stroke: '#f5a524', strokeWidth: 3, ...halo });
   });
 
   it('glows around circles, pills, meter tracks and along plain text', () => {
@@ -389,19 +390,18 @@ describe('describeItem glow', () => {
     expect(node.config.text).toBe(text.text!.content.slice(0, Math.round(text.text!.content.length / 2)));
   });
 
-  it('draws an icon again in the glow colour', () => {
-    const icons: IconLookup = (name, color) => ({ name, color }) as unknown as CanvasImageSource;
-    const [node] = describeItem(glowing('icon'), lit, ctx({ icon: icons })).behind!;
+  it('draws an icon again in the glow colour, with thicker strokes so a rim shows', () => {
+    const icons: IconLookup = (name, color, strokeWidth) => ({ name, color, strokeWidth }) as unknown as CanvasImageSource;
+    const icon = glowing('icon');
+    const [node] = describeItem(icon, lit, ctx({ icon: icons })).behind!;
     expect(node.kind).toBe('Image');
-    expect(node.config.image).toEqual({ name: 'database', color: '#f5a524' });
+    expect(node.config.image).toEqual({ name: 'database', color: '#f5a524', strokeWidth: icon.style.strokeWidth + 1 });
   });
 
   it('spreads further with strength, and keeps glow behind ping rings', () => {
     const rect = glowing('rect', { glow: { ...newGlow([{ from: 0, to: null }]), strength: 2 }, loop: newLoop('ping') });
     const behind = describeItem(rect, { ...lit, rings: [0.5] }, ctx()).behind!;
-    expect(behind[0].config.shadowBlur).toBe(60);
-    expect(behind).toHaveLength(2);
-    expect(behind[1].config.shadowBlur).toBeUndefined();
+    expect(behind.map((node) => node.config.shadowBlur)).toEqual([88, 24, undefined]);
   });
 
   it('glows along the drawn part of a line or arrow, heads included, without dashes', () => {
