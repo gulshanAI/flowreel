@@ -10,8 +10,11 @@ const LEAD = 0.05;
 const REPLAN_EVERY = 150;
 
 const planKey = (plan: SoundPlan) => JSON.stringify(plan.events);
-/** The audio clock this far behind the wall clock counts as stalled (a context that says "running" before it moves). */
-const STALL = 0.15;
+/**
+ * The playhead carried on by the wall clock may be this far (s) ahead of the audio clock when that clock moves again
+ * before the sound is re-anchored; healthy clocks, even ones that tick in 40 ms bursts, stay well under.
+ */
+const TOLERANCE = 0.025;
 
 /** What the engine takes from the outside, so its clock can be tested with a fake context. */
 export interface EngineDeps {
@@ -47,8 +50,10 @@ export class AudioEngine {
   private origin: { from: number; at: number; floor: number } | null = null;
   /** The audio clock as last seen moving: its value, and the wall time (ms) it last changed. */
   private seen = { t: 0, w: 0 };
-  /** The audio clock hasn't moved for longer than STALL; the wall clock carries the playhead until it does. */
-  private stalled = false;
+  /** The last playhead `now()` gave in this play session; it never goes back. */
+  private last = -Infinity;
+  /** How many times the sound was re-anchored after the audio clock stalled (for tests). */
+  reanchors = 0;
   private session = 0;
   private key = '';
   private plan: SoundPlan | null = null;
@@ -105,6 +110,7 @@ export class AudioEngine {
     this.session++;
     this.origin = null;
     this.plan = null;
+    this.last = -Infinity;
     this.pending = null;
     clearTimeout(this.replanTimer);
     this.replanTimer = undefined;
@@ -121,27 +127,28 @@ export class AudioEngine {
     const t = ctx.currentTime;
     const w = this.deps.wall();
     // Audio time as last seen, carried on by the wall clock since the audio clock last moved (so it never freezes).
-    const head = () => origin.from + (this.seen.t - origin.at) + (w - this.seen.w) / 1000;
-    if (t !== this.seen.t) {
-      if (this.stalled) {
-        // The audio clock is back: re-anchor once, from where the picture got to.
-        this.stalled = false;
-        const at = head();
-        if (this.plan) this.reanchor(ctx, at, this.plan);
-        return Math.max(0, at);
-      }
+    const carried = origin.from + (this.seen.t - origin.at) + (w - this.seen.w) / 1000;
+    let head: number;
+    if (t === this.seen.t) {
+      head = carried;
+    } else if (carried - (origin.from + (t - origin.at)) > TOLERANCE && this.plan) {
+      // The audio clock moves again after standing still (or the context was away): the picture carried on without
+      // it, so re-anchor the sound once, from where the picture got to.
+      this.reanchors++;
+      this.reanchor(ctx, carried, this.plan);
+      head = carried;
+    } else {
       this.seen = { t, w };
-    } else if ((w - this.seen.w) / 1000 > STALL) {
-      this.stalled = true;
+      head = origin.from + (t - origin.at);
     }
-    return Math.max(origin.floor, head());
+    this.last = Math.max(this.last, origin.floor, head);
+    return Math.max(0, this.last);
   }
 
   /** Video time `time + ahead` is `LEAD` from context time `c` (read once), so nothing is scheduled in the past. */
   private anchor(ctx: AudioContext, c: number, time: number, ahead: number, floor: number): void {
     this.origin = { from: time + ahead, at: c + LEAD, floor };
     this.seen = { t: ctx.currentTime, w: this.deps.wall() };
-    this.stalled = false;
   }
 
   /** Restarts the sounds from `time`, a little ahead so nothing is scheduled in the past; the old ones end there. */
