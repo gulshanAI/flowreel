@@ -291,28 +291,6 @@ describe('audio engine clock', () => {
     expect(starts[0][1]).toBe(0.7);
   });
 
-  const headAt2s = async (latency: number | undefined) => {
-    const { engine, ctx, frames, run } = setup();
-    (ctx as unknown as { outputLatency?: number }).outputLatency = latency;
-    await engine.play(() => project, () => 0);
-    await flush();
-    run(16, 2000, (wall) => 0.008 + wall / 1000);
-    await flush();
-    expect(engine.reanchors).toBe(0);
-    expect(maxBack(frames)).toBe(0);
-    return frames[frames.length - 1][1];
-  };
-
-  it('the playhead lags the audio clock by the output latency, and nothing re-anchors', async () => {
-    const raw = await headAt2s(undefined);
-    expect(await headAt2s(0.2)).toBeCloseTo(raw - 0.2, 5);
-  });
-
-  it('an unreported output latency counts as zero', async () => {
-    const raw = await headAt2s(undefined);
-    expect(await headAt2s(Number.NaN)).toBe(raw);
-  });
-
   it('stop suspends the context unless a preview is playing', async () => {
     const { engine, ctx } = setup();
     let suspended = 0;

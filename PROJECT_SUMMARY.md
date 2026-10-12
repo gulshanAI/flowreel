@@ -785,6 +785,7 @@ Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep t
 ### Known limitations
 
 - AI voice is not built.
+- On Bluetooth headphones the preview's picture runs ahead of the sound by the headphones' delay (about 0.1–0.25 s); the exported MP4 is unaffected.
 - The MP4's AAC track runs about 75 ms longer than the video (encoder frame padding).
 - A sound added while the video is playing starts on the next Play.
 - A sound added with the playhead too near the end moves earlier to fit (or to 0 when its length is unknown).

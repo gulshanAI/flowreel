@@ -187,9 +187,7 @@ export class AudioEngine {
       this.seen = { t, w };
       head = origin.from + (t - origin.at);
     }
-    // What is heard lags the clock by the output's latency (a lot on Bluetooth), so the picture waits for it.
-    const lag = ctx.outputLatency;
-    this.last = Math.max(this.last, origin.floor, head - (Number.isFinite(lag) && lag! > 0 ? lag! : 0));
+    this.last = Math.max(this.last, origin.floor, head);
     return Math.max(0, this.last);
   }
 
