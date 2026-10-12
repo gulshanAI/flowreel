@@ -7,6 +7,7 @@ import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { clampTiming, normalizeCanvasSide } from '../model/limits';
 import { phaseDurations } from '../engine/resolveItem';
 import { defaultEvery, LOOP_DEFAULTS, newLoop } from '../engine/loop';
+import { newGlow } from '../engine/glow';
 import {
   DEFAULT_ANIM_DURATION,
   DEFAULT_EASING,
@@ -113,6 +114,9 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
       color: s.loopColor ?? PALETTE.accent,
     };
   }
+  if (s.glow) {
+    item.glow = { ...newGlow(s.glow), color: s.glowColor ?? PALETTE.accent, strength: s.glowStrength ?? 1, breathe: s.breathe ?? false, focus: s.focus ?? false };
+  }
   item.animIn = sceneAnim(s.in, scene.defaults.in, item.animIn, inAnimsFor(type));
   item.animOut = sceneAnim(s.out, scene.defaults.out, item.animOut, COMMON_ANIMS);
   return type === 'text' ? fitTextBox(item, measure) : item;
@@ -208,9 +212,10 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     }
   });
 
-  // Loops that start with another item need it to exist.
+  // Loops that start with another item, and glows that follow one, need it to exist.
   scene.items.forEach((s, i) => {
     if (s.start?.item !== undefined) findRef(s.start.item, ['items', i, 'start']);
+    for (const w of s.glow ?? []) if ('item' in w) findRef(w.item, ['items', i, 'glow']);
   });
 
   // Timing, following after/with to the items they refer to.

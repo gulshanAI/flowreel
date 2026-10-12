@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, TextProps } from '../model/types';
+import type { AnimType, Easing, FontWeight, GlowWindow, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -92,6 +92,12 @@ export interface SceneItem {
   on?: Loop['on'];
   strength?: number;
   loopColor?: string;
+  /** Any item: when it glows (null = `glow: false`), its colour, spread, breathing and spotlight. */
+  glow?: GlowWindow[] | null;
+  glowColor?: string;
+  glowStrength?: number;
+  breathe?: boolean;
+  focus?: boolean;
   at?: Point;
   place?: { dir: Placement; ref: string; gap: number };
   size?: [number, number];
@@ -142,17 +148,18 @@ const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
 const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
 const FLOW = ['flow', 'flowSpeed', 'flowColor'];
 export const LOOP_KEYS = ['loop', 'every', 'repeat', 'start', 'on', 'strength', 'loopColor'] as const;
+export const GLOW_KEYS = ['glow', 'glowColor', 'glowStrength', 'breathe', 'focus'] as const;
 export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
 /** Keys each kind accepts. */
 export const KEYS_FOR: Record<Kind, readonly string[]> = {
-  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOP_KEYS],
-  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOP_KEYS],
-  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOP_KEYS],
-  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOP_KEYS],
-  line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
-  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW],
-  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOP_KEYS],
+  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOP_KEYS, ...GLOW_KEYS],
+  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOP_KEYS, ...GLOW_KEYS],
+  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOP_KEYS, ...GLOW_KEYS],
+  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOP_KEYS, ...GLOW_KEYS],
+  line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
+  arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
+  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOP_KEYS, ...GLOW_KEYS],
 };
 
 export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];

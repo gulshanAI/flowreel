@@ -10,6 +10,7 @@ import {
   DEFAULT_GAP,
   EASING_NAMES,
   FONT_WEIGHTS,
+  GLOW_KEYS,
   HEAD_NAMES,
   KEYS_FOR,
   KINDS,
@@ -27,11 +28,12 @@ import {
   type SceneItem,
   type ScenePattern,
 } from './format';
-import type { Loop, LoopType } from '../model/types';
+import type { GlowWindow, Loop, LoopType } from '../model/types';
 import { didYouMean } from './suggest';
 import { parseLevel } from '../model/meter';
 import { round2 } from '../model/math';
 import { LOOP_DEFAULTS, LOOP_TYPES } from '../engine/loop';
+import { MAX_GLOW_WINDOWS } from '../engine/glow';
 import {
   PATTERN_DIRECTIONS,
   PATTERN_FADES,
@@ -63,6 +65,8 @@ const LINE_SHAPE = 'expected "a -> b" (ids, like users or users.right, or [x, y]
 const POINT_TEXT = /^\[\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\]$/;
 const END_TEXT = new RegExp(`^(${ID})(?:\\.(\\w+))?$`);
 const SECONDS = /^\s*(\d*\.?\d+)\s*(s|ms)?\s*$/;
+/** A glow window as times: `3s - 5s`, `3 to 5`, `500ms - 2s`, or `3s` (from then on). */
+const GLOW_TIME = /^\s*(\d*\.?\d+)\s*(s|ms)?\s*(?:(?:-|–|to)\s*(?:(\d*\.?\d+)\s*(s|ms)?)?)?\s*$/;
 const START_ITEM = new RegExp(`^\\s*(${ID})(?:\\s+(\\d*\\.?\\d+)\\s*(s|ms)?)?\\s*$`);
 const toSeconds = (amount: string, unit?: string) => Number(amount) / (unit === 'ms' ? 1000 : 1);
 
@@ -249,6 +253,22 @@ class Reader {
       if (ref) return { item: ref[1], delay: ref[2] === undefined ? 0 : toSeconds(ref[2], ref[3]) };
     }
     return this.fail(path, `start is a time like 2s or an item id (like alarm, or "alarm 0.5s"), got ${show(value)}`);
+  }
+
+  /** A time (on from then), a range like 3s - 5s, or an item id (while that item is on screen). */
+  glowWindow(value: unknown, path: Path): GlowWindow | undefined {
+    if (isNum(value) && value >= 0) return { from: value, to: null };
+    if (typeof value === 'string') {
+      const time = GLOW_TIME.exec(value);
+      if (time) {
+        const from = toSeconds(time[1], time[2]);
+        const to = time[3] === undefined ? null : toSeconds(time[3], time[4]);
+        if (to !== null && to <= from) return this.fail(path, 'the glow must end after it starts');
+        return { from, to };
+      }
+      if (ID_PATTERN.test(value.trim())) return { item: value.trim() };
+    }
+    return this.fail(path, `expected a time (3s), a range (3s - 5s) or an item id, got ${show(value)}`);
   }
 
   bool(value: unknown, path: Path): boolean | undefined {
@@ -466,6 +486,7 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (raw.warn !== undefined) item.warn = r.bool(raw.warn, at('warn'));
   if (KEYS_FOR[kind].includes('loop')) readLoop(r, raw, at, item);
   if (raw.percent !== undefined) item.percent = r.bool(raw.percent, at('percent'));
+  readGlow(r, raw, at, item);
   return item;
 }
 
@@ -534,4 +555,28 @@ function readLoop(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneIte
   if (raw.start !== undefined) item.start = r.loopStart(raw.start, at('start'));
   if (raw.strength !== undefined) item.strength = r.number(raw.strength, at('strength'), 0.1, 5);
   if (raw.loopColor !== undefined) item.loopColor = r.color(raw.loopColor, at('loopColor'));
+}
+
+function readGlow(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneItem): void {
+  if (raw.glow === undefined || raw.glow === false) {
+    for (const key of GLOW_KEYS) if (key !== 'glow' && raw[key] !== undefined) r.fail(at(key), `${key} only works with glow`);
+    if (raw.glow === false) item.glow = null;
+    return;
+  }
+  const value = raw.glow;
+  if (value === true) item.glow = [{ from: 0, to: null }];
+  else if (Array.isArray(value)) {
+    if (value.length === 0 || value.length > MAX_GLOW_WINDOWS) r.fail(at('glow'), `glow takes 1 to ${MAX_GLOW_WINDOWS} windows, got ${value.length}`);
+    else {
+      const windows = value.map((w, i) => r.glowWindow(w, [...at('glow'), i]));
+      if (windows.every((w) => w !== undefined)) item.glow = windows;
+    }
+  } else {
+    const window = r.glowWindow(value, at('glow'));
+    if (window) item.glow = [window];
+  }
+  if (raw.glowColor !== undefined) item.glowColor = r.color(raw.glowColor, at('glowColor'));
+  if (raw.glowStrength !== undefined) item.glowStrength = r.number(raw.glowStrength, at('glowStrength'), 0.1, 5);
+  if (raw.breathe !== undefined) item.breathe = r.bool(raw.breathe, at('breathe'));
+  if (raw.focus !== undefined) item.focus = r.bool(raw.focus, at('focus'));
 }

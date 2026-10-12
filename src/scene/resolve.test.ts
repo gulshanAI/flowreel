@@ -4,6 +4,7 @@ import { assignIds, resolvePattern } from './resolve';
 import type { Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { newPattern, withMotion } from '../model/pattern';
+import { newGlow } from '../engine/glow';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const load = (yaml: string) => sceneToProject(yaml, measure);
@@ -314,5 +315,19 @@ describe('resolveScene: loops', () => {
 
   it('checks the item a loop starts with', () => {
     expect(load('items:\n  - id: s\n    box: s\n    loop: shake\n    start: alrm\n  - id: alarm\n    text: hot\n').problems[0].message).toContain('did you mean "alarm"');
+  });
+});
+
+describe('glow', () => {
+  it('fills in the defaults and the values given', () => {
+    const project = ok('items:\n  - id: cap\n    text: step one\n  - id: a\n    box: a\n    glow: [cap, 2s - 4s]\n    glowColor: "#38bdf8"\n    focus: true\n  - id: b\n    box: b\n    glow: false\n');
+    expect(byId(project, 'a').glow).toEqual({ ...newGlow([{ item: 'cap' }, { from: 2, to: 4 }]), color: '#38bdf8', focus: true });
+    expect(byId(project, 'b').glow).toBeUndefined();
+    expect(byId(project, 'cap').glow).toBeUndefined();
+  });
+
+  it('reports windows that follow a missing item', () => {
+    const { problems } = load('items:\n  - id: cap\n    text: step\n  - box: a\n    glow: capp\n');
+    expect(problems.map((p) => p.message)).toEqual(['no item with id "capp" (did you mean "cap"?)']);
   });
 });

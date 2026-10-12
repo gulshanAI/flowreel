@@ -288,3 +288,37 @@ describe('readScene: background patterns', () => {
     expect(problem({ type: 'dots', color: 'blue' }).message).toContain('is not a color');
   });
 });
+
+describe('readScene: glow', () => {
+  it('reads windows as times, ranges, ids, lists and true', () => {
+    expect(item({ box: 'a', glow: '3s - 5s' }).glow).toEqual([{ from: 3, to: 5 }]);
+    expect(item({ box: 'a', glow: '500ms to 2s' }).glow).toEqual([{ from: 0.5, to: 2 }]);
+    expect(item({ box: 'a', glow: '3 - 5' }).glow).toEqual([{ from: 3, to: 5 }]);
+    expect(item({ box: 'a', glow: '3s' }).glow).toEqual([{ from: 3, to: null }]);
+    expect(item({ box: 'a', glow: 3 }).glow).toEqual([{ from: 3, to: null }]);
+    expect(item({ box: 'a', glow: 'step-2' }).glow).toEqual([{ item: 'step-2' }]);
+    expect(item({ box: 'a', glow: true }).glow).toEqual([{ from: 0, to: null }]);
+    expect(item({ box: 'a', glow: false }).glow).toBeNull();
+    expect(item({ arrow: 'a -> b', glow: ['2s - 4s', 'step', 8] }).glow).toEqual([{ from: 2, to: 4 }, { item: 'step' }, { from: 8, to: null }]);
+  });
+
+  it('reads the look and the spotlight', () => {
+    expect(item({ icon: 'database', glow: true, glowColor: '#38BDF8', glowStrength: 1.5, breathe: true, focus: true })).toMatchObject({
+      glowColor: '#38bdf8',
+      glowStrength: 1.5,
+      breathe: true,
+      focus: true,
+    });
+  });
+
+  it('explains glow mistakes', () => {
+    expect(messages({ items: [{ box: 'a', glow: '5s - 3s' }] })[0]).toBe('the glow must end after it starts');
+    expect(messages({ items: [{ box: 'a', glow: 'soon!' }] })[0]).toContain('a time (3s), a range (3s - 5s) or an item id');
+    expect(messages({ items: [{ box: 'a', glow: [] }] })[0]).toContain('1 to 20 windows');
+    expect(messages({ items: [{ box: 'a', glow: [true] }] })[0]).toContain('a time (3s)');
+    expect(messages({ items: [{ box: 'a', focus: true }] })[0]).toBe('focus only works with glow');
+    expect(messages({ items: [{ box: 'a', glow: false, glowColor: '#ffffff' }] })[0]).toBe('glowColor only works with glow');
+    expect(messages({ items: [{ box: 'a', glow: true, glowStrength: 9 }] })[0]).toContain('between 0.1 and 5');
+    expect(messages({ items: [{ box: 'a', glow: true, breathe: 'yes' }] })[0]).toContain('true or false');
+  });
+});
