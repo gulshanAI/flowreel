@@ -12,7 +12,11 @@ export function masterChain(context: BaseAudioContext): AudioNode {
   compressor.ratio.value = 4;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.25;
-  compressor.connect(context.destination);
+  // The compressor's automatic makeup gain makes everything about 2.8 dB louder; take it back so 100 % is the source's level.
+  const makeup = context.createGain();
+  makeup.gain.value = 0.72;
+  compressor.connect(makeup);
+  makeup.connect(context.destination);
   return compressor;
 }
 

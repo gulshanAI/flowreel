@@ -12,7 +12,7 @@ export function usePlayback(): void {
     if (!playing) return;
     const { project, time, setTime } = useEditor.getState();
     if (time >= project.duration) setTime(0);
-    void audioEngine.play(useEditor.getState().project, () => useEditor.getState().time);
+    void audioEngine.play(() => useEditor.getState().project, () => useEditor.getState().time);
     // Edits while playing (Properties, code, undo) reschedule the sounds.
     const unsubscribe = useEditor.subscribe((state, previous) => {
       if (state.project !== previous.project) audioEngine.update(state.project);

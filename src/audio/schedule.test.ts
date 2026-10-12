@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundEvent } from './plan';
-import { scheduleInto, type ScheduleContext } from './schedule';
+import { masterChain, scheduleInto, type ScheduleContext } from './schedule';
 
 function fakeContext() {
   const calls: (string | number)[][] = [];
@@ -51,5 +51,29 @@ describe('scheduling', () => {
     expect(scheduleInto(context, destination, [event({ at: 0 })], () => buffer, 1.5, 10)).toEqual([]);
     expect(scheduleInto(context, destination, [event({})], () => undefined, 0, 10)).toEqual([]);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('master chain', () => {
+  it('takes back the compressor makeup gain before the destination', () => {
+    const gains: { gain: { value: number } }[] = [];
+    const connections: unknown[][] = [];
+    const destination = {};
+    const compressor = {
+      threshold: {}, knee: {}, ratio: {}, attack: {}, release: {},
+      connect: (to: unknown) => connections.push([compressor, to]),
+    };
+    const context = {
+      destination,
+      createDynamicsCompressor: () => compressor,
+      createGain: () => {
+        const node = { gain: { value: 1 }, connect: (to: unknown) => connections.push([node, to]) };
+        gains.push(node);
+        return node;
+      },
+    };
+    expect(masterChain(context as unknown as BaseAudioContext)).toBe(compressor);
+    expect(gains[0].gain.value).toBe(0.72);
+    expect(connections).toEqual([[compressor, gains[0]], [gains[0], destination]]);
   });
 });
