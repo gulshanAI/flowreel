@@ -4,7 +4,6 @@ import { useRecorder } from './useRecorder';
 /** Record a voiceover over the playing video. `onStart` lets the phone's sheet close so the canvas shows. */
 export function RecordButton({ onStart }: { onStart?: () => void }) {
   const phase = useRecorder((s) => s.phase);
-  const error = useRecorder((s) => s.error);
   const noiseSuppression = useRecorder((s) => s.noiseSuppression);
   const { start, stop, setNoiseSuppression } = useRecorder.getState();
   return (
@@ -33,7 +32,6 @@ export function RecordButton({ onStart }: { onStart?: () => void }) {
         <input type="checkbox" checked={noiseSuppression} onChange={(event) => setNoiseSuppression(event.target.checked)} />
         Reduce background noise
       </label>
-      {error && <p className="hint error">{error}</p>}
     </div>
   );
 }

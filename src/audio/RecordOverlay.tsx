@@ -5,6 +5,8 @@ import { useRecorder } from './useRecorder';
 /** Over the canvas: the 3-2-1 countdown, then a red dot, the time recorded and Stop. */
 export function RecordOverlay() {
   const phase = useRecorder((s) => s.phase);
+  const message = useRecorder((s) => s.error ?? s.notice);
+  const isError = useRecorder((s) => s.error !== null);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (phase.kind !== 'recording') return;
@@ -21,7 +23,18 @@ export function RecordOverlay() {
       </div>
     );
   }
-  if (phase.kind !== 'recording' && phase.kind !== 'saving') return null;
+  if (phase.kind === 'idle') {
+    // Errors show here, not in the Sounds panel: on phones that sheet closes when recording starts.
+    if (!message) return null;
+    return (
+      <div className={`record-overlay message${isError ? ' error' : ''}`} role={isError ? 'alert' : 'status'}>
+        <span>{message}</span>
+        <button type="button" className="btn" onClick={() => useRecorder.getState().dismissMessage()}>
+          Dismiss
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="record-overlay" role="status">
       <span className="record-dot" />

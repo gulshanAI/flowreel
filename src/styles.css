@@ -344,3 +344,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .record-count { font-size: 64px; font-weight: 700; line-height: 1; }
 .record-dot { width: 10px; height: 10px; background: #ef4444; border-radius: 50%; animation: record-blink 1s infinite; }
 @keyframes record-blink { 50% { opacity: 0.3; } }
+.record-overlay.message { width: max-content; max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; border-radius: 16px; font-size: 13px; }
+.record-overlay.message.error { border-color: #b91c1c; }

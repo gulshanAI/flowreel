@@ -2,24 +2,28 @@ import { useEffect } from 'react';
 import { useEditor } from '../store/useEditor';
 import { useRecorder } from '../audio/useRecorder';
 
+const TEXT_FIELDS = 'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"])';
+
 export function useShortcuts(): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const recorder = useRecorder.getState();
-      if (recorder.phase.kind === 'recording' && (event.key === ' ' || event.key === 'Escape')) {
-        event.preventDefault();
-        // The Stop button is swapped for Record voice; a focused button would "click" it on keyup.
-        if (target instanceof HTMLButtonElement) target.blur();
-        void recorder.stop();
-        return;
+      // While recording or counting down, Space and Esc act for the recorder, even over a focused button or
+      // checkbox; only text fields keep their keys.
+      if (recorder.phase.kind === 'recording' || recorder.phase.kind === 'countdown') {
+        const typing = target?.closest(TEXT_FIELDS);
+        const wanted = event.key === ' ' || event.key === 'Escape';
+        if (!typing && wanted) {
+          event.preventDefault();
+          // A focused button or checkbox would also act on keyup (and Stop is swapped for Record voice).
+          if (target instanceof HTMLButtonElement || target instanceof HTMLInputElement) target.blur();
+          if (recorder.phase.kind === 'recording') void recorder.stop();
+          else if (event.key === 'Escape') recorder.cancel();
+          return;
+        }
       }
-      if (recorder.phase.kind === 'countdown' && event.key === 'Escape') {
-        if (target instanceof HTMLButtonElement) target.blur();
-        recorder.cancel();
-        return;
-      }
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const state = useEditor.getState();
       const history = useEditor.temporal.getState();
       const mod = event.metaKey || event.ctrlKey;
