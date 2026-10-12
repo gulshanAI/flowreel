@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } from './persistence';
+import { isProject, loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } from './persistence';
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newLoop } from '../engine/loop';
@@ -160,5 +160,37 @@ describe('persistence', () => {
     expect(loadProject(storage)).toBeNull();
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, pattern: { ...project.pattern, motion: 'spin' } }));
     expect(loadProject(storage)).toBeNull();
+  });
+});
+
+describe('sounds in saves', () => {
+  const clip = { id: 'sound1', kind: 'effect', source: { builtin: 'ding' }, at: 1, trim: 0, length: null, volume: 1, fadeIn: 0, fadeOut: 0, loop: false, duck: false };
+
+  it('accepts clips and item sounds', () => {
+    const project = { ...defaultProject(), sounds: [clip] };
+    expect(isProject(project)).toBe(true);
+  });
+
+  it.each([
+    ['an unknown kind', { ...clip, kind: 'noise' }],
+    ['a source that is neither a file nor built in', { ...clip, source: { url: 'x' } }],
+    ['a text volume', { ...clip, volume: '30%' }],
+    ['a missing length', { ...clip, length: undefined }],
+  ])('rejects a clip with %s', (_name, bad) => {
+    expect(isProject({ ...defaultProject(), sounds: [bad] })).toBe(false);
+  });
+});
+
+describe('item sounds in saves', () => {
+  const box = createItem('rect', { center: { x: 540, y: 960 }, time: 0, projectDuration: 10, existing: [] });
+
+  it('accepts an item with a sound on a moment', () => {
+    const item = { ...box, sounds: { in: { source: { builtin: 'ding' }, volume: 1 } } };
+    expect(isProject({ ...defaultProject(), items: [item] })).toBe(true);
+  });
+
+  it('rejects an item sound without a volume', () => {
+    const item = { ...box, sounds: { in: { source: { builtin: 'ding' } } } };
+    expect(isProject({ ...defaultProject(), items: [item] })).toBe(false);
   });
 });

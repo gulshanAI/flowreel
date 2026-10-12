@@ -113,6 +113,41 @@ export interface Glow {
   focus: boolean;
 }
 
+export type SoundKind = 'voice' | 'music' | 'effect';
+/** A file in My sounds, by its name ("intro-take-2.webm"), or a built-in sound ("whoosh"). */
+export type SoundSource = { file: string } | { builtin: string };
+
+/** A sound placed on the timeline. */
+export interface SoundClip {
+  /** Shares the id space with items: voice1, music1, sound1, … */
+  id: string;
+  kind: SoundKind;
+  source: SoundSource;
+  /** Video time it starts. */
+  at: number;
+  /** Seconds skipped at the start of the source. */
+  trim: number;
+  /** Seconds it plays; null = to the end of the source (music that loops: to the end of the video). */
+  length: number | null;
+  /** 0–2; 1 = 100 %. */
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  /** Music: repeat the source to fill its length (or the video). */
+  loop: boolean;
+  /** Music: play quieter while a voice clip plays. */
+  duck: boolean;
+}
+
+export type ItemSoundMoment = 'in' | 'out' | 'loop';
+
+/** A sound on one of an item's moments: when it starts to appear, when it starts to leave, or each loop cycle. */
+export interface ItemSound {
+  source: SoundSource;
+  /** 0–2; 1 = 100 %. */
+  volume: number;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -135,6 +170,8 @@ export interface Item {
   loop?: Loop;
   /** Any item: a highlight during chosen moments. */
   glow?: Glow;
+  /** Sounds on its moments; `loop` only while it has a loop. */
+  sounds?: Partial<Record<ItemSoundMoment, ItemSound>>;
   /** Lines and arrows: their ends and look (their box fields are unused). */
   link?: Link;
   start: number;
@@ -182,6 +219,8 @@ export interface Project {
   background: string;
   /** Drawn over the background colour; none when absent. */
   pattern?: Pattern;
+  /** Sounds on the timeline; none when absent. */
+  sounds?: SoundClip[];
   duration: number;
   /** Paint order: last item is drawn on top. */
   items: Item[];

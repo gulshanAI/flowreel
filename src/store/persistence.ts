@@ -87,6 +87,25 @@ const isPattern = (value: unknown) =>
 
 const isFlow = (value: unknown) => isObject(value) && isNumber(value.dots) && isNumber(value.speed) && isString(value.color);
 
+const SOUND_KIND_NAMES = new Set(['voice', 'music', 'effect']);
+const MOMENTS = new Set(['in', 'out', 'loop']);
+const isSource = (value: unknown) => isObject(value) && (isString(value.file) || isString(value.builtin));
+
+const isClip = (value: unknown) =>
+  isObject(value) &&
+  isString(value.id) &&
+  SOUND_KIND_NAMES.has(value.kind as string) &&
+  isSource(value.source) &&
+  [value.at, value.trim, value.volume, value.fadeIn, value.fadeOut].every(isNumber) &&
+  (value.length === null || isNumber(value.length)) &&
+  typeof value.loop === 'boolean' &&
+  typeof value.duck === 'boolean';
+
+const isItemSound = (value: unknown) => isObject(value) && isSource(value.source) && isNumber(value.volume);
+
+const isItemSounds = (value: unknown) =>
+  isObject(value) && Object.entries(value).every(([moment, sound]) => MOMENTS.has(moment) && (sound === undefined || isItemSound(sound)));
+
 /** `connect` from saves made before links (converted on load). */
 function isLegacyConnection(value: unknown): boolean {
   return (
@@ -131,7 +150,8 @@ function isItemLike(value: unknown): boolean {
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
     (value.type !== 'meter' || isMeter(value.meter)) &&
     (value.loop === undefined || isLoop(value.loop)) &&
-    (value.glow === undefined || isGlow(value.glow))
+    (value.glow === undefined || isGlow(value.glow)) &&
+    (value.sounds === undefined || isItemSounds(value.sounds))
   );
 }
 
@@ -145,7 +165,8 @@ export function isProject(value: unknown): value is Project {
     isNumber(value.height) &&
     isNumber(value.duration) &&
     Array.isArray(value.items) &&
-    value.items.every(isItemLike)
+    value.items.every(isItemLike) &&
+    (value.sounds === undefined || (Array.isArray(value.sounds) && value.sounds.every(isClip)))
   );
 }
 

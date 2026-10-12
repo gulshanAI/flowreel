@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
-import type { Item, ItemType, Link, LinkEnd, Point, Project, Side } from '../model/types';
+import type { Item, ItemType, Link, LinkEnd, Point, Project, Side, SoundClip, SoundKind, SoundSource } from '../model/types';
 import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
+import { clipDefaults, ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip, normalizeItemSound, takenIds } from '../model/sound';
 import { phaseDurations } from '../engine/resolveItem';
 import { normalizeGlow } from '../engine/glow';
 import { fitTextBox } from '../model/textFit';
@@ -35,6 +36,11 @@ export interface EditorState {
   removeItem: (id: string) => void;
   duplicateItem: (id: string) => string | null;
   moveLayer: (id: string, direction: 'up' | 'down') => void;
+  /** Adds a clip (at the playhead unless `at` is given) and selects it; returns its id. */
+  addClip: (kind: SoundKind, source: SoundSource, at?: number) => string;
+  updateClip: (id: string, patch: Partial<Omit<SoundClip, 'id'>>) => void;
+  removeClip: (id: string) => void;
+  duplicateClip: (id: string) => string | null;
   select: (id: string | null) => void;
   setTime: (time: number) => void;
   setPlaying: (playing: boolean) => void;
@@ -49,6 +55,19 @@ interface History {
   project: Project;
   sceneText: string;
 }
+
+/** Rounds item sound volumes, and drops the loop sound of an item without a loop; none left = no sounds. */
+function normalizeSounds(item: Item): Item['sounds'] {
+  const sounds: NonNullable<Item['sounds']> = {};
+  for (const moment of ITEM_SOUND_MOMENTS) {
+    const sound = item.sounds?.[moment];
+    if (sound && (moment !== 'loop' || (item.loop && !item.link))) sounds[moment] = normalizeItemSound(sound);
+  }
+  return Object.keys(sounds).length ? sounds : undefined;
+}
+
+/** Everything that holds an id: new items and clips must not reuse one. */
+const idHolders = (project: Project) => [...project.items, ...(project.sounds ?? [])];
 
 function normalizeItem(item: Item, duration: number): Item {
   const next: Item = {
@@ -70,6 +89,7 @@ function normalizeItem(item: Item, duration: number): Item {
       },
     }),
     ...(item.glow && { glow: normalizeGlow(item.glow) }),
+    ...(item.sounds && { sounds: normalizeSounds(item) }),
   };
   return next.type === 'text' ? fitTextBox(next) : next;
 }
@@ -138,7 +158,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               center: opts.center ?? { x: project.width / 2, y: project.height / 2 },
               time,
               projectDuration: project.duration,
-              existing: project.items,
+              existing: idHolders(project),
               iconName: opts.iconName,
             });
             const placed = placeInTime(draft, project, time);
@@ -148,7 +168,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
 
           connect: (from, to) => {
             const { project, time } = get();
-            const draft = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: project.items });
+            const draft = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: idHolders(project) });
             const link: Link = { from, to, route: defaultRoute(from, to), dash: false, heads: 'end' };
             const placed = placeInTime({ ...draft, link }, project, time);
             commit({ ...project, items: [...project.items, placed.item] }, { selectedId: placed.item.id, time: placed.time });
@@ -160,7 +180,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             const source = project.items.find((item) => item.id === from.item);
             if (!source || contains(boundsOf(source), at)) return null;
             const type: ItemType = source.type === 'circle' ? 'circle' : 'rect';
-            let shape = createItem(type, { center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: project.items });
+            let shape = createItem(type, { center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: idHolders(project) });
             if (source.type === type) {
               shape = { ...shape, width: source.width, height: source.height, x: at[0] - source.width / 2, y: at[1] - source.height / 2, style: { ...source.style } };
             }
@@ -168,7 +188,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             shape = { ...shape, x: round2(x), y: round2(y) };
             const placedShape = placeInTime(shape, project, time);
             const items = [...project.items, placedShape.item];
-            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: items });
+            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: [...items, ...(project.sounds ?? [])] });
             const link: Link = { from, to: { item: placedShape.item.id }, route: 'elbow', dash: false, heads: 'end' };
             const placedArrow = placeInTime({ ...arrow, link }, project, time);
             commit({ ...project, items: [...items, placedArrow.item] }, { selectedId: placedShape.item.id, time: placedShape.time });
@@ -185,6 +205,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
 
           removeItem: (id) => {
             const { project, selectedId } = get();
+            if (project.sounds?.some((clip) => clip.id === id)) return get().removeClip(id);
             // Lines and arrows connected to the removed item go with it; loops and glows that referred to any of them let go.
             const removed = new Set(project.items.filter((item) => item.id === id || linksTo(item, id)).map((item) => item.id));
             const items = project.items.filter((item) => !removed.has(item.id)).map((item) => forgetRemoved(item, removed));
@@ -193,10 +214,11 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
 
           duplicateItem: (id) => {
             const { project } = get();
+            if (project.sounds?.some((clip) => clip.id === id)) return get().duplicateClip(id);
             const index = project.items.findIndex((item) => item.id === id);
             if (index < 0) return null;
             const source = project.items[index];
-            const copyId = uniqueId(idBase(source.type, source.icon?.name), new Set(project.items.map((item) => item.id)));
+            const copyId = uniqueId(idBase(source.type, source.icon?.name), takenIds(project));
             const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24 };
             const items = [...project.items];
             items.splice(index + 1, 0, copy);
@@ -214,6 +236,49 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             commit({ ...project, items });
           },
 
+          addClip: (kind, source, at) => {
+            const { project, time } = get();
+            const id = uniqueId(KIND_KEY[kind], takenIds(project));
+            const clip = normalizeClip(newClip(id, kind, source, at ?? time), project.duration);
+            commit({ ...project, sounds: [...(project.sounds ?? []), clip] }, { selectedId: id });
+            return id;
+          },
+
+          updateClip: (id, patch) => {
+            const { project } = get();
+            commit({
+              ...project,
+              sounds: project.sounds?.map((clip) => {
+                if (clip.id !== id) return clip;
+                const next = { ...clip, ...patch };
+                // A clip moved to another row takes that row's looping and lowering.
+                if (patch.kind && patch.kind !== clip.kind) {
+                  const { loop, duck } = clipDefaults(patch.kind);
+                  Object.assign(next, { loop, duck });
+                }
+                return normalizeClip(next, project.duration);
+              }),
+            });
+          },
+
+          removeClip: (id) => {
+            const { project, selectedId } = get();
+            const sounds = (project.sounds ?? []).filter((clip) => clip.id !== id);
+            commit({ ...project, sounds: sounds.length ? sounds : undefined }, { selectedId: selectedId === id ? null : selectedId });
+          },
+
+          duplicateClip: (id) => {
+            const { project } = get();
+            const sounds = [...(project.sounds ?? [])];
+            const index = sounds.findIndex((clip) => clip.id === id);
+            if (index < 0) return null;
+            const source = sounds[index];
+            const copy = normalizeClip({ ...source, id: uniqueId(KIND_KEY[source.kind], takenIds(project)), at: source.at + 0.5 }, project.duration);
+            sounds.splice(index + 1, 0, copy);
+            commit({ ...project, sounds }, { selectedId: copy.id });
+            return copy.id;
+          },
+
           select: (id) => set({ selectedId: id }),
           setTime: (time) => set(({ project }) => ({ time: clamp(time, 0, project.duration) })),
           setPlaying: (playing) => set({ playing }),
@@ -225,7 +290,10 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             next.width = normalizeCanvasSide(next.width, project.width);
             next.height = normalizeCanvasSide(next.height, project.height);
             next.duration = Number.isFinite(next.duration) ? round2(clamp(next.duration, DURATION_MIN, DURATION_MAX)) : project.duration;
-            if (next.duration !== project.duration) next.items = project.items.map((item) => normalizeItem(item, next.duration));
+            if (next.duration !== project.duration) {
+              next.items = project.items.map((item) => normalizeItem(item, next.duration));
+              if (next.sounds) next.sounds = next.sounds.map((clip) => normalizeClip(clip, next.duration));
+            }
             commit(next, { time: Math.min(time, next.duration) });
           },
 
@@ -242,10 +310,11 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               return;
             }
             const { selectedId, time } = get();
+            const keep = project.items.some((item) => item.id === selectedId) || !!project.sounds?.some((clip) => clip.id === selectedId);
             set({
               project,
               sceneText: text,
-              selectedId: project.items.some((item) => item.id === selectedId) ? selectedId : null,
+              selectedId: keep ? selectedId : null,
               time: Math.min(time, project.duration),
             });
           },

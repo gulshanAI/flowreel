@@ -19,7 +19,7 @@ export interface CreateItemOptions {
   center: { x: number; y: number };
   time: number;
   projectDuration: number;
-  existing: Item[];
+  existing: Pick<Item, 'id'>[];
   iconName?: string;
   measure?: MeasureText;
 }

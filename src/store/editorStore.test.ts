@@ -452,3 +452,73 @@ describe('glows', () => {
     expect(items(store)[0].glow).toMatchObject({ windows: [{ from: 1.23, to: 1.33 }], strength: 1.56 });
   });
 });
+
+describe('sound clips', () => {
+  const clips = (store: ReturnType<typeof fresh>) => store.getState().project.sounds ?? [];
+
+  it('addClip puts a clip at the playhead, selects it and gives it a kind-named id', () => {
+    const store = fresh();
+    store.getState().setTime(2);
+    const id = store.getState().addClip('effect', { builtin: 'whoosh' });
+    expect(id).toBe('sound1');
+    expect(store.getState().selectedId).toBe('sound1');
+    expect(clips(store)).toEqual([expect.objectContaining({ id: 'sound1', kind: 'effect', at: 2, source: { builtin: 'whoosh' } })]);
+  });
+
+  it('item ids skip ids that clips use, and clip ids skip item ids', () => {
+    const store = fresh();
+    store.getState().addClip('music', { builtin: 'riser' });
+    expect(store.getState().addItem('icon', { iconName: 'music' })).toBe('music2');
+    expect(store.getState().addClip('music', { builtin: 'riser' })).toBe('music3');
+  });
+
+  it('moving a clip to the Music row turns on looping and lowering under the voice', () => {
+    const store = fresh();
+    const id = store.getState().addClip('effect', { builtin: 'riser' });
+    store.getState().updateClip(id, { kind: 'music' });
+    expect(clips(store)[0]).toMatchObject({ kind: 'music', loop: true, duck: true });
+    store.getState().updateClip(id, { kind: 'voice' });
+    expect(clips(store)[0]).toMatchObject({ kind: 'voice', loop: false, duck: false });
+  });
+
+  it('Delete and duplicate work on a selected clip', () => {
+    const store = fresh();
+    const id = store.getState().addClip('effect', { builtin: 'ding' }, 1);
+    const copy = store.getState().duplicateItem(id);
+    expect(copy).toBe('sound2');
+    expect(clips(store).map((clip) => [clip.id, clip.at])).toEqual([['sound1', 1], ['sound2', 1.5]]);
+    store.getState().removeItem('sound1');
+    expect(clips(store).map((clip) => clip.id)).toEqual(['sound2']);
+  });
+
+  it('removing the last clip leaves no sounds list, and clears its selection', () => {
+    const store = fresh();
+    const id = store.getState().addClip('voice', { file: 'voice-1.webm' });
+    store.getState().removeClip(id);
+    expect(store.getState().project.sounds).toBeUndefined();
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it('shortening the video keeps clips inside it', () => {
+    const store = fresh();
+    store.getState().addClip('effect', { builtin: 'ding' }, 8);
+    store.getState().updateProject({ duration: 5 });
+    expect(clips(store)[0].at).toBe(4.95);
+  });
+
+  it('removing a loop drops the loop sound', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    store.getState().updateItem(id, { loop: newLoop('pulse'), sounds: { loop: { source: { builtin: 'ding' }, volume: 1 }, in: { source: { builtin: 'whoosh' }, volume: 1 } } });
+    store.getState().updateItem(id, { loop: undefined });
+    expect(items(store)[0].sounds).toEqual({ in: { source: { builtin: 'whoosh' }, volume: 1 } });
+  });
+
+  it('undo brings a removed clip back', () => {
+    const store = fresh();
+    const id = store.getState().addClip('effect', { builtin: 'ding' });
+    store.getState().removeClip(id);
+    store.temporal.getState().undo();
+    expect(clips(store).map((clip) => clip.id)).toEqual([id]);
+  });
+});
