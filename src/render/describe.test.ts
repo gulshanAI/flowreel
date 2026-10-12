@@ -390,6 +390,14 @@ describe('describeItem glow', () => {
     expect(node.config.text).toBe(text.text!.content.slice(0, Math.round(text.text!.content.length / 2)));
   });
 
+  it('composites a see-through glowing item with its glow, so the glow copy never shows through it', () => {
+    const rect = glowing('rect');
+    expect(describeItem(rect, { ...lit, opacity: 0.3 }, ctx()).isolate).toBe(true);
+    expect(describeItem({ ...rect, opacity: 0.5 }, lit, ctx()).isolate).toBe(true);
+    expect(describeItem(rect, lit, ctx()).isolate).toBe(false);
+    expect(describeItem(rect, { ...REST, opacity: 0.3 }, ctx()).isolate).toBe(false);
+  });
+
   it('draws an icon again in the glow colour, with thicker strokes so a rim shows', () => {
     const icons: IconLookup = (name, color, strokeWidth) => ({ name, color, strokeWidth }) as unknown as CanvasImageSource;
     const icon = glowing('icon');

@@ -23,15 +23,20 @@ export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number
   for (const item of project.items) {
     const resolved = frameAt(item, t, ctx);
     if (!resolved.visible) continue;
-    const { group, children, behind } = describeItem(item, resolved, ctx);
+    const { group: look, children, behind, isolate } = describeItem(item, resolved, ctx);
+    // A see-through item that glows is drawn with its glow as one image, faded once (so the glow can't show through it).
+    const group = isolate ? { ...look, opacity: 1 } : look;
+    const wrap = isolate ? new Konva.Group({ opacity: look.opacity, isolated: true }) : undefined;
+    const target = wrap ?? layer;
     if (behind?.length) {
       const back = new Konva.Group(group);
       for (const child of behind) back.add(createNode(child));
-      layer.add(back);
+      target.add(back);
     }
     const node = new Konva.Group(group);
     for (const child of children) node.add(createNode(child));
-    layer.add(node);
+    target.add(node);
+    if (wrap) layer.add(wrap);
   }
   layer.draw();
 }

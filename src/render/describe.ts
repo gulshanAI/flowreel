@@ -41,6 +41,11 @@ export interface ItemDesc {
   hitPath?: number[];
   /** Drawn just behind the item in a group with the same transform (its glow, then ping rings), outside its selection and hit area. */
   behind?: NodeDesc[];
+  /**
+   * Draw `behind` and the item as one image with `group.opacity` applied once (a Konva isolated group), so a
+   * see-through item doesn't show its glow copy through itself. Only set while it glows below full opacity.
+   */
+  isolate?: boolean;
 }
 
 export type IconLookup = (
@@ -293,6 +298,8 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
   const children: NodeDesc[] = [];
   const line = shown.length >= 2 ? lineNode(item, link, flatten(shown)) : undefined;
   if (line) children.push(line);
+  const glow = glowNodes(line, item, r, ctx);
+  const opacity = clamp(item.opacity * r.opacity, 0, 1);
   if (link.flow) {
     const radius = dotRadius(item);
     for (const dot of flowDots(path, link.flow, settledTime(item, r), flowSeed(item), radius)) {
@@ -323,12 +330,13 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
       rotation: 0,
       scaleX: r.scale,
       scaleY: r.scale,
-      opacity: clamp(item.opacity * r.opacity, 0, 1),
+      opacity,
     },
     children,
     hitBox: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
     hitPath: path.length >= 2 ? flatten(path) : undefined,
-    behind: glowNodes(line, item, r, ctx),
+    behind: glow,
+    isolate: glow.length > 0 && opacity < 1,
   };
 }
 
@@ -485,5 +493,6 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
   }
   // The glow follows the item's main shape: the first that isn't text (box, pill, meter track, icon), or the text itself.
   const body = children.find((c) => c.kind !== 'Text') ?? children[0];
-  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind: [...glowNodes(body, item, r, ctx), ...rings] };
+  const glow = glowNodes(body, item, r, ctx);
+  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind: [...glow, ...rings], isolate: glow.length > 0 && group.opacity < 1 };
 }

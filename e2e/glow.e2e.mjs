@@ -25,7 +25,7 @@ items:
     time: 0
     in: none
     out: none
-    glow: 2s - 4s
+    glow: [2s - 4s, cap]
     glowColor: "#38bdf8"
     glowStrength: 1.5
   - id: other
@@ -119,6 +119,7 @@ try {
   const otherDuring = brightness(await pixels(400, 950, 680, 1050));
   assert.ok(otherDuring < otherBefore * 0.7, `the spotlight dims the other box (${otherBefore.toFixed(1)} → ${otherDuring.toFixed(1)})`);
   assert.ok(brightness(await pixels(440, 1680, 640, 1720)) > capBefore + 10, 'the caption it follows stays bright');
+  assert.ok(!(await pixels(420, 440, 660, 470)).some(bluish), "a glowing box dimmed by another item's spotlight doesn't fill with its glow colour");
   await page.screenshot({ path: join(outDir, 'glow-spotlight.png') });
 
   // 3. Properties: Add a glow to `other`, lit at the playhead (it starts one fade earlier), then turn on its spotlight;

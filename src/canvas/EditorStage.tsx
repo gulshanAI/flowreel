@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { Arrow, Circle, Group, Layer, Line, Rect, Shape, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
@@ -363,9 +363,11 @@ export function EditorStage() {
                   // Loop timing (when dots arrive) comes from the saved project, so it holds still while an item is dragged.
                   const resolved = frameAt(item, time, timingCtx);
                   if (!resolved.visible) return null;
-                  const { group, children, hitBox, hitPath, behind } = describeItem(item, resolved, ctx);
+                  const { group: look, children, hitBox, hitPath, behind, isolate } = describeItem(item, resolved, ctx);
+                  // A see-through item that glows is drawn with its glow as one image, faded once (so the glow can't show through it).
+                  const group = isolate ? { ...look, opacity: 1 } : look;
                   return (
-                    <Fragment key={item.id}>
+                    <Group key={item.id} opacity={isolate ? look.opacity : 1} isolated={!!isolate}>
                       {behind && behind.length > 0 && (
                         <Group {...group} listening={false}>
                           {behind.map((child, index) => (
@@ -441,7 +443,7 @@ export function EditorStage() {
                           <NodeView key={index} desc={child} />
                         ))}
                       </Group>
-                    </Fragment>
+                    </Group>
                   );
                 })}
               </Group>
