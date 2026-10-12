@@ -330,3 +330,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-clip-fade.out { right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .tl-sound-mark { position: absolute; top: 2px; width: 6px; height: 6px; margin-left: -3px; background: #93c5fd; border-radius: 50%; pointer-events: none; }
 .phone .tl-sound-label .link-btn { padding: 10px 6px; margin-right: -6px; }
+
+.clip-title { display: flex; align-items: center; gap: 8px; font-weight: 600; flex: 1; min-width: 0; }
+.sound-picker { display: flex; align-items: center; gap: 4px; }
+.sound-picker .field { flex: 1; min-width: 0; }
+.sound-moment { display: flex; flex-direction: column; gap: 6px; }
+.hint.warn { margin: 0; font-size: 12px; color: #fbbf24; }

@@ -14,6 +14,8 @@ import { ColorField, NumberField, Section, SelectField, useEditGesture } from '.
 import { CanvasSizeField } from './CanvasSizeField';
 import { IconPicker } from './IconPicker';
 import { BackgroundSection } from './BackgroundSection';
+import { ClipProperties } from './ClipProperties';
+import { SoundSection } from './SoundSection';
 
 const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: 400, label: 'Regular' },
@@ -31,10 +33,13 @@ const ALIGNS: { value: TextProps['align']; label: string }[] = [
 /** On a phone (`phone`), nothing selected also shows the canvas size and length, which its top bar has no room for. */
 export function PropertiesPanel({ phone = false }: { phone?: boolean }) {
   const item = useEditor((s) => s.project.items.find((i) => i.id === s.selectedId) ?? null);
+  const clip = useEditor((s) => s.project.sounds?.find((c) => c.id === s.selectedId) ?? null);
   return (
     <div className="props">
       {item ? (
         <ItemProperties key={item.id} item={item} />
+      ) : clip ? (
+        <ClipProperties key={clip.id} clip={clip} />
       ) : (
         <>
           {phone && <CanvasSection />}
@@ -199,6 +204,8 @@ function ItemProperties({ item }: { item: Item }) {
       {!isLine && <LoopSection item={item} update={update} />}
 
       <GlowSection item={item} update={update} />
+
+      <SoundSection item={item} update={update} />
 
       <Section title="Timing">
         <div className="grid2">
