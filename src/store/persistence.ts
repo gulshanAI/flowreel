@@ -61,6 +61,19 @@ const isLoop = (value: unknown) =>
   (value.on === 'rhythm' || value.on === 'arrivals') &&
   isString(value.color);
 
+const isGlowWindow = (value: unknown) =>
+  isObject(value) && (isString(value.item) || (isNumber(value.from) && (value.to === null || isNumber(value.to))));
+
+const isGlow = (value: unknown) =>
+  isObject(value) &&
+  Array.isArray(value.windows) &&
+  value.windows.length > 0 &&
+  value.windows.every(isGlowWindow) &&
+  isString(value.color) &&
+  isNumber(value.strength) &&
+  typeof value.breathe === 'boolean' &&
+  typeof value.focus === 'boolean';
+
 const isPattern = (value: unknown) =>
   isObject(value) &&
   PATTERN_TYPES.includes(value.type as never) &&
@@ -117,7 +130,8 @@ function isItemLike(value: unknown): boolean {
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
     (value.type !== 'meter' || isMeter(value.meter)) &&
-    (value.loop === undefined || isLoop(value.loop))
+    (value.loop === undefined || isLoop(value.loop)) &&
+    (value.glow === undefined || isGlow(value.glow))
   );
 }
 

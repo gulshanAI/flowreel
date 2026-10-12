@@ -4,6 +4,7 @@ import { defaultProject } from '../model/defaults';
 import { resolveItem, REST } from '../engine/resolveItem';
 import { sceneToProject } from '../scene';
 import { newLoop } from '../engine/loop';
+import { newGlow } from '../engine/glow';
 import { newPattern } from '../model/pattern';
 
 const fresh = () => createEditorStore(defaultProject());
@@ -420,5 +421,26 @@ describe('loops', () => {
     store.getState().updateItem(server.id, { loop: { ...server.loop!, duration: 0.375, start: { delay: 0.125 }, strength: 1.234 } });
     expect(items(store)[0].loop).toMatchObject({ duration: 0.38, start: { delay: 0.13 }, strength: 1.23 });
     expect(store.getState().sceneText).toContain('# keep me');
+  });
+});
+
+describe('glows', () => {
+  it('removing an item drops the glow windows that followed it, and the glow when none are left', () => {
+    const store = fresh();
+    const caption = store.getState().addItem('text');
+    const a = store.getState().addItem('rect');
+    const b = store.getState().addItem('rect');
+    store.getState().updateItem(a, { glow: newGlow([{ item: caption }, { from: 1, to: 2 }]) });
+    store.getState().updateItem(b, { glow: newGlow([{ item: caption }]) });
+    store.getState().removeItem(caption);
+    expect(items(store).find((item) => item.id === a)!.glow!.windows).toEqual([{ from: 1, to: 2 }]);
+    expect(items(store).find((item) => item.id === b)!.glow).toBeUndefined();
+  });
+
+  it('rounds glow times and strength, and keeps windows forward', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    store.getState().updateItem(a, { glow: { ...newGlow([{ from: 1.234, to: 1 }]), strength: 1.555 } });
+    expect(items(store)[0].glow).toMatchObject({ windows: [{ from: 1.23, to: 1.33 }], strength: 1.56 });
   });
 });

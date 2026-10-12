@@ -4,6 +4,7 @@ import type { Item, ItemType, Link, LinkEnd, Point, Project, Side } from '../mod
 import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
 import { phaseDurations } from '../engine/resolveItem';
+import { normalizeGlow } from '../engine/glow';
 import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
@@ -68,8 +69,22 @@ function normalizeItem(item: Item, duration: number): Item {
         start: { ...item.loop.start, delay: round2(item.loop.start.delay) },
       },
     }),
+    ...(item.glow && { glow: normalizeGlow(item.glow) }),
   };
   return next.type === 'text' ? fitTextBox(next) : next;
+}
+
+/** Loops that started with a removed item start on their own; glow windows that followed one go, and the glow with them when none are left. */
+function forgetRemoved(item: Item, removed: ReadonlySet<string>): Item {
+  let next = item;
+  if (item.loop?.start.item !== undefined && removed.has(item.loop.start.item)) {
+    next = { ...next, loop: { ...item.loop, start: { delay: item.loop.start.delay } } };
+  }
+  if (item.glow?.windows.some((w) => 'item' in w && removed.has(w.item))) {
+    const windows = item.glow.windows.filter((w) => !('item' in w && removed.has(w.item)));
+    next = { ...next, glow: windows.length ? { ...item.glow, windows } : undefined };
+  }
+  return next;
 }
 
 /** Space kept between a source and the box dropped next to it, so the arrow between them shows. */
@@ -170,16 +185,9 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
 
           removeItem: (id) => {
             const { project, selectedId } = get();
-            // Lines and arrows connected to the removed item go with it.
-            // Lines attached to it go too, and loops that started with any of them start on their own instead.
+            // Lines and arrows connected to the removed item go with it; loops and glows that referred to any of them let go.
             const removed = new Set(project.items.filter((item) => item.id === id || linksTo(item, id)).map((item) => item.id));
-            const items = project.items
-              .filter((item) => !removed.has(item.id))
-              .map((item) =>
-                item.loop?.start.item !== undefined && removed.has(item.loop.start.item)
-                  ? { ...item, loop: { ...item.loop, start: { delay: item.loop.start.delay } } }
-                  : item,
-              );
+            const items = project.items.filter((item) => !removed.has(item.id)).map((item) => forgetRemoved(item, removed));
             commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
           },
 

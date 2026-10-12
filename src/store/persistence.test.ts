@@ -3,6 +3,7 @@ import { loadProject, loadSceneText, saveProject, saveSceneText, STORAGE_KEY } f
 import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newLoop } from '../engine/loop';
+import { newGlow } from '../engine/glow';
 import { newPattern, withMotion } from '../model/pattern';
 
 const memoryStorage = () => {
@@ -131,6 +132,19 @@ describe('persistence', () => {
     saveProject(project, storage);
     expect(loadProject(storage)).toEqual(project);
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, items: [{ ...box, loop: { type: 'wobble' } }] }));
+    expect(loadProject(storage)).toBeNull();
+  });
+
+  it('round-trips glows and rejects a broken one', () => {
+    const storage = memoryStorage();
+    const box = createItem('rect', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] });
+    const glow = { ...newGlow([{ from: 1, to: null }, { item: 'x' }]), focus: true };
+    const project = { ...defaultProject(), items: [{ ...box, glow }] };
+    saveProject(project, storage);
+    expect(loadProject(storage)).toEqual(project);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, items: [{ ...box, glow: { ...glow, windows: [] } }] }));
+    expect(loadProject(storage)).toBeNull();
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, items: [{ ...box, glow: { ...glow, windows: [{ from: 'soon' }] } }] }));
     expect(loadProject(storage)).toBeNull();
   });
 
