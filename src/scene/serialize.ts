@@ -1,5 +1,5 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
-import type { Anim, Item, ItemType, Link, LinkEnd, Point, Project } from '../model/types';
+import type { Anim, GlowWindow, Item, ItemType, Link, LinkEnd, Point, Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
@@ -124,6 +124,25 @@ export function loopValues(item: Item): Record<string, unknown> {
   return value;
 }
 
+const windowText = (w: GlowWindow): string =>
+  'item' in w ? w.item : w.to === null ? secondsText(w.from) : `${secondsText(w.from)} - ${secondsText(w.to)}`;
+
+/** A glow's keys: its windows (true for the whole time on screen), and its look only where it isn't the default. */
+export function glowValues(item: Item): Record<string, unknown> {
+  const glow = item.glow;
+  if (!glow) return {};
+  const [first] = glow.windows;
+  const whole = glow.windows.length === 1 && !('item' in first) && first.from === 0 && first.to === null;
+  const value: Record<string, unknown> = {
+    glow: whole ? true : glow.windows.length === 1 ? windowText(first) : glow.windows.map(windowText),
+  };
+  if (glow.color !== PALETTE.accent) value.glowColor = colorValue(glow.color);
+  if (glow.strength !== 1) value.glowStrength = round2(glow.strength);
+  if (glow.breathe) value.breathe = true;
+  if (glow.focus) value.focus = true;
+  return value;
+}
+
 /** Look keys of a line or arrow, only where they differ from the defaults. */
 function linkValues(item: Item, link: Link): Record<string, unknown> {
   const value: Record<string, unknown> = {};
@@ -158,7 +177,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item));
+  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item), glowValues(item));
   value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);

@@ -4,6 +4,7 @@ import { sceneToProject } from './index';
 import { sameProject } from './compare';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { newLoop } from '../engine/loop';
+import { newGlow } from '../engine/glow';
 import { defaultProject } from '../model/defaults';
 import { newPattern, PATTERN_MOTIONS, PATTERN_TYPES, withMotion } from '../model/pattern';
 import { parse } from 'yaml';
@@ -43,6 +44,9 @@ function richProject(): Project {
   add('circle', { loop: { ...newLoop('ping'), on: 'arrivals', color: '#38bdf8' } });
   add('meter', { meter: { level: { steps: [[1, 20], [3, 80]] }, warn: true, percent: false, color: '#38bdf8' }, text: meterLabel('RAM', 32) });
   add('arrow', { link: { from: { item: box.id }, to: { point: [900, 1500] }, route: 'elbow', dash: false, heads: 'end', flow: { dots: 12, speed: 500, color: '#22c55e' } } });
+  add('rect', { glow: { ...newGlow([{ item: 'text1' }, { from: 2, to: 3.5 }]), color: '#38bdf8', strength: 1.5, breathe: true, focus: true } });
+  add('icon', { glow: newGlow([{ from: 0, to: null }]) }, 'server');
+  add('arrow', { link: { from: { item: box.id }, to: { item: db.id }, route: 'elbow', dash: false, heads: 'end' }, glow: newGlow([{ from: 4, to: null }]) });
   return project;
 }
 
@@ -52,6 +56,17 @@ describe('serializeProject', () => {
     const back = sceneToProject(serializeProject(project), measure);
     expect(back.problems).toEqual([]);
     expect(sameProject(back.project!, project)).toBe(true);
+  });
+
+  it('writes glows compactly', () => {
+    const text = serializeProject(richProject());
+    expect(text).toContain('glow: [text1, 2s - 3.5s]');
+    expect(text).toContain('glowColor: "#38bdf8"');
+    expect(text).toContain('glowStrength: 1.5');
+    expect(text).toContain('breathe: true');
+    expect(text).toContain('focus: true');
+    expect(text).toContain('glow: true');
+    expect(text).toContain('glow: 4s');
   });
 
   it('writes compact, readable code', () => {

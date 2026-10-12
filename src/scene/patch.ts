@@ -6,12 +6,12 @@ import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { GLOW_KEYS, LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readScene } from './read';
 import { assignIds, resolveScene } from './resolve';
-import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameItem, sameLoop, samePattern } from './compare';
+import { near, sameAnim, sameCanvas, sameEnd, sameFlow, sameGlow, sameItem, sameLoop, samePattern } from './compare';
 import { ID_PATTERN } from '../model/ids';
 import {
   animText,
@@ -19,6 +19,7 @@ import {
   centerOf,
   colorValue,
   flowLeafArrays,
+  glowValues,
   linkValue,
   loopValues,
   pillValue,
@@ -149,6 +150,15 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
     const start = node.get('start');
     const ref = typeof start === 'string' ? start.trim().split(/\s+/)[0] : '';
     if (ref && ID_PATTERN.test(ref) && !keep.has(ref)) node.delete('start');
+    // Glow windows that followed a removed item go; with none left, so does the glow.
+    const glow = node.get('glow', true);
+    const gone = (value: unknown) => typeof value === 'string' && ID_PATTERN.test(value.trim()) && !keep.has(value.trim());
+    if (isScalar(glow) && gone(glow.value)) GLOW_KEYS.forEach((key) => node.delete(key));
+    else if (isSeq(glow)) {
+      glow.items = glow.items.filter((w) => !(isScalar(w) && gone(w.value)));
+      if (!glow.items.length) GLOW_KEYS.forEach((key) => node.delete(key));
+      else if (glow.items.length === 1) node.set('glow', glow.items[0]);
+    }
   });
   return true;
 }
@@ -215,6 +225,15 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
     const before = loopValues(have);
     const after = loopValues(want);
     for (const key of LOOP_KEYS) {
+      if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+      if (after[key] === undefined) remove([key]);
+      else set(key, after[key]);
+    }
+  }
+  if (!sameGlow(have.glow, want.glow)) {
+    const before = glowValues(have);
+    const after = glowValues(want);
+    for (const key of GLOW_KEYS) {
       if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
       if (after[key] === undefined) remove([key]);
       else set(key, after[key]);

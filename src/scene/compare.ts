@@ -1,4 +1,4 @@
-import type { Anim, Flow, Item, Link, LinkEnd, Loop, Meter, Pattern, Project, TextProps } from '../model/types';
+import type { Anim, Flow, Glow, GlowWindow, Item, Link, LinkEnd, Loop, Meter, Pattern, Project, TextProps } from '../model/types';
 import { sameLevel } from '../model/meter';
 import { patternFields } from './patternFields';
 
@@ -48,6 +48,23 @@ export function sameLoop(a?: Loop, b?: Loop): boolean {
   );
 }
 
+const sameWindow = (a: GlowWindow, b: GlowWindow): boolean =>
+  'item' in a
+    ? 'item' in b && a.item === b.item
+    : !('item' in b) && near(a.from, b.from, 0.005) && (a.to === null ? b.to === null : b.to !== null && near(a.to, b.to, 0.005));
+
+export function sameGlow(a?: Glow, b?: Glow): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a.windows.length === b.windows.length &&
+    a.windows.every((w, i) => sameWindow(w, b.windows[i])) &&
+    a.color === b.color &&
+    near(a.strength, b.strength, 0.005) &&
+    a.breathe === b.breathe &&
+    a.focus === b.focus
+  );
+}
+
 export function sameMeter(a?: Meter, b?: Meter): boolean {
   if (!a || !b) return !a && !b;
   return sameLevel(a.level, b.level) && a.warn === b.warn && a.percent === b.percent && a.color === b.color;
@@ -91,6 +108,7 @@ export function sameItem(a: Item, b: Item): boolean {
     a.icon?.name === b.icon?.name &&
     sameMeter(a.meter, b.meter) &&
     sameLoop(a.loop, b.loop) &&
+    sameGlow(a.glow, b.glow) &&
     near(a.start, b.start, 0.005) &&
     near(a.end, b.end, 0.005) &&
     sameAnim(a.animIn, b.animIn) &&

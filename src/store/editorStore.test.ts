@@ -437,6 +437,14 @@ describe('glows', () => {
     expect(items(store).find((item) => item.id === b)!.glow).toBeUndefined();
   });
 
+  it('writes glow edits into the scene code, keeping its comments', () => {
+    const store = fresh();
+    store.getState().applySceneText('# keep me\nitems:\n  - id: s\n    box: s\n    glow: 1s - 3s\n');
+    store.getState().updateItem('s', { glow: { ...items(store)[0].glow!, windows: [{ from: 1.234, to: 1 }] } });
+    expect(store.getState().sceneText).toContain('# keep me');
+    expect(store.getState().sceneText).toContain('glow: 1.23s - 1.33s');
+  });
+
   it('rounds glow times and strength, and keeps windows forward', () => {
     const store = fresh();
     const a = store.getState().addItem('rect');

@@ -6,6 +6,7 @@ import { sameProject } from './compare';
 import { createItem, linkLabel } from '../model/createItem';
 import { moveLink } from '../model/links';
 import { newLoop } from '../engine/loop';
+import { newGlow } from '../engine/glow';
 import { newPattern, withMotion } from '../model/pattern';
 import { fitTextBox } from '../model/textFit';
 import type { Item, Project } from '../model/types';
@@ -225,6 +226,29 @@ describe('patchScene', () => {
     const out = patched(removed, text);
     expect(out).toContain('start: 0.5s');
     expect(out).toContain('id: s # server');
+  });
+
+  it('writes glow changes, keeps comments and removes defaults', () => {
+    const on = patched(edit(load(SCENE), 'users', (item) => ({ ...item, glow: { ...newGlow([{ from: 1, to: 2 }]), focus: true } })));
+    expect(on).toContain('glow: 1s - 2s');
+    expect(on).toContain('focus: true');
+    expect(on).toContain('# main store');
+    const more = patched(edit(load(on), 'users', (item) => ({ ...item, glow: { ...item.glow!, windows: [...item.glow!.windows, { item: 'title' }], focus: false } })), on);
+    expect(more).toContain('glow: [1s - 2s, title]');
+    expect(more).not.toContain('focus');
+    const off = patched(edit(load(more), 'users', (item) => ({ ...item, glow: undefined })), more);
+    expect(off).not.toMatch(/glow/);
+  });
+
+  it('drops glow windows that followed a removed item, keeping comments', () => {
+    const text = 'items:\n  - id: cap\n    text: step\n  - id: s # server\n    box: s\n    glow: [cap, 1s - 2s]\n    focus: true\n  - id: t\n    box: t\n    glow: cap\n    glowColor: "#38bdf8"\n';
+    const project = load(text);
+    const [, s, t] = project.items;
+    const removed = { ...project, items: [{ ...s, glow: { ...s.glow!, windows: [{ from: 1, to: 2 }] } }, { ...t, glow: undefined }] };
+    const out = patched(removed, text);
+    expect(out).toContain('glow: 1s - 2s');
+    expect(out).toContain('id: s # server');
+    expect(out).not.toContain('glowColor');
   });
 
   it('moves free ends', () => {
