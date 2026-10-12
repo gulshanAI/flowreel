@@ -98,6 +98,21 @@ export interface Loop {
   color: string;
 }
 
+/** When a glow is on: between two video times (to: null = until the item leaves), or while another item is on screen. */
+export type GlowWindow = { from: number; to: number | null } | { item: string };
+
+/** A highlight: a soft halo in `color` during its windows, optionally breathing, optionally dimming everything else. */
+export interface Glow {
+  windows: GlowWindow[];
+  color: string;
+  /** How far the halo spreads (1 = default). */
+  strength: number;
+  /** Slowly brightens and dims. */
+  breathe: boolean;
+  /** Spotlight: everything else dims while it glows. */
+  focus: boolean;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -118,6 +133,8 @@ export interface Item {
   meter?: Meter;
   /** Placed items only. */
   loop?: Loop;
+  /** Any item: a highlight during chosen moments. */
+  glow?: Glow;
   /** Lines and arrows: their ends and look (their box fields are unused). */
   link?: Link;
   start: number;
