@@ -27,6 +27,8 @@ interface FilesState {
 }
 
 let opening: Promise<void> | null = null;
+/** Persistent storage is requested at most once per session (Firefox prompts each time). */
+let asked = false;
 
 export const useFiles = create<FilesState>()((set, get) => ({
   files: [],
@@ -36,15 +38,26 @@ export const useFiles = create<FilesState>()((set, get) => ({
   // Opens IndexedDB once; adding and removing wait for it, so nothing lands in the memory store and is lost.
   init: () =>
     (opening ??= (async () => {
-      const { backend, fallback } = await openFileBackend();
-      store = createFileStore(backend, analyze);
-      set({ files: await store.list(), ready: true, fallback });
+      try {
+        const { backend, fallback } = await openFileBackend();
+        const opened = createFileStore(backend, analyze);
+        const files = await opened.list();
+        store = opened;
+        set({ files, ready: true, fallback });
+      } catch {
+        // The database opened but can't be read: keep this session's files in memory.
+        store = createFileStore(memoryBackend(), analyze);
+        set({ files: [], ready: true, fallback: true });
+      }
     })()),
   add: async (blob, preferredName) => {
     await get().init();
     const name = await store.add(blob, fileNameFor(preferredName, blob.type));
     set({ files: await store.list() });
-    void keepFiles().then((kept) => set({ mayClear: !kept }));
+    if (!get().fallback && !asked) {
+      asked = true;
+      void keepFiles().then((kept) => set({ mayClear: !kept }));
+    }
     return name;
   },
   remove: async (name) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_FILE_BYTES } from '../model/sound';
-import { createFileStore, memoryBackend, openFileBackend, type Analyze } from './store';
+import { createFileStore, type FileBackend, memoryBackend, openFileBackend, type Analyze } from './store';
 
 const analyze = (duration: number): Analyze => async () => ({ duration, peaks: [0.5, 0.25] });
 const audio = (text: string) => new Blob([text], { type: 'audio/webm' });
@@ -50,5 +50,25 @@ describe('the file store', () => {
     const store = createFileStore(backend, analyze(1));
     await store.add(audio('abc'), 'take.webm');
     expect((await store.list()).map((file) => file.name)).toEqual(['take.webm']);
+  });
+
+  it('keeps both files when two adds with the same name run at once', async () => {
+    const store = createFileStore(memoryBackend(), analyze(1));
+    const names = await Promise.all([store.add(audio('abc'), 'take.webm'), store.add(audio('xyz!'), 'take.webm')]);
+    expect(names).toEqual(['take.webm', 'take-2.webm']);
+    expect((await store.list()).map((file) => file.name).sort()).toEqual(['take-2.webm', 'take.webm']);
+  });
+
+  it('says so when the device is out of space, and stores nothing', async () => {
+    const inner = memoryBackend();
+    const full: FileBackend = {
+      ...inner,
+      put: async () => {
+        throw { name: 'QuotaExceededError' };
+      },
+    };
+    const store = createFileStore(full, analyze(1));
+    await expect(store.add(audio('abc'), 'take.webm')).rejects.toThrow("There isn't enough space on this device for take.webm; remove some files from My sounds or save a project file.");
+    expect(await store.list()).toEqual([]);
   });
 });

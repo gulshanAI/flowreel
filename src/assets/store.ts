@@ -71,22 +71,29 @@ const done = <T>(request: IDBRequest<T>): Promise<T> =>
     request.onerror = () => reject(request.error);
   });
 
+/** Runs a write and resolves only when its transaction has committed (quota failures surface there, not on the request). */
+const committed = (db: IDBDatabase, write: (store: IDBObjectStore) => void): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const tx = db.transaction(FILES, 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('The write was aborted'));
+    tx.onerror = () => reject(tx.error ?? new Error('The write failed'));
+    write(tx.objectStore(FILES));
+  });
+
 /** The browser's IndexedDB: database "flowreel", store "files" keyed by name. Throws when the browser blocks it. */
 export async function idbBackend(): Promise<FileBackend> {
   if (typeof indexedDB === 'undefined') throw new Error('IndexedDB is not available');
   const opening = indexedDB.open(DATABASE, 1);
   opening.onupgradeneeded = () => opening.result.createObjectStore(FILES, { keyPath: 'name' });
   const db = await done(opening);
+  db.onversionchange = () => db.close();
   const store = (mode: IDBTransactionMode) => db.transaction(FILES, mode).objectStore(FILES);
   return {
     list: async () => ((await done(store('readonly').getAll())) as FileRecord[]).map(meta),
     get: async (name) => (await done(store('readonly').get(name))) as FileRecord | undefined,
-    put: async (record) => {
-      await done(store('readwrite').put(record));
-    },
-    remove: async (name) => {
-      await done(store('readwrite').delete(name));
-    },
+    put: (record) => committed(db, (files) => void files.put(record)),
+    remove: (name) => committed(db, (files) => void files.delete(name)),
   };
 }
 
@@ -109,24 +116,38 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
 }
 
 export function createFileStore(backend: FileBackend, analyze: Analyze): FileStore {
+  // Name picking and writing happen one add (or remove) at a time, so simultaneous adds never pick the same name.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = queue.then(task, task);
+    queue = run.catch(() => undefined);
+    return run;
+  };
   return {
     list: () => backend.list(),
     get: (name) => backend.get(name),
-    async add(blob, preferred) {
-      if (blob.size > MAX_FILE_BYTES) throw new FileProblem(`${preferred} is larger than 50 MB`);
-      const existing = await backend.get(preferred);
-      if (existing && (await sameBytes(existing.blob, blob))) return preferred;
-      let info: { duration: number; peaks: number[] };
-      try {
-        info = await analyze(blob);
-      } catch {
-        throw new FileProblem(`Flowreel can't play ${preferred}; try an MP3, WAV or M4A file`);
-      }
-      if (info.duration > MAX_FILE_SECONDS) throw new FileProblem(`${preferred} is longer than 10 minutes`);
-      const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
-      await backend.put({ name, mime: blob.type, size: blob.size, duration: info.duration, peaks: info.peaks, added: Date.now(), blob });
-      return name;
-    },
-    remove: (name) => backend.remove(name),
+    add: (blob, preferred) =>
+      serial(async () => {
+        if (blob.size > MAX_FILE_BYTES) throw new FileProblem(`${preferred} is larger than 50 MB`);
+        const existing = await backend.get(preferred);
+        if (existing && (await sameBytes(existing.blob, blob))) return preferred;
+        let info: { duration: number; peaks: number[] };
+        try {
+          info = await analyze(blob);
+        } catch {
+          throw new FileProblem(`Flowreel can't play ${preferred}; try an MP3, WAV or M4A file`);
+        }
+        if (info.duration > MAX_FILE_SECONDS) throw new FileProblem(`${preferred} is longer than 10 minutes`);
+        const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
+        try {
+          await backend.put({ name, mime: blob.type, size: blob.size, duration: info.duration, peaks: info.peaks, added: Date.now(), blob });
+        } catch (error) {
+          if ((error as { name?: string } | null)?.name === 'QuotaExceededError')
+            throw new FileProblem(`There isn't enough space on this device for ${preferred}; remove some files from My sounds or save a project file.`);
+          throw error;
+        }
+        return name;
+      }),
+    remove: (name) => serial(() => backend.remove(name)),
   };
 }
