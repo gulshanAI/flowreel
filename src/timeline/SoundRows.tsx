@@ -1,7 +1,8 @@
-import type { DragEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { memo, type DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { SoundClip, SoundKind } from '../model/types';
-import { sourceFromName, sourceName } from '../model/sound';
+import { defaultKindFor, sourceFromName, sourceName } from '../model/sound';
 import { DURATION_MAX } from '../model/defaults';
+import { builtinSound } from '../audio/builtins';
 import { planSources } from '../audio/buffers';
 import { useFiles } from '../assets/files';
 import { beginGesture, endGesture } from '../store/editorStore';
@@ -42,8 +43,9 @@ export function SoundLabels() {
           <span>{lane.label}</span>
           {lane.kind === 'voice' && over && (
             end <= DURATION_MAX ? (
-              <button type="button" className="link-btn" title="The voice runs past the end of the video" onClick={() => updateProject({ duration: Math.ceil(end * 10) / 10 })}>
-                Lengthen video to fit
+              <button type="button" className="link-btn" title="Lengthen video to fit: the voice runs past the end" onClick={() => updateProject({ duration: Math.min(DURATION_MAX, Math.ceil(end * 10) / 10) })}>
+                <span className="fit-long">Lengthen video to fit</span>
+                <span className="fit-short">Fit</span>
               </button>
             ) : (
               <span className="muted" title={`The voice ends at ${end}s, past the 120 s limit`}>past 120 s</span>
@@ -56,7 +58,7 @@ export function SoundLabels() {
 }
 
 /** The sound rows' tracks, under the item rows. `timeAt` turns a pointer x into video time. */
-export function SoundTracks({ pps, timeAt }: { pps: number; timeAt: (clientX: number) => number }) {
+export const SoundTracks = memo(function SoundTracks({ pps, timeAt, onScrub }: { pps: number; timeAt: (clientX: number) => number; onScrub: (event: ReactPointerEvent<HTMLElement>) => void }) {
   const project = useEditor((s) => s.project);
   const selectedId = useEditor((s) => s.selectedId);
   const files = useFiles((s) => s.files);
@@ -71,7 +73,9 @@ export function SoundTracks({ pps, timeAt }: { pps: number; timeAt: (clientX: nu
       const name = readSoundDrag(event.dataTransfer);
       if (!name) return;
       event.preventDefault();
-      addClip(kind ?? 'effect', sourceFromName(name), timeAt(event.clientX));
+      const source = sourceFromName(name);
+      const info = 'file' in source ? { duration: sources.durationOf(source, 0) } : { category: builtinSound(source.builtin)?.category };
+      addClip(kind ?? defaultKindFor(source, info), source, timeAt(event.clientX));
     },
   });
 
@@ -92,7 +96,7 @@ export function SoundTracks({ pps, timeAt }: { pps: number; timeAt: (clientX: nu
 
   if (!project.sounds?.length) {
     return (
-      <div className="tl-row tl-sound-row" {...drop(null)}>
+      <div className="tl-row tl-sound-row" onPointerDown={onScrub} {...drop(null)}>
         <span className="tl-sound-hint">Add sounds from the library, or drop one here</span>
       </div>
     );
@@ -100,7 +104,7 @@ export function SoundTracks({ pps, timeAt }: { pps: number; timeAt: (clientX: nu
   return (
     <>
       {LANES.map((lane) => (
-        <div key={lane.kind} className={`tl-row tl-sound-row ${lane.kind}`} {...drop(lane.kind)}>
+        <div key={lane.kind} className={`tl-row tl-sound-row ${lane.kind}`} onPointerDown={onScrub} {...drop(lane.kind)}>
           {project.sounds!
             .filter((clip) => clip.kind === lane.kind)
             .map((clip) => {
@@ -130,4 +134,4 @@ export function SoundTracks({ pps, timeAt }: { pps: number; timeAt: (clientX: nu
       ))}
     </>
   );
-}
+});

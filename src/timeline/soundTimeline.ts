@@ -20,7 +20,12 @@ export type ClipDragMode = 'move' | 'start' | 'end';
 /** A clip after its bar is dragged `delta` seconds: moved, trimmed at its start (`at` and `trim` together) or at its end (`length`). */
 export function dragClip(clip: SoundClip, mode: ClipDragMode, delta: number, sourceDuration: number | undefined, videoEnd: number): Partial<SoundClip> {
   const length = shownLength(clip, sourceDuration, videoEnd);
-  if (mode === 'move') return { at: round2(clamp(clip.at + delta, 0, videoEnd - MIN_CLIP_LENGTH)) };
+  if (mode === 'move') {
+    // The whole bar stays inside the video; a bar that fills to the end (looping music) only keeps a sliver.
+    const whole = sourceDuration === undefined ? length : shownLength(clip, sourceDuration, Infinity);
+    const most = Number.isFinite(whole) ? videoEnd - whole : videoEnd - MIN_CLIP_LENGTH;
+    return { at: round2(clamp(clip.at + delta, 0, Math.max(0, most))) };
+  }
   if (mode === 'start') {
     const d = clamp(delta, -Math.min(clip.trim, clip.at), length - MIN_CLIP_LENGTH);
     return { at: round2(clip.at + d), trim: round2(clip.trim + d), length: round2(length - d) };

@@ -312,7 +312,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sounds .muted { color: var(--muted); font-size: 12px; flex: none; }
 .library > .sounds { flex: 1; }
 
-.tl-sound-label { gap: 6px; }
+.tl-sound-label { gap: 6px; cursor: default; }
+.tl-sound-label .fit-short { display: none; }
+.phone .tl-sound-label .fit-long { display: none; }
+.phone .tl-sound-label .fit-short { display: inline; }
 .tl-sound-label .link-btn { margin-left: auto; font-size: 11px; }
 .tl-sound-row { background: rgba(255, 255, 255, 0.015); }
 .tl-sound-hint { position: absolute; top: 7px; left: 10px; font-size: 11px; color: var(--faint); pointer-events: none; }
@@ -326,3 +329,4 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-clip-fade.in { left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
 .tl-clip-fade.out { right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .tl-sound-mark { position: absolute; top: 2px; width: 6px; height: 6px; margin-left: -3px; background: #93c5fd; border-radius: 50%; pointer-events: none; }
+.phone .tl-sound-label .link-btn { padding: 10px 6px; margin-right: -6px; }

@@ -19,7 +19,14 @@ describe('clip bars', () => {
   it('move inside the video', () => {
     expect(dragClip(effect(), 'move', 1.234, 0.6, 10)).toEqual({ at: 3.23 });
     expect(dragClip(effect(), 'move', -5, 0.6, 10)).toEqual({ at: 0 });
-    expect(dragClip(effect(), 'move', 20, 0.6, 10)).toEqual({ at: 9.95 });
+    expect(dragClip(effect(), 'move', 20, 0.6, 10)).toEqual({ at: 9.4 });
+  });
+
+  it('keep the whole bar inside the video when moved, and let a bar that fills to the end move both ways', () => {
+    expect(dragClip(music({ length: 5 }), 'move', 20, 4, 10)).toEqual({ at: 5 });
+    expect(dragClip(music(), 'move', 3, 4, 10)).toEqual({ at: 3 });
+    expect(dragClip(music(), 'move', 20, 4, 10)).toEqual({ at: 9.95 });
+    expect(dragClip(music({ at: 6 }), 'move', -2, 4, 10)).toEqual({ at: 4 });
   });
 
   it('trim at the start by moving `at` and `trim` together, never before the source starts', () => {

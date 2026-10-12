@@ -1,4 +1,4 @@
-import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Item } from '../model/types';
 import { MIN_ITEM_LENGTH } from '../model/defaults';
 import { clamp } from '../model/math';
@@ -16,6 +16,7 @@ import { SoundLabels, SoundTracks } from './SoundRows';
 import { soundMarks } from './soundTimeline';
 import { drawContext } from '../render/describe';
 
+const NO_MARKS: number[] = [];
 type BarMode = 'move' | 'start' | 'end';
 /** Finger movement, in pixels, still counted as a tap on a timeline row. */
 const ROW_TAP_SLOP = 6;
@@ -37,22 +38,30 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     return (id: string) => spans.get(id);
   }, [project.items]);
 
-  const timing = useMemo(() => drawContext(project, () => undefined), [project]);
+  const marksOf = useMemo(() => {
+    const timing = drawContext(project, () => undefined);
+    const marks = new Map(project.items.filter((item) => item.sounds).map((item) => [item.id, soundMarks(item, timing)]));
+    return (id: string) => marks.get(id) ?? NO_MARKS;
+  }, [project]);
 
-  const timeAt = (clientX: number) => {
-    const rect = tracksRef.current!.getBoundingClientRect();
-    return clamp((clientX - rect.left) / pps, 0, project.duration);
-  };
+  const duration = project.duration;
+  const timeAt = useCallback(
+    (clientX: number) => {
+      const rect = tracksRef.current!.getBoundingClientRect();
+      return clamp((clientX - rect.left) / pps, 0, duration);
+    },
+    [pps, duration],
+  );
 
-  const startScrub = (event: ReactPointerEvent<HTMLElement>) => {
+  const startScrub = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (pps <= 0) return;
     setPlaying(false);
     setTime(timeAt(event.clientX));
     trackPointer(event, (move) => setTime(timeAt(move.clientX)));
-  };
+  }, [pps, timeAt, setPlaying, setTime]);
 
   /** Rows by touch: a vertical swipe scrolls the list, so the playhead only follows a sideways swipe, or jumps on a tap. */
-  const startRowScrub = (event: ReactPointerEvent<HTMLElement>) => {
+  const startRowScrub = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     if (event.pointerType !== 'touch') {
       startScrub(event);
       return;
@@ -80,7 +89,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
         setTime(timeAt(startX));
       },
     );
-  };
+  }, [pps, timeAt, startScrub, setPlaying, setTime]);
 
   const startBarDrag = (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => {
     event.stopPropagation();
@@ -148,11 +157,11 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={item.sounds ? soundMarks(item, timing) : []} onPointerDown={startBarDrag} />
+              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
-          {pps > 0 && <SoundTracks pps={pps} timeAt={timeAt} />}
+          {pps > 0 && <SoundTracks pps={pps} timeAt={timeAt} onScrub={startRowScrub} />}
           {pps > 0 && <div className="tl-playhead" style={{ left: time * pps }} />}
         </div>
       </div>
