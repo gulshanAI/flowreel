@@ -1,0 +1,8 @@
+[
+  { "name": "whoosh", "category": "whoosh", "description": "Air rushing past: something flies in", "duration": 0.6, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
+  { "name": "swoosh", "category": "whoosh", "description": "A quick, bright swipe", "duration": 0.35, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
+  { "name": "riser", "category": "riser", "description": "Tension building for 2 s before a reveal", "duration": 2, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
+  { "name": "riser-long", "category": "riser", "description": "A 4 s build-up", "duration": 4, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
+  { "name": "ding", "category": "notify", "description": "A single clear bell", "duration": 1.2, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" },
+  { "name": "chime", "category": "success", "description": "Two rising bell notes: done, correct", "duration": 1.6, "generated": true, "source": "Flowreel (src/audio/synth.ts)", "author": "Flowreel", "license": "generated" }
+]
