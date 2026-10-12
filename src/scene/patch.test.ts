@@ -240,6 +240,14 @@ describe('patchScene', () => {
     expect(off).not.toMatch(/glow/);
   });
 
+  it('removes every glow and loop key when they go, even defaults written out, keeping comments', () => {
+    const text = '# my scene\nitems:\n  - id: a # the api\n    box: a\n    glow: 1s - 2s\n    breathe: false\n    glowStrength: 1\n    loop: pulse\n    on: rhythm\n';
+    const out = patched(edit(load(text), 'a', (item) => ({ ...item, glow: undefined, loop: undefined })), text);
+    expect(out).toContain('# my scene');
+    expect(out).toContain('# the api');
+    expect(out).not.toMatch(/glow|breathe|loop|on:/);
+  });
+
   it('drops glow windows that followed a removed item, keeping comments', () => {
     const text = 'items:\n  - id: cap\n    text: step\n  - id: s # server\n    box: s\n    glow: [cap, 1s - 2s]\n    focus: true\n  - id: t\n    box: t\n    glow: cap\n    glowColor: "#38bdf8"\n';
     const project = load(text);

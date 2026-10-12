@@ -221,24 +221,8 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   patchStyle(set, have, want);
   patchText(set, remove, kind, have, want);
   if (want.type === 'meter') patchMeter(set, remove, have, want);
-  if (!sameLoop(have.loop, want.loop)) {
-    const before = loopValues(have);
-    const after = loopValues(want);
-    for (const key of LOOP_KEYS) {
-      if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-      if (after[key] === undefined) remove([key]);
-      else set(key, after[key]);
-    }
-  }
-  if (!sameGlow(have.glow, want.glow)) {
-    const before = glowValues(have);
-    const after = glowValues(want);
-    for (const key of GLOW_KEYS) {
-      if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-      if (after[key] === undefined) remove([key]);
-      else set(key, after[key]);
-    }
-  }
+  if (!sameLoop(have.loop, want.loop)) patchKeys(set, remove, LOOP_KEYS, loopValues(have), loopValues(want));
+  if (!sameGlow(have.glow, want.glow)) patchKeys(set, remove, GLOW_KEYS, glowValues(have), glowValues(want));
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
   if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);
@@ -246,6 +230,22 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   }
   if (!sameAnim(have.animIn, want.animIn)) set('in', animText(want.animIn));
   if (!sameAnim(have.animOut, want.animOut)) set('out', animText(want.animOut));
+}
+
+/**
+ * Sets or removes a loop's or glow's keys where their written values differ. When it goes altogether, all its keys
+ * go, including defaults written out (like `breathe: false`), which would otherwise be left without their main key.
+ */
+function patchKeys(set: Setter, remove: Remover, keys: readonly string[], before: Record<string, unknown>, after: Record<string, unknown>): void {
+  if (!Object.keys(after).length) {
+    remove(keys);
+    return;
+  }
+  for (const key of keys) {
+    if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+    if (after[key] === undefined) remove([key]);
+    else set(key, after[key]);
+  }
 }
 
 function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
