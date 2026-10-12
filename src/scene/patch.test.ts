@@ -356,11 +356,65 @@ items:
     const next = { ...p, sounds: [{ ...p.sounds![0], kind: 'music' as const, loop: true, duck: true, volume: 0.3, fadeIn: 1, fadeOut: 2 }] };
     const patched = patchScene(text, next);
     expect(patched).not.toContain('voice:');
-    expect(patched).toContain('music: take.webm');
+    expect(patched).toContain('music: take.webm # me');
     expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
   });
 
   it('leaves the text alone when nothing changed', () => {
     expect(patchScene(scene, project())).toBe(scene);
+  });
+});
+
+describe('patching sounds that were written differently', () => {
+  const editClip = (text: string, change: Partial<import('../model/types').SoundClip>) => {
+    const p = sceneToProject(text).project!;
+    const next = { ...p, sounds: p.sounds!.map((clip, i) => (i === 0 ? { ...clip, ...change } : clip)) };
+    return { next, patched: patchScene(text, next) };
+  };
+
+  it('keeps comments when fadeIn and fadeOut were written and fadeOut goes to 0', () => {
+    const text = '# keep\nsounds:\n  - sound: ding\n    fadeIn: 0.5\n    fadeOut: 0.5\nitems: []\n';
+    const { next, patched } = editClip(text, { fadeOut: 0 });
+    expect(patched).toContain('# keep');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('keeps comments when fadeIn 0.5 and fadeOut 0 become a single fade', () => {
+    const text = '# keep\nsounds:\n  - sound: ding\n    fadeIn: 0.5\n    fadeOut: 0\nitems: []\n';
+    const { next, patched } = editClip(text, { fadeOut: 0.5 });
+    expect(patched).toContain('# keep');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('keeps comments when a music fadeOut goes back to its default', () => {
+    const text = '# keep\nsounds:\n  - music: riser-long\n    fadeIn: 1\n    fadeOut: 1\nitems: []\n';
+    const { next, patched } = editClip(text, { fadeOut: 2 });
+    expect(patched).toContain('# keep');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('keeps the other list\'s ids when removing an item frees one (icon vs clip)', () => {
+    const text = '# keep\nsounds:\n  - music: riser-long\nitems:\n  - icon: database\n';
+    const p = sceneToProject(text).project!;
+    const next = { ...p, items: [] };
+    const patched = patchScene(text, next);
+    expect(patched).toContain('# keep');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('keeps an item\'s id when removing a clip frees one', () => {
+    const text = 'sounds:\n  - id: box1\n    sound: ding\nitems:\n  - box: A # keep\n';
+    const p = sceneToProject(text).project!;
+    const next = { ...p, sounds: undefined };
+    const patched = patchScene(text, next);
+    expect(patched).toContain('# keep');
+    expect(sameProject(sceneToProject(patched).project!, next)).toBe(true);
+  });
+
+  it('renames the kind key in place, keeping other comments', () => {
+    const text = 'sounds:\n  - voice: take.webm # me\n    at: 2 # two\nitems: []\n';
+    const { patched } = editClip(text, { kind: 'effect' });
+    expect(patched).toContain('sound: take.webm # me');
+    expect(patched).toContain('at: 2 # two');
   });
 });

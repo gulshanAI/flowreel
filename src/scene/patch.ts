@@ -10,6 +10,7 @@ import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, PATTERN_KEYS, PLACEME
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readScene } from './read';
+import { KIND_KEY } from '../model/sound';
 import { resolveScene, sceneIds } from './resolve';
 import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, samePattern } from './compare';
 import { ID_PATTERN } from '../model/ids';
@@ -32,6 +33,7 @@ import {
   timeText,
 } from './serialize';
 
+const FADE_KEYS = ['fade', 'fadeIn', 'fadeOut'];
 const PLACEMENT_KEYS = [...PLACEMENTS, 'gap'];
 const TIMING_KEYS = ['time', 'after', 'with', 'delay', 'duration'];
 const LABEL_KEYS = ['color', 'fontSize', 'fontWeight', 'align'];
@@ -63,6 +65,12 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
   const current = readScene(doc.toJS());
   if (current.problems.length) return serializeProject(project);
   const ids = sceneIds(current.scene);
+  const sameIds = (have: string[], want: string[]) => have.length === want.length && want.every((id, i) => id === have[i]);
+  if (!sameIds(ids.items, project.items.map((item) => item.id)) || !sameIds(ids.sounds, (project.sounds ?? []).map((clip) => clip.id))) {
+    // Either list changing frees ids the other's id-less entries would take, so pin both before anything moves.
+    pinIds(doc, 'items', ids.items);
+    pinIds(doc, 'sounds', ids.sounds);
+  }
   let touched = restructure(doc, ids.items, project);
   touched = restructureSounds(doc, ids.sounds, project) || touched;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
@@ -96,6 +104,15 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
         const node = soundNodes[i];
         // A clip that changes kind keeps its id (voice1 stays voice1), which its new key wouldn't generate: write it.
         if (got.kind !== want.kind && !node.has('id')) node.items.unshift(doc.createPair('id', want.id));
+        // The kind key is renamed in place, so its position and comment stay.
+        if (got.kind !== want.kind) {
+          const pair = node.items.find((entry) => isScalar(entry.key) && entry.key.value === KIND_KEY[got.kind]);
+          if (pair && isScalar(pair.key)) pair.key.value = KIND_KEY[want.kind];
+        }
+        const written = clipValue(want);
+        // Fades are one group: whichever of fade, fadeIn and fadeOut the code has that the new form lacks goes.
+        for (const key of FADE_KEYS) if (!(key in written)) node.delete(key);
+        for (const key of FADE_KEYS) if (key in written) setValue(doc, node, key, written[key]);
         patchKeys((key, value) => setValue(doc, node, key, value), (keys) => keys.forEach((key) => node.delete(key)), CLIP_KEYS, clipValue(got), clipValue(want));
         changed = true;
       }
@@ -180,6 +197,15 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
     }
   });
   return true;
+}
+
+/** Writes the generated ids of a list's id-less entries into the code. */
+function pinIds(doc: Document, key: string, ids: string[]): void {
+  const seq = doc.get(key, true);
+  if (!isSeq(seq)) return;
+  (seq.items as YAMLMap[]).forEach((node, i) => {
+    if (!node.has('id')) node.items.unshift(doc.createPair('id', ids[i]));
+  });
 }
 
 /** Adds, removes and reorders sound nodes to match the project; drops `sounds:` with the last one. Returns whether anything moved. */
