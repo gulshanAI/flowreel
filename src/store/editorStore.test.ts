@@ -465,6 +465,24 @@ describe('sound clips', () => {
     expect(clips(store)).toEqual([expect.objectContaining({ id: 'sound1', kind: 'effect', at: 2, source: { builtin: 'whoosh' } })]);
   });
 
+  it('a clip added with the playhead near the end moves earlier to fit, or to 0 when its length is unknown', () => {
+    const store = fresh();
+    const duration = store.getState().project.duration;
+    store.getState().setTime(duration);
+    store.getState().addClip('effect', { builtin: 'whoosh' }, undefined, 2);
+    store.getState().addClip('effect', { builtin: 'whoosh' });
+    store.getState().addClip('effect', { builtin: 'whoosh' }, undefined, duration + 5);
+    store.getState().addClip('effect', { builtin: 'whoosh' }, duration);
+    expect(clips(store).map((clip) => clip.at)).toEqual([duration - 2, 0, 0, duration - 0.05]);
+  });
+
+  it('a clip that fits stays at the playhead', () => {
+    const store = fresh();
+    store.getState().setTime(1);
+    store.getState().addClip('effect', { builtin: 'whoosh' }, undefined, 2);
+    expect(clips(store)[0].at).toBe(1);
+  });
+
   it('item ids skip ids that clips use, and clip ids skip item ids', () => {
     const store = fresh();
     store.getState().addClip('music', { builtin: 'riser' });

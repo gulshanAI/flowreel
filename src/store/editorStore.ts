@@ -18,6 +18,9 @@ import { serializeProject } from '../scene/serialize';
 
 const HISTORY_LIMIT = 100;
 
+/** A clip added this close to the end (its length unknown) starts from the beginning instead, like a recording. */
+const ADD_NEAR_END = 0.5;
+
 export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' | 'background' | 'pattern' | 'duration'>>;
 
 export interface EditorState {
@@ -37,7 +40,8 @@ export interface EditorState {
   duplicateItem: (id: string) => string | null;
   moveLayer: (id: string, direction: 'up' | 'down') => void;
   /** Adds a clip (at the playhead unless `at` is given) and selects it; returns its id. */
-  addClip: (kind: SoundKind, source: SoundSource, at?: number) => string;
+  /** Without `at` the clip goes at the playhead, moved earlier when it wouldn't fit before the video's end (`sourceDuration`, seconds, when known) and to 0 within 0.5 s of the end when not. */
+  addClip: (kind: SoundKind, source: SoundSource, at?: number, sourceDuration?: number) => string;
   updateClip: (id: string, patch: Partial<Omit<SoundClip, 'id'>>) => void;
   removeClip: (id: string) => void;
   duplicateClip: (id: string) => string | null;
@@ -236,10 +240,16 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             commit({ ...project, items });
           },
 
-          addClip: (kind, source, at) => {
+          addClip: (kind, source, at, sourceDuration) => {
             const { project, time } = get();
             const id = uniqueId(KIND_KEY[kind], takenIds(project));
-            const clip = normalizeClip(newClip(id, kind, source, at ?? time), project.duration);
+            let start = at ?? time;
+            if (at === undefined) {
+              if (sourceDuration !== undefined && sourceDuration > 0) {
+                if (start + sourceDuration > project.duration) start = Math.max(0, project.duration - sourceDuration);
+              } else if (start >= project.duration - ADD_NEAR_END) start = 0;
+            }
+            const clip = normalizeClip(newClip(id, kind, source, start), project.duration);
             commit({ ...project, sounds: [...(project.sounds ?? []), clip] }, { selectedId: id });
             return id;
           },

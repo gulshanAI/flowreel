@@ -67,6 +67,8 @@ export class AudioEngine {
   /** How many times the sound was re-anchored after the audio clock stalled (for tests). */
   reanchors = 0;
   private session = 0;
+  /** Library previews currently sounding (the context stays running for them). */
+  private previews = 0;
   private key = '';
   private plan: SoundPlan | null = null;
   private replanTimer: ReturnType<typeof setTimeout> | undefined;
@@ -88,7 +90,7 @@ export class AudioEngine {
    * A project with no sounds never touches Web Audio, and the frame clock drives the playhead.
    */
   async play(project: () => Project, time: () => number): Promise<void> {
-    this.stop();
+    this.halt();
     const session = this.session;
     if (this.deps.plan(project()).events.length === 0) return;
     const ctx = this.context();
@@ -119,7 +121,22 @@ export class AudioEngine {
     }, REPLAN_EVERY);
   }
 
+  /** Stops the sounds and, when nothing is previewing, suspends the context so the phone's audio session lets other apps' audio back. */
   stop(): void {
+    this.halt();
+    this.suspendIfIdle();
+  }
+
+  private suspendIfIdle(): void {
+    if (this.previews > 0 || this.origin) return;
+    try {
+      void this.ctx?.suspend?.()?.catch?.(() => undefined);
+    } catch {
+      // Already closed.
+    }
+  }
+
+  private halt(): void {
     this.session++;
     this.origin = null;
     this.plan = null;
@@ -170,7 +187,9 @@ export class AudioEngine {
       this.seen = { t, w };
       head = origin.from + (t - origin.at);
     }
-    this.last = Math.max(this.last, origin.floor, head);
+    // What is heard lags the clock by the output's latency (a lot on Bluetooth), so the picture waits for it.
+    const lag = ctx.outputLatency;
+    this.last = Math.max(this.last, origin.floor, head - (Number.isFinite(lag) && lag! > 0 ? lag! : 0));
     return Math.max(0, this.last);
   }
 
@@ -210,6 +229,14 @@ export class AudioEngine {
     if (!ctx) return () => undefined;
     let node: AudioBufferSourceNode | null = null;
     let stopped = false;
+    let over = false;
+    this.previews++;
+    const finish = () => {
+      if (over) return;
+      over = true;
+      this.previews--;
+      this.suspendIfIdle();
+    };
     void ctx
       .resume()
       .then(() => this.deps.load(source))
@@ -219,10 +246,16 @@ export class AudioEngine {
           node = ctx.createBufferSource();
           node.buffer = buffer;
           node.connect(this.master!);
-          node.onended = () => onEnd?.();
+          node.onended = () => {
+            finish();
+            onEnd?.();
+          };
           node.start();
         },
-        () => onEnd?.(),
+        () => {
+          finish();
+          onEnd?.();
+        },
       );
     return () => {
       stopped = true;
@@ -231,6 +264,7 @@ export class AudioEngine {
       } catch {
         // Already over.
       }
+      if (!node) finish();
     };
   }
 

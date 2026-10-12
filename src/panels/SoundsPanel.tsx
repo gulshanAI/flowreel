@@ -35,7 +35,7 @@ export function SoundsPanel({ draggable = true, onAdded }: { draggable?: boolean
   };
 
   const add = (source: SoundSource, info: { category?: string; duration?: number }) => {
-    useEditor.getState().addClip(defaultKindFor(source, info), source);
+    useEditor.getState().addClip(defaultKindFor(source, info), source, undefined, info.duration);
     onAdded?.();
   };
 
@@ -122,7 +122,7 @@ export function SoundsPanel({ draggable = true, onAdded }: { draggable?: boolean
                 playing={playing === sound.name}
                 draggable={draggable}
                 onListen={() => listen(sound.name)}
-                onAdd={() => add({ builtin: sound.name }, { category: sound.category })}
+                onAdd={() => add({ builtin: sound.name }, { category: sound.category, duration: sound.duration })}
               />
             ))}
           </section>
