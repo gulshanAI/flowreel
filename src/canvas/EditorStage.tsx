@@ -3,7 +3,7 @@ import { Arrow, Circle, Group, Layer, Line, Rect, Shape, Stage, Transformer } fr
 import type Konva from 'konva';
 import { useEditor } from '../store/useEditor';
 import { resolveItem } from '../engine/resolveItem';
-import { describeItem, drawContext, frameAt, linkPath } from '../render/describe';
+import { backdropOpacity, describeItem, drawContext, frameAt, linkPath } from '../render/describe';
 import { patternShapeConfig } from '../render/pattern';
 import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
@@ -358,7 +358,7 @@ export function EditorStage() {
                 onPointerDown={() => select(null)}
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
-                {project.pattern && <Shape {...patternShapeConfig(project, time)} />}
+                {project.pattern && <Shape {...patternShapeConfig(project, time, backdropOpacity(timingCtx, time))} />}
                 {project.items.map((item) => {
                   // Loop timing (when dots arrive) comes from the saved project, so it holds still while an item is dragged.
                   const resolved = frameAt(item, time, timingCtx);

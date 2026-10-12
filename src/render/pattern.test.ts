@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pattern, PatternType } from '../model/types';
 import { newPattern, PATTERN_TYPES, withMotion } from '../model/pattern';
-import { fadeAt, motionAt, paintPattern, patternMarks, type Mark, type PatternPainter } from './pattern';
+import { fadeAt, motionAt, paintPattern, patternMarks, patternShapeConfig, type Mark, type PatternPainter } from './pattern';
 
 const W = 1080;
 const H = 1920;
@@ -246,5 +246,13 @@ describe('paintPattern', () => {
     paintPattern(ctx, faded, marks);
     expect(calls.fill).toBe(new Set(marks.map((m) => Math.round(m.alpha * 256))).size);
     expect(calls.stroke).toBe(0);
+  });
+});
+
+describe('patternShapeConfig', () => {
+  it('dims the whole pattern through its opacity', () => {
+    const project = { width: 400, height: 400, pattern: newPattern('dots') };
+    expect(patternShapeConfig(project, 0).opacity).toBe(1);
+    expect(patternShapeConfig(project, 0, 0.3).opacity).toBe(0.3);
   });
 });

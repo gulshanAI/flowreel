@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
+import { backdropOpacity, describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
 import { newLoop } from '../engine/loop';
+import { newGlow, NO_FOCUS } from '../engine/glow';
 import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
-import { createItem, defaultLabel, linkLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import type { Item, ItemType, Link } from '../model/types';
 
@@ -16,6 +17,8 @@ const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   background: '#0b0b0c',
   startOf: () => undefined,
   arrivals: () => [],
+  spanOf: () => undefined,
+  focus: () => NO_FOCUS,
   ...over,
 });
 const make = (type: ItemType, over: Partial<Item> = {}): Item => ({
@@ -343,5 +346,91 @@ describe('frameAt and the loop timing in drawContext', () => {
     const ctx = drawContext(project, () => undefined);
     for (let f = 0; f < 30; f++) frameAt(server, 60 + f / 30, ctx);
     expect(performance.now() - begin).toBeLessThan(300);
+  });
+});
+
+describe('describeItem glow', () => {
+  const glowing = (type: ItemType, over: Partial<Item> = {}) => make(type, { glow: newGlow([{ from: 0, to: null }]), ...over });
+  const lit = { ...REST, glow: 0.5 };
+  const halo = { shadowColor: '#f5a524', shadowBlur: 30, shadowOpacity: 1, opacity: 0.5 };
+
+  it('draws nothing extra while the glow is off', () => {
+    expect(describeItem(glowing('rect'), REST, ctx()).behind).toEqual([]);
+  });
+
+  it('puts a filled copy, a rim larger, behind a box', () => {
+    const [node] = describeItem(glowing('rect', { width: 100, height: 50 }), lit, ctx()).behind!;
+    expect(node.kind).toBe('Rect');
+    expect(node.config).toMatchObject({ x: -3, y: -3, width: 106, height: 56, fill: '#f5a524', strokeWidth: 0, ...halo });
+  });
+
+  it('lights up the outline of a box without fill, instead of filling it', () => {
+    const rect = glowing('rect', { style: { ...make('rect').style, fill: 'transparent', strokeWidth: 2 } });
+    const [node] = describeItem(rect, lit, ctx()).behind!;
+    expect(node.config).toMatchObject({ fillEnabled: false, stroke: '#f5a524', strokeWidth: 6, ...halo });
+  });
+
+  it('glows around circles, pills, meter tracks and along plain text', () => {
+    expect(describeItem(glowing('circle', { width: 100, height: 100 }), lit, ctx()).behind![0].config).toMatchObject({ radiusX: 53, radiusY: 53, fill: '#f5a524' });
+    const text = glowing('text');
+    const plain = describeItem({ ...text, text: { ...text.text!, pill: { ...text.text!.pill, enabled: false } } }, lit, ctx()).behind![0];
+    expect(plain).toMatchObject({ kind: 'Text', config: { fill: '#f5a524', text: text.text!.content } });
+    const pill = describeItem({ ...text, text: { ...text.text!, pill: { ...text.text!.pill, enabled: true } } }, lit, ctx()).behind![0];
+    expect(pill.kind).toBe('Rect');
+    const meter = glowing('meter', { text: meterLabel('RAM') });
+    const { children, behind } = describeItem(meter, lit, ctx());
+    const track = children.find((c) => c.kind === 'Rect')!;
+    expect(behind![0].config).toMatchObject({ y: (track.config.y as number) - 3, fill: '#f5a524' });
+  });
+
+  it('glows along the typed part of the text only', () => {
+    const text = glowing('text', { animIn: { type: 'typewriter', duration: 1, easing: 'linear' } });
+    const node = describeItem(text, { ...lit, textProgress: 0.5 }, ctx()).behind![0];
+    expect(node.config.text).toBe(text.text!.content.slice(0, Math.round(text.text!.content.length / 2)));
+  });
+
+  it('draws an icon again in the glow colour', () => {
+    const icons: IconLookup = (name, color) => ({ name, color }) as unknown as CanvasImageSource;
+    const [node] = describeItem(glowing('icon'), lit, ctx({ icon: icons })).behind!;
+    expect(node.kind).toBe('Image');
+    expect(node.config.image).toEqual({ name: 'database', color: '#f5a524' });
+  });
+
+  it('spreads further with strength, and keeps glow behind ping rings', () => {
+    const rect = glowing('rect', { glow: { ...newGlow([{ from: 0, to: null }]), strength: 2 }, loop: newLoop('ping') });
+    const behind = describeItem(rect, { ...lit, rings: [0.5] }, ctx()).behind!;
+    expect(behind[0].config.shadowBlur).toBe(60);
+    expect(behind).toHaveLength(2);
+    expect(behind[1].config.shadowBlur).toBeUndefined();
+  });
+
+  it('glows along the drawn part of a line or arrow, heads included, without dashes', () => {
+    const bounds = (id: string): Bounds | undefined => (id === 'a' ? { x: 0, y: 0, width: 100, height: 100, round: false } : id === 'b' ? { x: 400, y: 0, width: 100, height: 100, round: false } : undefined);
+    const link: Link = { from: { item: 'a' }, to: { item: 'b' }, route: 'straight', dash: true, heads: 'end' };
+    const arrow = glowing('arrow', { link });
+    const { children, behind } = describeItem(arrow, lit, ctx({ bounds }));
+    expect(behind![0]).toMatchObject({ kind: 'Arrow', config: { points: children[0].config.points, stroke: '#f5a524', fill: '#f5a524', dashEnabled: false, ...halo } });
+    expect(behind![0].config.strokeWidth).toBe((children[0].config.strokeWidth as number) + 6);
+    expect(describeItem(arrow, { ...lit, drawProgress: 0 }, ctx({ bounds })).behind).toEqual([]);
+  });
+});
+
+describe('frameAt with glows', () => {
+  it('glows inside the window and dims other items under a spotlight, but not the followed caption', () => {
+    const project = {
+      ...defaultProject(),
+      items: [
+        make('rect', { id: 'a', start: 0, end: 10, glow: { ...newGlow([{ item: 'cap' }]), focus: true } }),
+        make('rect', { id: 'b', start: 0, end: 10 }),
+        make('text', { id: 'cap', start: 2, end: 4 }),
+      ],
+    };
+    const c = drawContext(project, noIcons);
+    expect(frameAt(project.items[0], 3, c).glow).toBe(1);
+    expect(frameAt(project.items[1], 3, c).opacity).toBeCloseTo(0.3);
+    expect(frameAt(project.items[2], 3, c).opacity).toBe(1);
+    expect(frameAt(project.items[1], 5, c).opacity).toBe(1);
+    expect(backdropOpacity(c, 3)).toBeCloseTo(0.3);
+    expect(backdropOpacity(c, 5)).toBe(1);
   });
 });

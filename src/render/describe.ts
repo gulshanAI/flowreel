@@ -1,6 +1,7 @@
-import type { Item, Link, LinkEnd, Point, Project, TextProps } from '../model/types';
+import type { Glow, Item, Link, LinkEnd, Point, Project, TextProps } from '../model/types';
 import { phaseDurations, resolveItem, settledLength, settledTime, type Resolved } from '../engine/resolveItem';
 import { applyLoop, type LoopTiming } from '../engine/loop';
+import { applyGlow, FOCUS_DIM, focusAt, NO_FOCUS, type Focus, type GlowTiming } from '../engine/glow';
 import { ease } from '../engine/easing';
 import { PALETTE } from '../model/defaults';
 import { levelAt, METER_LABEL_SIZE, warnColor } from '../model/meter';
@@ -38,7 +39,7 @@ export interface ItemDesc {
   hitBox: { x: number; y: number; width: number; height: number };
   /** Lines and arrows: the whole path, for a hit band along it. */
   hitPath?: number[];
-  /** Drawn just behind the item in a group with the same transform (ping rings), outside its selection and hit area. */
+  /** Drawn just behind the item in a group with the same transform (its glow, then ping rings), outside its selection and hit area. */
   behind?: NodeDesc[];
 }
 
@@ -52,8 +53,8 @@ export type IconLookup = (
 /** Rest-pose bounds of other items, for lines and arrows attached to them. */
 export type BoundsLookup = (id: string) => Bounds | undefined;
 
-/** What drawing needs besides the item itself (including when other items start and dots arrive, for loops). */
-export interface DrawContext extends LoopTiming {
+/** What drawing needs besides the item itself (including when other items start and dots arrive, for loops, and the spotlight, for glows). */
+export interface DrawContext extends LoopTiming, GlowTiming {
   icon: IconLookup;
   bounds: BoundsLookup;
   /** Items that elbow lines route around. */
@@ -66,23 +67,36 @@ export interface DrawContext extends LoopTiming {
 
 export function drawContext(project: Project, icon: IconLookup): DrawContext {
   const bounds = new Map<string, Bounds>();
-  const starts = new Map<string, number>();
+  const spans = new Map<string, { start: number; end: number }>();
   const timed: { box: Bounds; start: number; end: number }[] = [];
   for (const item of project.items) {
-    starts.set(item.id, item.start);
+    spans.set(item.id, { start: item.start, end: item.end });
     if (item.link) continue;
     const box = boundsOf(item);
     bounds.set(item.id, box);
     timed.push({ box, start: item.start, end: item.end });
   }
   const arrivals = new Map<string, number[]>();
+  // The spotlight, worked out once per time and only when some glow has one.
+  const focusing = project.items.filter((item) => item.glow?.focus);
+  let focusTime = NaN;
+  let focusNow: Focus = NO_FOCUS;
   const ctx: DrawContext = {
     icon,
     bounds: (id) => bounds.get(id),
     obstacles: [...bounds.values()],
     during: (start, end) => timed.filter((o) => o.start < end && start < o.end).map((o) => o.box),
     background: project.background,
-    startOf: (id) => starts.get(id),
+    startOf: (id) => spans.get(id)?.start,
+    spanOf: (id) => spans.get(id),
+    focus: (t) => {
+      if (!focusing.length) return NO_FOCUS;
+      if (t !== focusTime) {
+        focusTime = t;
+        focusNow = focusAt(focusing, t, ctx.spanOf);
+      }
+      return focusNow;
+    },
     // Worked out on first use, only for items whose loops react to arriving dots.
     arrivals: (id) => {
       let list = arrivals.get(id);
@@ -106,12 +120,61 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
   return ctx;
 }
 
-/** How an item looks at time `t`: its in/out animation with its loop on top. The editor and the exporter both use it. */
-export const frameAt = (item: Item, t: number, ctx: DrawContext): Resolved => applyLoop(item, resolveItem(item, t), t, ctx);
+/** How an item looks at time `t`: its in/out animation, its loop and its glow. The editor and the exporter both use it. */
+export const frameAt = (item: Item, t: number, ctx: DrawContext): Resolved =>
+  applyGlow(item, applyLoop(item, resolveItem(item, t), t, ctx), t, ctx);
+
+/** Opacity of the background pattern: dimmed like the items while a spotlight is on. */
+export const backdropOpacity = (ctx: DrawContext, t: number): number => 1 - FOCUS_DIM * ctx.focus(t).amount;
 
 /** Dots of a flowing line: their repeatable pattern and their size (shared by drawing and arrival times). */
 const flowSeed = (item: Item) => `${item.id}:${item.link!.flow!.dots}`;
 const dotRadius = (item: Item) => Math.max(4, item.style.strokeWidth * 1.5);
+
+const GLOW_BLUR = 30;
+/** Filled glows are this much larger than the item, so a thin rim of colour shows around it. */
+const GLOW_RIM = 3;
+const GLOW_OUTLINE = 4;
+const GLOW_LINE = 6;
+
+/** A copy of one of the item's shapes in the glow colour with a soft halo; drawn behind the item, which hides all but the rim and halo. */
+function glowCopy(body: NodeDesc, item: Item, glow: Glow, amount: number, ctx: DrawContext): NodeDesc | undefined {
+  const { color } = glow;
+  const halo = { shadowColor: color, shadowBlur: GLOW_BLUR * glow.strength, shadowOpacity: 1, opacity: amount };
+  const c = body.config as Record<string, number>;
+  switch (body.kind) {
+    case 'Rect':
+    case 'Ellipse': {
+      if (!body.config.fill || body.config.fill === 'transparent') {
+        // Without a fill the outline lights up; a filled copy would show as a solid block.
+        return { kind: body.kind, config: { ...c, fillEnabled: false, stroke: color, strokeWidth: Math.max(c.strokeWidth ?? 0, 1) + GLOW_OUTLINE, ...halo } };
+      }
+      const grown =
+        body.kind === 'Rect'
+          ? { x: c.x - GLOW_RIM, y: c.y - GLOW_RIM, width: c.width + 2 * GLOW_RIM, height: c.height + 2 * GLOW_RIM, cornerRadius: (c.cornerRadius ?? 0) + GLOW_RIM }
+          : { radiusX: c.radiusX + GLOW_RIM, radiusY: c.radiusY + GLOW_RIM };
+      return { kind: body.kind, config: { ...c, ...grown, fill: color, strokeWidth: 0, ...halo } };
+    }
+    case 'Text':
+      return { kind: 'Text', config: { ...c, fill: color, ...halo } };
+    case 'Image': {
+      const image = item.icon && ctx.icon(item.icon.name, color, item.style.strokeWidth, iconRenderSize(item));
+      return image ? { kind: 'Image', config: { ...c, image, ...halo } } : undefined;
+    }
+    case 'Line':
+    case 'Arrow':
+      return {
+        kind: body.kind,
+        config: { ...c, stroke: color, ...(body.kind === 'Arrow' && { fill: color }), strokeWidth: c.strokeWidth + GLOW_LINE, dashEnabled: false, ...halo },
+      };
+  }
+}
+
+/** Glow nodes for an item whose main shape is `body` (none while its glow is off). */
+function glowNodes(body: NodeDesc | undefined, item: Item, r: Resolved, ctx: DrawContext): NodeDesc[] {
+  const copy = body && item.glow && r.glow > 0 ? glowCopy(body, item, item.glow, r.glow, ctx) : undefined;
+  return copy ? [copy] : [];
+}
 
 const LINK_HIT_PADDING = 12;
 const LABEL_PAD_X = 10;
@@ -225,7 +288,8 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
   const progress = clamp(r.drawProgress, 0, 1);
   const shown = partialPath(path, progress);
   const children: NodeDesc[] = [];
-  if (shown.length >= 2) children.push(lineNode(item, link, flatten(shown)));
+  const line = shown.length >= 2 ? lineNode(item, link, flatten(shown)) : undefined;
+  if (line) children.push(line);
   if (link.flow) {
     const radius = dotRadius(item);
     for (const dot of flowDots(path, link.flow, settledTime(item, r), flowSeed(item), radius)) {
@@ -261,6 +325,7 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
     children,
     hitBox: { x: box.x - pad, y: box.y - pad, width: box.width + 2 * pad, height: box.height + 2 * pad },
     hitPath: path.length >= 2 ? flatten(path) : undefined,
+    behind: glowNodes(line, item, r, ctx),
   };
 }
 
@@ -346,15 +411,15 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
   };
   const children: NodeDesc[] = [];
   // Ping rings sit behind the item, growing out of its outline and fading.
-  const behind: NodeDesc[] = [];
+  const rings: NodeDesc[] = [];
   for (const p of r.rings) {
     const grow = 6 + 40 * (item.loop?.strength ?? 1) * ease('easeOut', p);
     const look = { stroke: item.loop?.color ?? PALETTE.accent, strokeWidth: 3, opacity: 0.9 * (1 - p) ** 2 };
     if (item.type === 'circle') {
-      behind.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
+      rings.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
     } else {
       const corner = (item.type === 'rect' ? Math.min(cornerRadius, w / 2, h / 2) : 12) + grow;
-      behind.push({ kind: 'Rect', config: { x: -grow, y: -grow, width: w + 2 * grow, height: h + 2 * grow, cornerRadius: corner, ...look } });
+      rings.push({ kind: 'Rect', config: { x: -grow, y: -grow, width: w + 2 * grow, height: h + 2 * grow, cornerRadius: corner, ...look } });
     }
   }
   const pushLabel = () => {
@@ -415,5 +480,7 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDes
       // Lines and arrows without a link (none after migration) draw nothing.
       break;
   }
-  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind };
+  // The glow follows the item's main shape: the first that isn't text (box, pill, meter track, icon), or the text itself.
+  const body = children.find((c) => c.kind !== 'Text') ?? children[0];
+  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind: [...glowNodes(body, item, r, ctx), ...rings] };
 }
