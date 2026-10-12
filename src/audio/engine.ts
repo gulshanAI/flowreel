@@ -43,8 +43,12 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: AudioNode | null = null;
   private nodes: AudioBufferSourceNode[] = [];
-  /** Video time `from` is context time `at` and wall time `wall` (ms). */
-  private origin: { from: number; at: number; wall: number } | null = null;
+  /** Video time `from` is context time `at`; the playhead never goes below `floor`. */
+  private origin: { from: number; at: number; floor: number } | null = null;
+  /** The audio clock as last seen moving: its value, and the wall time (ms) it last changed. */
+  private seen = { t: 0, w: 0 };
+  /** The audio clock hasn't moved for longer than STALL; the wall clock carries the playhead until it does. */
+  private stalled = false;
   private session = 0;
   private key = '';
   private plan: SoundPlan | null = null;
@@ -75,7 +79,8 @@ export class AudioEngine {
     if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
     if (session !== this.session || ctx.state !== 'running') return;
     // Read after the wait: edits made while the audio was starting count.
-    this.anchor(ctx, time(), 0);
+    const start = time();
+    this.anchor(ctx, ctx.currentTime, start, 0, start);
     this.schedule(this.deps.plan(project()), session);
   }
 
@@ -107,31 +112,44 @@ export class AudioEngine {
   }
 
   /**
-   * The playhead from the audio clock while playing, or null (no sounds, no audio, or not running yet). If the audio
-   * clock stalls behind the wall clock, the sound is re-anchored and the wall clock carries the playhead meanwhile.
+   * The playhead from the audio clock while playing, or null (no sounds, no audio, or not running yet). While the audio
+   * clock is frozen the wall clock carries the playhead on, and the sound is re-anchored once when the clock moves again.
    */
   now(): number | null {
     const { ctx, origin } = this;
     if (!ctx || !origin || ctx.state !== 'running') return null;
-    const audio = origin.from + (ctx.currentTime - origin.at);
-    const wall = origin.from + (this.deps.wall() - origin.wall) / 1000;
-    if (wall - audio > STALL && this.plan) {
-      this.reanchor(ctx, wall, this.plan);
-      return Math.max(0, wall);
+    const t = ctx.currentTime;
+    const w = this.deps.wall();
+    // Audio time as last seen, carried on by the wall clock since the audio clock last moved (so it never freezes).
+    const head = () => origin.from + (this.seen.t - origin.at) + (w - this.seen.w) / 1000;
+    if (t !== this.seen.t) {
+      if (this.stalled) {
+        // The audio clock is back: re-anchor once, from where the picture got to.
+        this.stalled = false;
+        const at = head();
+        if (this.plan) this.reanchor(ctx, at, this.plan);
+        return Math.max(0, at);
+      }
+      this.seen = { t, w };
+    } else if ((w - this.seen.w) / 1000 > STALL) {
+      this.stalled = true;
     }
-    return Math.max(0, audio);
+    return Math.max(origin.floor, head());
   }
 
-  /** Video time `time + ahead` is `LEAD` from now on the context and wall clocks, so nothing is scheduled in the past. */
-  private anchor(ctx: AudioContext, time: number, ahead: number): void {
-    this.origin = { from: time + ahead, at: ctx.currentTime + LEAD, wall: this.deps.wall() + LEAD * 1000 };
+  /** Video time `time + ahead` is `LEAD` from context time `c` (read once), so nothing is scheduled in the past. */
+  private anchor(ctx: AudioContext, c: number, time: number, ahead: number, floor: number): void {
+    this.origin = { from: time + ahead, at: c + LEAD, floor };
+    this.seen = { t: ctx.currentTime, w: this.deps.wall() };
+    this.stalled = false;
   }
 
   /** Restarts the sounds from `time`, a little ahead so nothing is scheduled in the past; the old ones end there. */
   private reanchor(ctx: AudioContext, time: number, plan: SoundPlan): void {
-    this.stopNodes(ctx.currentTime + LEAD);
+    const c = ctx.currentTime;
+    this.stopNodes(c + LEAD);
     const session = ++this.session;
-    this.anchor(ctx, time, LEAD);
+    this.anchor(ctx, c, time, LEAD, 0);
     this.schedule(plan, session);
   }
 
