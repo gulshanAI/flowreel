@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, GlowWindow, Heads, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, TextProps } from '../model/types';
+import type { AnimType, Easing, FontWeight, GlowWindow, Heads, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -122,16 +122,47 @@ export interface SceneItem {
   /** true for the default pill color, or a color. */
   pill?: boolean | string;
   pillPadding?: number;
+  /** Sounds on its moments: when it appears, when it leaves, each loop cycle. */
+  sounds?: Partial<Record<ItemSoundMoment, { source: SoundSource; volume?: number }>>;
 }
 
 /** A background pattern as written: its type and the values given (null = `pattern: none`). */
 export type ScenePattern = { type: PatternType } & Partial<Omit<Pattern, 'type'>>;
 export const PATTERN_KEYS = ['type', 'color', 'opacity', 'spacing', 'size', 'major', 'angle', 'fade', 'motion', 'direction', 'speed', 'every', 'strength'] as const;
 
+/** A sound on the timeline as written: its kind (from its key: voice, music or sound) and the values given. */
+export interface SceneClip {
+  kind: SoundKind;
+  source: SoundSource;
+  id?: string;
+  at?: number;
+  trim?: number;
+  length?: number;
+  volume?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+  loop?: boolean;
+  duck?: boolean;
+}
+
+/** A sound entry's kind key, and the kind it means. */
+export const CLIP_KIND_KEYS = ['voice', 'music', 'sound'] as const;
+export type ClipKindKey = (typeof CLIP_KIND_KEYS)[number];
+export const KEY_KIND: Record<ClipKindKey, SoundKind> = { voice: 'voice', music: 'music', sound: 'effect' };
+export const CLIP_KEYS = ['id', ...CLIP_KIND_KEYS, 'at', 'trim', 'length', 'volume', 'fade', 'fadeIn', 'fadeOut', 'loop', 'duck'] as const;
+/** Clip keys only music takes. */
+export const MUSIC_ONLY_KEYS = ['loop', 'duck'] as const;
+
+/** Item keys for sounds, and the moment each one is for. */
+export const ITEM_SOUND_KEYS = ['sound', 'soundOut', 'loopSound'] as const;
+export type ItemSoundKey = (typeof ITEM_SOUND_KEYS)[number];
+export const SOUND_KEY_MOMENT: Record<ItemSoundKey, ItemSoundMoment> = { sound: 'in', soundOut: 'out', loopSound: 'loop' };
+
 export interface SceneDoc {
   name?: string;
   canvas: { width: number; height: number; background?: string; pattern?: ScenePattern | null; length?: number };
   defaults: { in?: SceneAnim; out?: SceneAnim };
+  sounds: SceneClip[];
   items: SceneItem[];
 }
 
@@ -143,23 +174,24 @@ export interface Problem {
   message: string;
 }
 
-const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in', 'out', 'opacity'];
+const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in', 'out', 'opacity', 'sound', 'soundOut'];
 const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
 const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
 const FLOW = ['flow', 'flowSpeed', 'flowColor'];
 export const LOOP_KEYS = ['loop', 'every', 'repeat', 'start', 'on', 'strength', 'loopColor'] as const;
+const LOOPING = [...LOOP_KEYS, 'loopSound'];
 export const GLOW_KEYS = ['glow', 'glowColor', 'glowStrength', 'breathe', 'focus'] as const;
 export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
 /** Keys each kind accepts. */
 export const KEYS_FOR: Record<Kind, readonly string[]> = {
-  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOP_KEYS, ...GLOW_KEYS],
-  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOP_KEYS, ...GLOW_KEYS],
-  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOP_KEYS, ...GLOW_KEYS],
-  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOP_KEYS, ...GLOW_KEYS],
+  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOPING, ...GLOW_KEYS],
+  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOPING, ...GLOW_KEYS],
+  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOPING, ...GLOW_KEYS],
+  icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOPING, ...GLOW_KEYS],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
-  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOP_KEYS, ...GLOW_KEYS],
+  meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOPING, ...GLOW_KEYS],
 };
 
 export const ALL_ITEM_KEYS: readonly string[] = [...new Set(Object.values(KEYS_FOR).flat())];

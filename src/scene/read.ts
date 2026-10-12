@@ -12,10 +12,16 @@ import {
   FONT_WEIGHTS,
   GLOW_KEYS,
   HEAD_NAMES,
+  CLIP_KEYS,
+  CLIP_KIND_KEYS,
+  ITEM_SOUND_KEYS,
+  KEY_KIND,
   KEYS_FOR,
   KINDS,
   LOOP_KEYS,
+  MUSIC_ONLY_KEYS,
   PATTERN_KEYS,
+  SOUND_KEY_MOMENT,
   TRIGGERS,
   PLACEMENTS,
   ROUTE_NAMES,
@@ -24,11 +30,14 @@ import {
   type Path,
   type Problem,
   type SceneAnim,
+  type SceneClip,
   type SceneDoc,
   type SceneItem,
   type ScenePattern,
 } from './format';
-import type { GlowWindow, Loop, LoopType } from '../model/types';
+import type { GlowWindow, Loop, LoopType, SoundSource } from '../model/types';
+import { FADE_MAX, FILE_NAME, isFileName, MIN_CLIP_LENGTH, VOLUME_MAX } from '../model/sound';
+import { BUILTIN_NAMES, builtinSound } from '../audio/builtins';
 import { didYouMean } from './suggest';
 import { parseLevel } from '../model/meter';
 import { round2 } from '../model/math';
@@ -53,7 +62,8 @@ const isObj = (value: unknown): value is Obj => !!value && typeof value === 'obj
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringify(value));
 
-const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'items'];
+const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'sounds', 'items'];
+const PERCENT = /^\s*(\d*\.?\d+)\s*%\s*$/;
 const CANVAS_KEYS = ['size', 'background', 'pattern', 'length'];
 const ID = '[A-Za-z_][A-Za-z0-9_-]*';
 const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
@@ -275,6 +285,46 @@ class Reader {
     return typeof value === 'boolean' ? value : this.fail(path, `expected true or false, got ${show(value)}`);
   }
 
+/** A built-in sound name (`whoosh`) or a file in My sounds (`intro.webm`). */
+soundSource(value: unknown, path: Path): SoundSource | undefined {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name) return this.fail(path, `expected a sound name like whoosh, or a file name like intro.webm, got ${show(value)}`);
+  if (isFileName(name)) {
+    if (FILE_NAME.test(name)) return { file: name };
+    return this.fail(path, `"${name}": file names use lowercase letters, digits, - and _, with an extension, like intro-take-2.webm`);
+  }
+  if (builtinSound(name)) return { builtin: name };
+  return this.fail(path, `unknown sound "${name}"${didYouMean(name, BUILTIN_NAMES)}; use a name from the Sound names list in the Flowreel guide`);
+}
+
+/** `30%`, or a number from 0 to 2 (1 = 100%). */
+volume(value: unknown, path: Path): number | undefined {
+  if (isNum(value)) {
+    if (value >= 0 && value <= VOLUME_MAX) return value;
+    return this.fail(
+      path,
+      value > VOLUME_MAX ? `volume is a percentage like 30%, or a number from 0 to 2; write ${value}% for ${value} percent` : 'volume must be between 0% and 200%',
+    );
+  }
+  const match = typeof value === 'string' ? PERCENT.exec(value) : null;
+  if (!match) return this.fail(path, `expected a volume like 30%, got ${show(value)}`);
+  const share = Number(match[1]) / 100;
+  return share > VOLUME_MAX ? this.fail(path, 'volume must be between 0% and 200%') : share;
+}
+
+/** A sound on an item's moment: `whoosh` or `whoosh 60%`. */
+itemSound(value: unknown, path: Path): { source: SoundSource; volume?: number } | undefined {
+  const shape = `expected a sound like "whoosh" or "whoosh 60%", got ${show(value)}`;
+  if (typeof value !== 'string') return this.fail(path, shape);
+  const [name = '', level, ...rest] = value.trim().split(/\s+/);
+  if (rest.length) return this.fail(path, shape);
+  const source = this.soundSource(name, path);
+  if (!source) return undefined;
+  if (level === undefined) return { source };
+  const volume = this.volume(level, path);
+  return volume === undefined ? undefined : { source, volume };
+}
+
   fontWeight(value: unknown, path: Path): FontWeight | undefined {
     if (value === 400 || value === 500 || value === 600 || value === 700) return value;
     if (typeof value === 'string' && value.toLowerCase() in FONT_WEIGHTS) return FONT_WEIGHTS[value.toLowerCase()];
@@ -285,7 +335,7 @@ class Reader {
 /** Checks a scene read from YAML/JSON. Every problem carries the path of the value it is about. */
 export function readScene(value: unknown): { scene: SceneDoc; problems: Problem[] } {
   const r = new Reader();
-  const scene: SceneDoc = { canvas: { width: 1080, height: 1920 }, defaults: {}, items: [] };
+  const scene: SceneDoc = { canvas: { width: 1080, height: 1920 }, defaults: {}, sounds: [], items: [] };
   if (!isObj(value)) {
     r.fail(
       [],
@@ -300,6 +350,7 @@ export function readScene(value: unknown): { scene: SceneDoc; problems: Problem[
   if (value.name !== undefined) scene.name = r.text(value.name, ['name']);
   if (value.canvas !== undefined) readCanvas(r, value.canvas, scene);
   if (value.defaults !== undefined) readDefaults(r, value.defaults, scene);
+  if (value.sounds !== undefined && value.sounds !== null) readSounds(r, value.sounds, scene);
   if (value.items !== undefined && value.items !== null) {
     if (!Array.isArray(value.items)) r.fail(['items'], 'items must be a list (each item starts with "- ")');
     else {
@@ -405,6 +456,74 @@ function readDefaults(r: Reader, value: unknown, scene: SceneDoc): void {
   if (value.out !== undefined) scene.defaults.out = r.anim(value.out, ['defaults', 'out'], 'out');
 }
 
+function readSounds(r: Reader, value: unknown, scene: SceneDoc): void {
+  if (!Array.isArray(value)) {
+    r.fail(['sounds'], 'sounds must be a list (each sound starts with "- ")');
+    return;
+  }
+  const firstUse = new Map<string, number>();
+  value.forEach((raw, i) => {
+    const clip = readClip(r, raw, ['sounds', i]);
+    if (!clip) return;
+    if (clip.id !== undefined) {
+      const first = firstUse.get(clip.id);
+      if (first !== undefined) r.fail(['sounds', i, 'id'], `id "${clip.id}" is already used by sound ${first + 1}`);
+      else firstUse.set(clip.id, i);
+    }
+    scene.sounds.push(clip);
+  });
+}
+
+function readClip(r: Reader, raw: unknown, path: Path): SceneClip | undefined {
+  if (!isObj(raw)) return r.fail(path, 'each sound must be a mapping, like "- sound: whoosh"');
+  const keys = CLIP_KIND_KEYS.filter((key) => key in raw);
+  if (keys.length === 0) return r.fail(path, `a sound needs one of: ${CLIP_KIND_KEYS.join(', ')}`);
+  if (keys.length > 1) return r.fail([...path, keys[1]], `a sound can't be both "${keys[0]}" and "${keys[1]}"`);
+  const key = keys[0];
+  const kind = KEY_KIND[key];
+  const at = (k: string): Path => [...path, k];
+  const allowed = kind === 'music' ? CLIP_KEYS : CLIP_KEYS.filter((k) => !(MUSIC_ONLY_KEYS as readonly string[]).includes(k));
+  r.keys(raw, allowed, path, key === 'sound' ? 'sound effects' : `${key} sounds`, CLIP_KEYS);
+  const source = r.soundSource(raw[key], at(key));
+  if (!source) return undefined;
+  const clip: SceneClip = { kind, source };
+  if (raw.id !== undefined) clip.id = r.ref(raw.id, at('id'));
+  if (raw.at !== undefined) clip.at = r.seconds(raw.at, at('at'));
+  if (raw.trim !== undefined) clip.trim = r.seconds(raw.trim, at('trim'));
+  if (raw.length !== undefined) {
+    const length = r.seconds(raw.length, at('length'));
+    if (length !== undefined && length < MIN_CLIP_LENGTH) r.fail(at('length'), `must be at least ${MIN_CLIP_LENGTH}s`);
+    else clip.length = length;
+  }
+  if (raw.volume !== undefined) clip.volume = r.volume(raw.volume, at('volume'));
+  const fade = (k: string): number | undefined => {
+    const seconds = r.seconds(raw[k], at(k));
+    return seconds !== undefined && seconds > FADE_MAX ? r.fail(at(k), `must be between 0 and ${FADE_MAX}s`) : seconds;
+  };
+  if (raw.fade !== undefined) {
+    if (raw.fadeIn !== undefined || raw.fadeOut !== undefined) r.fail(at('fade'), 'use either "fade" or "fadeIn"/"fadeOut", not both');
+    else clip.fadeIn = clip.fadeOut = fade('fade');
+  }
+  if (raw.fadeIn !== undefined) clip.fadeIn = fade('fadeIn');
+  if (raw.fadeOut !== undefined) clip.fadeOut = fade('fadeOut');
+  if (kind === 'music' && raw.loop !== undefined) clip.loop = r.bool(raw.loop, at('loop'));
+  if (kind === 'music' && raw.duck !== undefined) clip.duck = r.bool(raw.duck, at('duck'));
+  return clip;
+}
+
+function readItemSounds(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneItem): void {
+  for (const key of ITEM_SOUND_KEYS) {
+    // Keys the kind doesn't take were reported already (e.g. loopSound on an arrow).
+    if (raw[key] === undefined || !KEYS_FOR[item.kind].includes(key)) continue;
+    if (key === 'loopSound' && raw.loop === undefined) {
+      r.fail(at(key), 'loopSound only works with loop');
+      continue;
+    }
+    const sound = r.itemSound(raw[key], at(key));
+    if (sound) item.sounds = { ...item.sounds, [SOUND_KEY_MOMENT[key]]: sound };
+  }
+}
+
 function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (!isObj(raw)) return r.fail(path, 'each item must be a mapping, like "- text: Hello"');
   const kinds = KINDS.filter((kind) => kind in raw);
@@ -487,6 +606,7 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (KEYS_FOR[kind].includes('loop')) readLoop(r, raw, at, item);
   if (raw.percent !== undefined) item.percent = r.bool(raw.percent, at('percent'));
   readGlow(r, raw, at, item);
+  readItemSounds(r, raw, at, item);
   return item;
 }
 

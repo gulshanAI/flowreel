@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readScene } from './read';
+import { sceneToProject } from './index';
 
 const read = (value: unknown) => readScene(value);
 const messages = (value: unknown) => read(value).problems.map((p) => p.message);
@@ -320,5 +321,87 @@ describe('readScene: glow', () => {
     expect(messages({ items: [{ box: 'a', glow: false, glowColor: '#ffffff' }] })[0]).toBe('glowColor only works with glow');
     expect(messages({ items: [{ box: 'a', glow: true, glowStrength: 9 }] })[0]).toContain('between 0.1 and 5');
     expect(messages({ items: [{ box: 'a', glow: true, breathe: 'yes' }] })[0]).toContain('true or false');
+  });
+});
+
+describe('sounds', () => {
+  const load = (text: string) => sceneToProject(text);
+  const messages = (text: string) => load(text).problems.map((p) => p.message);
+
+  it('reads clips: kind, source, timing, volume, fades, loop and lowering', () => {
+    const { project, problems } = load(`
+canvas: { size: 9:16, length: 20 }
+sounds:
+  - voice: intro-take-2.webm
+    at: 0.5
+  - music: riser-long
+    volume: 30%
+    fade: 1s
+    duck: false
+  - id: hit
+    sound: riser
+    at: 7.5s
+    trim: 0.2s
+    length: 1.5s
+items: []
+`);
+    expect(problems).toEqual([]);
+    expect(project!.sounds).toEqual([
+      { id: 'voice1', kind: 'voice', source: { file: 'intro-take-2.webm' }, at: 0.5, trim: 0, length: null, volume: 1, fadeIn: 0, fadeOut: 0, loop: false, duck: false },
+      { id: 'music1', kind: 'music', source: { builtin: 'riser-long' }, at: 0, trim: 0, length: null, volume: 0.3, fadeIn: 1, fadeOut: 1, loop: true, duck: false },
+      { id: 'hit', kind: 'effect', source: { builtin: 'riser' }, at: 7.5, trim: 0.2, length: 1.5, volume: 1, fadeIn: 0, fadeOut: 0, loop: false, duck: false },
+    ]);
+  });
+
+  it('reads item sounds, with an optional volume', () => {
+    const { project } = load(`
+items:
+  - id: title
+    text: Hi
+    sound: whoosh
+    soundOut: ding 60%
+  - id: server
+    box: Server
+    loop: pulse
+    loopSound: riser 150%
+`);
+    expect(project!.items[0].sounds).toEqual({ in: { source: { builtin: 'whoosh' }, volume: 1 }, out: { source: { builtin: 'ding' }, volume: 0.6 } });
+    expect(project!.items[1].sounds).toEqual({ loop: { source: { builtin: 'riser' }, volume: 1.5 } });
+  });
+
+  it('a file not on this device is not a problem', () => {
+    expect(messages('sounds:\n  - voice: somewhere-else.m4a\n')).toEqual([]);
+  });
+
+  it('clip ids skip item ids, and items skip clip ids', () => {
+    const { project } = load(`
+sounds:
+  - id: music1
+    music: riser
+items:
+  - icon: music
+`);
+    expect(project!.items[0].id).toBe('music2');
+  });
+
+  it.each([
+    ['an unknown built-in name, with a suggestion', 'sounds:\n  - sound: whosh\n', 'unknown sound "whosh" (did you mean "whoosh"?)'],
+    ['a file name with capitals', 'sounds:\n  - voice: My Take.webm\n', 'file names use lowercase letters'],
+    ['a volume written as a plain number above 2', 'sounds:\n  - sound: ding\n    volume: 30\n', 'write 30% for 30 percent'],
+    ['a volume above 200%', 'sounds:\n  - sound: ding\n    volume: 250%\n', 'between 0% and 200%'],
+    ['loop on a voice', 'sounds:\n  - voice: a.webm\n    loop: true\n', '"loop" doesn\'t apply to voice sounds'],
+    ['fade together with fadeIn', 'sounds:\n  - music: riser\n    fade: 1\n    fadeIn: 2\n', 'use either "fade" or "fadeIn"/"fadeOut"'],
+    ['an entry with two kinds', 'sounds:\n  - sound: ding\n    voice: a.webm\n', 'can\'t be both'],
+    ['an entry with no kind', 'sounds:\n  - at: 2\n', 'a sound needs one of: voice, music, sound'],
+    ['a fade over 10 s', 'sounds:\n  - music: riser\n    fadeOut: 12\n', 'between 0 and 10s'],
+    ['a length under 0.05 s', 'sounds:\n  - sound: ding\n    length: 0.01\n', 'at least 0.05s'],
+    ['sounds that are not a list', 'sounds: ding\n', 'sounds must be a list'],
+    ['a repeated sound id', 'sounds:\n  - id: a\n    sound: ding\n  - id: a\n    sound: ding\n', 'already used by sound 1'],
+    ['a sound id that is an item id', 'sounds:\n  - id: title\n    sound: ding\nitems:\n  - id: title\n    text: Hi\n', 'already used by an item'],
+    ['loopSound without a loop', 'items:\n  - box: a\n    loopSound: ding\n', 'loopSound only works with loop'],
+    ['loopSound on an arrow', 'items:\n  - arrow: [[0, 0], [10, 10]]\n    loopSound: ding\n', 'doesn\'t apply to arrow items'],
+    ['an item sound with a bad volume', 'items:\n  - box: a\n    sound: ding loud\n', 'expected a volume like 30%'],
+  ])('reports %s', (_name, text, message) => {
+    expect(messages(text).join(' | ')).toContain(message);
   });
 });

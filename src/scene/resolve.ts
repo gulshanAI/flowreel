@@ -1,4 +1,4 @@
-import type { Anim, AnimType, Item, Pattern, Project, TextProps } from '../model/types';
+import type { Anim, AnimType, Item, Pattern, Project, SoundClip, TextProps } from '../model/types';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { COMMON_ANIMS, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
 import { fitTextBox, type MeasureText } from '../model/textFit';
@@ -16,23 +16,31 @@ import {
   type Path,
   type Problem,
   type SceneAnim,
+  type SceneClip,
   type SceneDoc,
   type SceneItem,
   type ScenePattern,
 } from './format';
 import { didYouMean } from './suggest';
 import { newPattern, withMotion } from '../model/pattern';
+import { ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip } from '../model/sound';
 
-/** Ids for every scene item: its own, or `${base}${n}` in order for items without one. */
-export function assignIds(items: readonly SceneItem[]): string[] {
-  const taken = new Set(items.flatMap((item) => (item.id ? [item.id] : [])));
-  return items.map((item) => {
-    if (item.id) return item.id;
-    const id = uniqueId(idBase(KIND_TYPE[item.kind], item.icon), taken);
-    taken.add(id);
-    return id;
-  });
-}
+   /** Ids for a scene's items and sounds: their own, or `${base}${n}` in order (items first) for those without one. */
+   export function sceneIds(scene: { items: readonly SceneItem[]; sounds: readonly SceneClip[] }): { items: string[]; sounds: string[] } {
+     const taken = new Set([...scene.items, ...scene.sounds].flatMap((x) => (x.id ? [x.id] : [])));
+     const next = (base: string) => {
+       const id = uniqueId(base, taken);
+       taken.add(id);
+       return id;
+     };
+     return {
+       items: scene.items.map((item) => item.id ?? next(idBase(KIND_TYPE[item.kind], item.icon))),
+       sounds: scene.sounds.map((clip) => clip.id ?? next(KIND_KEY[clip.kind])),
+     };
+   }
+
+   /** Ids for scene items alone. */
+   export const assignIds = (items: readonly SceneItem[]): string[] => sceneIds({ items, sounds: [] }).items;
 
 const isLineKind = (item: SceneItem) => item.kind === 'line' || item.kind === 'arrow';
 
@@ -117,6 +125,13 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
   if (s.glow) {
     item.glow = { ...newGlow(s.glow), color: s.glowColor ?? PALETTE.accent, strength: s.glowStrength ?? 1, breathe: s.breathe ?? false, focus: s.focus ?? false };
   }
+     if (s.sounds) {
+       item.sounds = {};
+       for (const moment of ITEM_SOUND_MOMENTS) {
+         const sound = s.sounds[moment];
+         if (sound) item.sounds[moment] = { source: sound.source, volume: sound.volume ?? 1 };
+       }
+     }
   item.animIn = sceneAnim(s.in, scene.defaults.in, item.animIn, inAnimsFor(type));
   item.animOut = sceneAnim(s.out, scene.defaults.out, item.animOut, COMMON_ANIMS);
   return type === 'text' ? fitTextBox(item, measure) : item;
@@ -152,7 +167,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
   };
   const pattern = resolvePattern(scene.canvas.pattern);
   if (pattern) project.pattern = pattern;
-  const ids = assignIds(scene.items);
+  const { items: ids, sounds: soundIds } = sceneIds(scene);
   const index = new Map(ids.map((id, i) => [id, i]));
   const findRef = (ref: string, path: Path): number | undefined => {
     const i = index.get(ref);
@@ -247,6 +262,20 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     return result;
   };
   items.forEach((item, i) => Object.assign(item, timingOf(i)));
+
+  // Sounds: an id can't repeat an item's.
+     const itemIds = new Set(ids);
+     scene.sounds.forEach((c, i) => {
+       if (c.id !== undefined && itemIds.has(c.id)) fail(['sounds', i, 'id'], `id "${c.id}" is already used by an item`);
+     });
+     const sounds = scene.sounds.map((c, i): SoundClip => {
+       const clip = newClip(soundIds[i], c.kind, c.source, c.at ?? 0);
+       for (const key of ['trim', 'length', 'volume', 'fadeIn', 'fadeOut', 'loop', 'duck'] as const) {
+         if (c[key] !== undefined) (clip as unknown as Record<string, unknown>)[key] = c[key];
+       }
+       return normalizeClip(clip, length);
+     });
+     if (sounds.length) project.sounds = sounds;
 
   project.items = items;
   return { project, problems };

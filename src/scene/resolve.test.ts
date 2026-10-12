@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sceneToProject } from './index';
-import { assignIds, resolvePattern } from './resolve';
+import { assignIds, resolvePattern, sceneIds } from './resolve';
 import type { Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { newPattern, withMotion } from '../model/pattern';
@@ -329,5 +329,24 @@ describe('glow', () => {
   it('reports windows that follow a missing item', () => {
     const { problems } = load('items:\n  - id: cap\n    text: step\n  - box: a\n    glow: capp\n');
     expect(problems.map((p) => p.message)).toEqual(['no item with id "capp" (did you mean "cap"?)']);
+  });
+});
+
+describe('sceneIds', () => {
+  it('numbers items first, then clips, skipping taken ids', () => {
+    const ids = sceneIds({
+      items: [{ kind: 'icon', icon: 'music' }, { kind: 'text', id: 'sound1' }],
+      sounds: [{ kind: 'effect', source: { builtin: 'ding' } }, { kind: 'music', source: { builtin: 'riser' } }, { kind: 'voice', source: { file: 'a.webm' }, id: 'v' }],
+    });
+    expect(ids).toEqual({ items: ['music1', 'sound1'], sounds: ['sound2', 'music2', 'v'] });
+  });
+
+  it('assignIds is the item half', () => {
+    expect(assignIds([{ kind: 'text' }, { kind: 'text' }])).toEqual(['text1', 'text2']);
+  });
+
+  it('reports a clip id that repeats an item id', () => {
+    const { problems } = load('sounds:\n  - id: a\n    sound: ding\nitems:\n  - id: a\n    text: Hi\n    sound: whoosh\n');
+    expect(problems.map((p) => p.message)).toContain('id "a" is already used by an item');
   });
 });
