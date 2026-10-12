@@ -39,10 +39,38 @@ export interface LoopTiming {
 
 const MAX_RINGS = 6;
 
+/** When the loop begins: after the item is in (or after another item starts), plus its delay. */
+function loopBegin(item: Item, loop: Loop, timing: LoopTiming): number {
+  const anchor = (loop.start.item !== undefined ? timing.startOf(loop.start.item) : undefined) ?? item.start + phaseDurations(item).inDur;
+  return anchor + loop.start.delay;
+}
+
+/** When each of the loop's cycles starts, before `until`: the same cycles `activeCycles` runs (used for loop sounds). */
+export function cycleStarts(item: Item, loop: Loop, timing: LoopTiming, until: number): number[] {
+  if (loop.duration <= 0) return [];
+  const begin = loopBegin(item, loop, timing);
+  const limit = loop.repeat ?? Infinity;
+  const out: number[] = [];
+  if (loop.on === 'arrivals') {
+    for (const s of timing.arrivals(item.id)) {
+      if (s < begin) continue;
+      if (s >= until || out.length >= limit) break;
+      out.push(s);
+    }
+    return out;
+  }
+  const every = Math.max(loop.every, loop.duration);
+  for (let k = 0; k < limit; k++) {
+    const s = begin + k * every;
+    if (s >= until) break;
+    out.push(s);
+  }
+  return out;
+}
+
 /** Progress (0–1) of each of the loop's cycles running at time `t`, oldest first. */
 export function activeCycles(item: Item, loop: Loop, t: number, timing: LoopTiming): number[] {
-  const anchor = (loop.start.item !== undefined ? timing.startOf(loop.start.item) : undefined) ?? item.start + phaseDurations(item).inDur;
-  const begin = anchor + loop.start.delay;
+  const begin = loopBegin(item, loop, timing);
   const limit = loop.repeat ?? Infinity;
   const progress = (s: number) => (t - s) / loop.duration;
   const out: number[] = [];
