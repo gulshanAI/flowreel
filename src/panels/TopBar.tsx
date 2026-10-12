@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useStore } from 'zustand';
 import { useEditor } from '../store/useEditor';
 import { Icon } from '../ui/Icon';
@@ -7,6 +8,7 @@ import { ColorField, NumberField, useEditGesture } from './fields';
 import { CanvasSizeField } from './CanvasSizeField';
 import { MoreMenu } from './MoreMenu';
 import { downloadSkill, useAiDrawer } from '../ai/drawerState';
+import { openProjectFile, saveProjectFile } from '../assets/projectFileActions';
 
 /**
  * Desktop shows everything. Compact drops the wordmark and the background colour (Properties → Background has it) and
@@ -24,8 +26,26 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
     if (window.confirm('Start a new project? You can undo this.')) resetProject();
   };
 
+  const openRef = useRef<HTMLInputElement>(null);
+  const report = (error: unknown) => window.alert(error instanceof Error ? error.message : String(error));
+  const fileActions = [
+    { label: 'Save project file', icon: 'save', onSelect: () => void saveProjectFile().catch(report) },
+    { label: 'Open project file', icon: 'folder-open', onSelect: () => openRef.current?.click() },
+  ];
+
   return (
     <header className="topbar">
+      <input
+        ref={openRef}
+        type="file"
+        accept=".flowreel"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void openProjectFile(file).catch(report);
+          event.target.value = '';
+        }}
+      />
       <div className="brand">
         <Icon name="clapperboard" size={18} />
         {desktop && (
@@ -69,14 +89,18 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
         <IconButton icon="undo-2" title="Undo (⌘Z)" disabled={!canUndo} onClick={() => useEditor.temporal.getState().undo()} />
         <IconButton icon="redo-2" title="Redo (⇧⌘Z)" disabled={!canRedo} onClick={() => useEditor.temporal.getState().redo()} />
         {desktop ? (
-          <button type="button" className="btn" onClick={startNew}>
-            New
-          </button>
+          <>
+            <button type="button" className="btn" onClick={startNew}>
+              New
+            </button>
+            <MoreMenu actions={fileActions} />
+          </>
         ) : (
           <MoreMenu
             actions={[
               { label: 'Download skill', icon: 'download', onSelect: downloadSkill },
               { label: 'New project', icon: 'file-plus', onSelect: startNew },
+              ...fileActions,
             ]}
           />
         )}

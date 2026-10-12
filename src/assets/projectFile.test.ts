@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
+import { defaultProject } from '../model/defaults';
+import { createItem } from '../model/createItem';
+import { newClip } from '../model/sound';
+import { packProject, renameFiles, unpackProject } from './projectFile';
+
+const bytes = (text: string) => strToU8(text);
+
+/** True when `needle` appears as a contiguous run of bytes in `haystack`. */
+function containsBytes(haystack: Uint8Array, needle: Uint8Array): boolean {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    let j = 0;
+    while (j < needle.length && haystack[i + j] === needle[j]) j++;
+    if (j === needle.length) return true;
+  }
+  return false;
+}
+
+describe('project files', () => {
+  it('carry the scene code and the project\'s own sound files', () => {
+    const packed = packProject('name: Demo\n', [{ name: 'take.webm', mime: 'audio/webm', bytes: bytes('RIFF-take') }]);
+    const { sceneText, files } = unpackProject(packed);
+    expect(sceneText).toBe('name: Demo\n');
+    expect(files).toEqual([{ name: 'take.webm', mime: 'audio/webm', bytes: bytes('RIFF-take') }]);
+  });
+
+  it('store sound files without compressing them', () => {
+    const packed = packProject('', [{ name: 'take.webm', mime: 'audio/webm', bytes: bytes('UNCOMPRESSED-AUDIO-BYTES') }]);
+    expect(containsBytes(packed, bytes('UNCOMPRESSED-AUDIO-BYTES'))).toBe(true);
+  });
+
+  it('refuse anything that isn\'t a Flowreel project file', () => {
+    expect(() => unpackProject(bytes('not a zip'))).toThrow("isn't a Flowreel project file");
+    expect(() => unpackProject(zipSync({ 'scene.yaml': bytes('') }))).toThrow("isn't a Flowreel project file");
+    expect(() => unpackProject(zipSync({ 'flowreel.json': bytes('{"version":2}'), 'scene.yaml': bytes('') }))).toThrow('newer Flowreel');
+  });
+
+  it('skip listed files that are missing or have names scene code would refuse', () => {
+    const zip = zipSync({
+      'flowreel.json': bytes(JSON.stringify({ version: 1, files: [{ name: 'ok.mp3', mime: 'audio/mpeg' }, { name: 'Bad Name.mp3', mime: 'audio/mpeg' }, { name: 'gone.mp3', mime: 'audio/mpeg' }] })),
+      'scene.yaml': bytes(''),
+      'files/ok.mp3': bytes('a'),
+      'files/Bad Name.mp3': bytes('b'),
+    });
+    expect(unpackProject(zip).files.map((file) => file.name)).toEqual(['ok.mp3']);
+  });
+
+  it('rename the project\'s file sounds when opening renamed them', () => {
+    const item = { ...createItem('rect', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] }), sounds: { in: { source: { file: 'take.webm' }, volume: 1 } } };
+    const project = { ...defaultProject(), items: [item], sounds: [newClip('voice1', 'voice', { file: 'take.webm' }), newClip('sound1', 'effect', { builtin: 'ding' })] };
+    const renamed = renameFiles(project, new Map([['take.webm', 'take-2.webm']]));
+    expect(renamed.sounds!.map((clip) => clip.source)).toEqual([{ file: 'take-2.webm' }, { builtin: 'ding' }]);
+    expect(renamed.items[0].sounds!.in!.source).toEqual({ file: 'take-2.webm' });
+  });
+});

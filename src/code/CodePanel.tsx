@@ -15,6 +15,8 @@ import { IconButton } from '../ui/IconButton';
 import { useAiDrawer } from '../ai/drawerState';
 import { copyText } from '../ui/copyText';
 import { minimalChange } from './minimalChange';
+import { missingFileWarnings } from '../scene/missing';
+import { useFiles } from '../assets/files';
 
 const APPLY_DELAY = 400;
 /** Marks editor changes that came from the store, so they aren't applied back. */
@@ -26,6 +28,12 @@ const toDiagnostic = (problem: Located): Diagnostic => ({
   severity: 'error',
   message: problem.message,
 });
+
+const toWarning = (problem: Located): Diagnostic => ({ ...toDiagnostic(problem), severity: 'warning' });
+const fileWarnings = (text: string) => {
+  const names = new Set(useFiles.getState().files.map((file) => file.name));
+  return missingFileWarnings(text, (name) => names.has(name));
+};
 
 const panelTheme = EditorView.theme(
   {
@@ -41,6 +49,8 @@ export function CodePanel() {
   const sceneText = useEditor((s) => s.sceneText);
   const projectName = useEditor((s) => s.project.name);
   const problems = useMemo(() => sceneToProject(sceneText).problems, [sceneText]);
+  const files = useFiles((s) => s.files);
+  const missing = useMemo(() => (problems.length ? 0 : fileWarnings(sceneText).length), [sceneText, problems, files]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const pendingRef = useRef<number | undefined>(undefined);
@@ -66,7 +76,14 @@ export function CodePanel() {
           yamlLanguage(),
           oneDark,
           lintGutter(),
-          linter((v) => sceneToProject(v.state.doc.toString()).problems.map(toDiagnostic), { delay: APPLY_DELAY }),
+          linter(
+            (v) => {
+              const text = v.state.doc.toString();
+              const found = sceneToProject(text).problems;
+              return found.length ? found.map(toDiagnostic) : fileWarnings(text).map(toWarning);
+            },
+            { delay: APPLY_DELAY },
+          ),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged || update.transactions.some((tr) => tr.annotation(External))) return;
             window.clearTimeout(pendingRef.current);
@@ -143,7 +160,7 @@ export function CodePanel() {
         <span className={`code-status${problems.length ? ' bad' : ''}`}>
           {problems.length
             ? `⚠ ${problems.length} problem${problems.length > 1 ? 's' : ''}: canvas shows the last valid version`
-            : '✓ In sync'}
+            : `✓ In sync${missing ? ` · ${missing} sound file${missing > 1 ? 's' : ''} not on this device` : ''}`}
         </span>
         <div className="code-actions">
           <IconButton icon="copy" title="Copy code" onClick={() => void copy(sceneText, 'Code')} />
