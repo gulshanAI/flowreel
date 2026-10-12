@@ -218,9 +218,9 @@ About 3,300 lines of source, including tests.
 
 ## 11. Out of scope for the POC
 
-Accounts and backend, sharing, multiple scenes, audio/voiceover, templates and pre-built tech blocks,
+Accounts and backend, sharing, multiple scenes, templates and pre-built tech blocks,
 grouping, multi-select, snapping/guides, keyframes beyond in/out, mobile layout. (Saving and loading
-scenes as YAML/JSON files was added later with scene code; see §14.)
+scenes as YAML/JSON files was added later with scene code, see §14; audio was added later too, see §24.)
 
 ## 12. Possible next steps toward the full platform
 
@@ -229,7 +229,7 @@ These are suggestions only; none have been agreed.
 - **Scenes:** build a video from several scenes, like the frames in the reference image.
 - **Reusable building blocks:** saved groups or templates, such as a table card or code block made from shapes.
 - **Editing:** multi-select, grouping, alignment and snapping guides.
-- **Audio:** voiceover and background music tracks in the timeline and export.
+- **Audio:** AI voice, audio ducking controls and more built-in music (voiceover, music and effects exist now; see §24).
 - **Saving and sharing:** accounts and cloud storage (files can already be saved and opened as scene code).
 - **Import from Mermaid:** paste a Mermaid flowchart, lay it out automatically, then animate it (researched in §14).
 - **Animation:** more types (scale/rotate keyframes, motion along a path, number count-up).
@@ -241,7 +241,9 @@ All work is merged into `main` and pushed to GitHub (https://github.com/gulshanA
 - the name, repo and deployment (§18);
 - the AI skill and drawer (§19);
 - background patterns (§20);
-- the complete icon list (§21).
+- the complete icon list (§21);
+- phones and tablets (§22);
+- sound, on the branch `feat/sound` (§24): not merged into `main` yet.
 
 Each push to `main` is tested and deployed to the test stage by GitHub Actions.
 
@@ -732,3 +734,62 @@ Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep t
   - trimming a timeline bar;
   - the Code sheet and the Export dialog;
   - the 1024 px compact layout.
+
+## 24. Sound (added 2026-10-12)
+
+- **What it is:** voiceover, music and sound effects. You hear them while you preview, and the exported MP4 carries them as an
+  AAC track. Everything stays in the browser.
+- **Decisions with the user:**
+  - record or upload a voice now; AI voice shows as "coming soon";
+  - effects can be free on the timeline or attached to an item's moments (appears, leaves, each loop);
+  - sound files live on the device (My sounds); a `.flowreel` file carries the scene with its sound files;
+  - built-in sounds are only CC0 or made by Flowreel in code.
+- **What was built:**
+  - **Model** (`src/model`): sound clips (voice, music, effect) with start, trim, volume, fades and loop, plus sounds on
+    an item's moments. Clip ids share the item id space.
+  - **Plan** (`src/audio`): turns a project into sound events. Music loops and lowers under a voice; effects on loops, typing and
+    items are thinned so they never turn to noise (at most 24 item sounds at once).
+  - **Preview:** Web Audio scheduling. The audio clock carries the playhead, and a stalled clock re-anchors the sound once
+    without freezing the picture.
+  - **Export:** the same plan is mixed offline into AAC (48 kHz, stereo, 128 kbps) and added to the MP4. The export dialog
+    shows a Sound line and AAC in Format, and lists files that were left out.
+  - **Library:** a Shapes | Sounds switch. The Sounds panel has Record voice, noise reduction, My sounds (upload, listen, add at the
+    playhead), and built-in categories: generated whoosh, swoosh, riser, ding and chime, Kenney effects and CC0 music loops
+    (`public/sounds/LICENSES.md` has every source).
+  - **Timeline:** Voice, Music and Effects rows with waveforms, drag to move, edge handles to trim, and marks for item sounds.
+    Clips whose file isn't on this device show as missing.
+  - **Properties:** a Sound section on items, and clip Properties (row, source, start, trim, length, volume, fades, loop, duck).
+  - **Recording:** a 3-2-1 countdown, then Recording with Stop (Space or Esc). It records over the playing video and lands on
+    the Voice row at the start time as `voice-N.webm`.
+  - **Project files:** `.flowreel` (zip) holds the scene and its sound files. Save and Open are in the `⋯` menu on desktop. Files
+    that weren't on this device, or can't be read, are reported.
+  - **Scene code:** `sounds:` clips and item `sound` / `soundOut` / `loopSound` keys, with the usual patching that keeps
+    comments. The Code tab warns about files not on this device. The guide, schema, AI skill, prompt and examples cover sound.
+- **Fixed along the way:** the playhead could freeze or step back when the audio clock stalled (four rounds); My sounds adds one
+  file at a time and waits for IndexedDB commits; the export dialog labels follow the real stage; recording keeps playback muted and
+  aligned during the countdown; code warnings refresh when My sounds changes.
+
+### Verification
+
+- **Unit tests:** 716 passing.
+- **End to end:** 10 runs in Chrome. The new `e2e/sound.e2e.mjs` uses Chrome's fake microphone and checks:
+  - attaching a whoosh from Properties writes the code;
+  - a recorded voiceover lands on the Voice row at the playhead and survives a reload;
+  - a `.flowreel` file opens in a fresh browser with the recording;
+  - the exported MP4 has an AAC track (48 kHz, stereo, about 6 s) with the whoosh at 0 s, the ding at 1 s, silence between, and the voice from 3.5 s;
+  - on a 390 px touch phone, tapping a sound clip on the timeline shows its Properties in Edit.
+- The pattern end-to-end check sometimes fails on a first sample of the canvas when the machine is busy; run again.
+
+### Known limitations
+
+- AI voice is not built.
+- The MP4's AAC track runs about 75 ms longer than the video (encoder frame padding).
+- Preview picture can be ahead of the sound on Bluetooth output (output latency isn't compensated).
+- A sound added while the video is playing starts on the next Play.
+- Overlapping clips on one row hide each other; there's no stacking.
+- Typing sounds tick on fewer letters than very fast typewriter text types.
+- Uploads over 50 MB or 10 minutes are refused, and the whole file is decoded before the length is checked.
+- Decoded sounds of removed files stay in memory until the page reloads; saving and opening copy files in memory.
+- The schema doesn't check sound names or cap volume, fade and length, though the editor does.
+- Some built-in sound descriptions are generic, and loops were not auditioned for seamless joins.
+- Opening a project file has no confirm step (undo works).
