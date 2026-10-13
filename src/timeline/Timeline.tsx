@@ -16,7 +16,8 @@ import { barShift, dragBlock, type BlockMode } from './moveBlocks';
 import { SoundLabels, SoundTracks } from './SoundRows';
 import { soundMarks } from './soundTimeline';
 import { drawContext } from '../render/describe';
-import { effectiveProject } from '../engine/steps';
+import { effectiveProject, stepMembership } from '../engine/steps';
+import { holdAfterDrag, stepBlocks } from './stepLane';
 
 const NO_MARKS: number[] = [];
 type BarMode = 'move' | 'start' | 'end';
@@ -29,7 +30,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
   const time = useEditor((s) => s.time);
   const playing = useEditor((s) => s.playing);
   const selectedId = useEditor((s) => s.selectedId);
-  const { setTime, setPlaying, togglePlaying, select, updateItem } = useEditor.getState();
+  const { setTime, setPlaying, togglePlaying, select, updateItem, updateStep, addStep } = useEditor.getState();
 
   const tracksRef = useRef<HTMLDivElement>(null);
   const { width } = useElementSize(tracksRef);
@@ -40,6 +41,9 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     const spans = new Map([...shownById].map(([id, item]) => [id, { start: item.start, end: item.end }]));
     return (id: string) => spans.get(id);
   }, [shownById]);
+
+  const controlled = useMemo(() => new Set(stepMembership(project.steps ?? []).keys()), [project.steps]);
+  const blocks = useMemo(() => stepBlocks(project), [project]);
 
   const marksOf = useMemo(() => {
     const timing = drawContext(project, () => undefined);
@@ -141,6 +145,21 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     );
   };
 
+  const startStepEdge = (event: ReactPointerEvent<HTMLElement>, id: string) => {
+    event.stopPropagation();
+    const target = (project.steps ?? []).find((s) => s.id === id);
+    if (pps <= 0 || !target) return;
+    select(id);
+    setPlaying(false);
+    const originX = event.clientX;
+    beginGesture(useEditor);
+    trackPointer(
+      event,
+      (move) => updateStep(id, { hold: holdAfterDrag(target, (move.clientX - originX) / pps) }),
+      () => endGesture(useEditor),
+    );
+  };
+
   const step = tickStep(pps);
   const ticks: number[] = [];
   if (pps > 0) for (let s = 0; s <= project.duration + 1e-9; s += step) ticks.push(s);
@@ -158,6 +177,10 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
       <div className="tl-body">
         <div className="tl-labels">
           <div className="tl-ruler-spacer" />
+          <div className="tl-label tl-step-label">
+            <span>Steps</span>
+            <IconButton icon="plus" title="Add a step after the one at the playhead" onClick={() => addStep()} />
+          </div>
           {rows.map((item) => (
             <div
               key={item.id}
@@ -179,9 +202,29 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
               </span>
             ))}
           </div>
+          <div className="tl-step-lane" onPointerDown={startRowScrub}>
+            {pps > 0 &&
+              blocks.map((block) => (
+                <div
+                  key={block.id}
+                  className={`tl-step${block.id === selectedId ? ' selected' : ''}`}
+                  style={{ left: block.start * pps, width: Math.max(2, (block.end - block.start) * pps) }}
+                  title={`${block.label}: ${block.start.toFixed(2)}s – ${block.end.toFixed(2)}s`}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => {
+                    select(block.id);
+                    setPlaying(false);
+                    setTime(block.settled);
+                  }}
+                >
+                  {block.label}
+                  <div className="tl-step-edge" onPointerDown={(event) => startStepEdge(event, block.id)} onClick={(event) => event.stopPropagation()} />
+                </div>
+              ))}
+          </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={shownById.get(item.id) ?? item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
+              <TrackBar item={shownById.get(item.id) ?? item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} locked={controlled.has(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
@@ -201,18 +244,28 @@ interface TrackBarProps {
   spanOf: GlowTiming['spanOf'];
   /** When this item's sounds play, as video times. */
   marks: number[];
+  /** Steps decide when this item is on screen, so its bar can't be dragged. */
+  locked: boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => void;
   onMovePointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, index: number, mode: BlockMode) => void;
 }
 
-function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown, onMovePointerDown }: TrackBarProps) {
+function TrackBar({ item, pps, selected, spanOf, marks, locked, onPointerDown, onMovePointerDown }: TrackBarProps) {
+  const press = (event: ReactPointerEvent<HTMLElement>, mode: BarMode) => {
+    if (locked) return; // the row's scrub takes over
+    onPointerDown(event, item, mode);
+  };
+  const pressMove = (event: ReactPointerEvent<HTMLElement>, i: number, mode: BlockMode) => {
+    if (locked) return;
+    onMovePointerDown(event, item, i, mode);
+  };
   const { inDur, outDur } = phaseDurations(item);
   return (
     <div
-      className={`tl-bar${selected ? ' selected' : ''}`}
+      className={`tl-bar${selected ? ' selected' : ''}${locked ? ' locked' : ''}`}
       style={{ left: item.start * pps, width: Math.max(2, (item.end - item.start) * pps) }}
-      onPointerDown={(event) => onPointerDown(event, item, 'move')}
-      title={`${item.name}: ${item.start.toFixed(2)}s – ${item.end.toFixed(2)}s`}
+      onPointerDown={(event) => press(event, 'move')}
+      title={locked ? `${item.name} — timed by steps` : `${item.name}: ${item.start.toFixed(2)}s – ${item.end.toFixed(2)}s`}
     >
       <div className="tl-bar-in" style={{ width: inDur * pps }} />
       <div className="tl-bar-out" style={{ width: outDur * pps }} />
@@ -230,18 +283,18 @@ function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown, onMovePoi
           className="tl-bar-move"
           style={{ left: (m.start - item.start) * pps, width: Math.max(4, (m.end - m.start) * pps) }}
           title={`Move ${i + 1}: ${m.start.toFixed(2)}s – ${m.end.toFixed(2)}s`}
-          onPointerDown={(event) => onMovePointerDown(event, item, i, 'move')}
+          onPointerDown={(event) => pressMove(event, i, 'move')}
         >
-          <div className="tl-move-edge left" onPointerDown={(event) => onMovePointerDown(event, item, i, 'start')} />
-          <div className="tl-move-edge right" onPointerDown={(event) => onMovePointerDown(event, item, i, 'end')} />
+          <div className="tl-move-edge left" onPointerDown={(event) => pressMove(event, i, 'start')} />
+          <div className="tl-move-edge right" onPointerDown={(event) => pressMove(event, i, 'end')} />
         </div>
       ))}
       {marks.map((t, i) => (
         <span key={i} className="tl-sound-mark" style={{ left: (t - item.start) * pps }} />
       ))}
       <span className="tl-bar-label">{item.name}</span>
-      <div className="tl-edge left" onPointerDown={(event) => onPointerDown(event, item, 'start')} />
-      <div className="tl-edge right" onPointerDown={(event) => onPointerDown(event, item, 'end')} />
+      <div className="tl-edge left" onPointerDown={(event) => press(event, 'start')} />
+      <div className="tl-edge right" onPointerDown={(event) => press(event, 'end')} />
     </div>
   );
 }

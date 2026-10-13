@@ -370,3 +370,39 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .move-row { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .move-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
 .move-target { display: flex; flex-direction: column; gap: 4px; }
+
+/* steps lane */
+.tl-step-lane { position: relative; height: 26px; border-bottom: 1px solid var(--border); }
+.tl-step-label { height: 26px; padding-right: 2px; cursor: default; border-bottom: 1px solid var(--border); }
+.tl-step-label .icon-button { width: 22px; height: 22px; margin-left: auto; }
+.tl-step {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 6px;
+  background: color-mix(in srgb, #f5a524 18%, transparent);
+  border: 1px solid color-mix(in srgb, #f5a524 55%, transparent);
+  color: var(--text, #f4f4f5);
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: none;
+}
+.tl-step.selected {
+  background: color-mix(in srgb, #f5a524 34%, transparent);
+  border-color: #f5a524;
+}
+.tl-step-edge { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; }
+.tl-bar.locked { cursor: default; opacity: 0.85; }
+.tl-bar.locked:active { cursor: default; }
+.tl-bar.locked .tl-edge { cursor: default; pointer-events: none; }
+.tl-bar.locked .tl-bar-move, .tl-bar.locked .tl-move-edge { cursor: default; }
+@media (pointer: coarse) {
+  .tl-step-lane, .tl-step-label { height: 40px; }
+  .tl-step-label .icon-button { width: 36px; height: 36px; }
+  .tl-step-edge { width: 16px; right: -4px; }
+}
