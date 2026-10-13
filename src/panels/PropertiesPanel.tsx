@@ -1,3 +1,4 @@
+import { MovesSection } from './MovesSection';
 import { useEffect, useMemo, useState } from 'react';
 import type { Anim, AnimType, FontWeight, Glow, GlowWindow, Heads, Item, ItemStyle, Link, LinkEnd, Loop, LoopType, Meter, Route, Side, TextProps } from '../model/types';
 import { ANIM_LABELS, COMMON_ANIMS, EASING_LABELS, EASINGS, inAnimsFor } from '../model/defaults';
@@ -202,6 +203,7 @@ function ItemProperties({ item }: { item: Item }) {
       )}
 
       {!isLine && <LoopSection item={item} update={update} />}
+      {!isLine && <MovesSection item={item} update={update} />}
 
       <GlowSection item={item} update={update} />
 
