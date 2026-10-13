@@ -217,3 +217,16 @@ export function normalizeSteps(project: Project): Project {
   });
   return { ...project, steps: out };
 }
+
+/** Where a canvas edit to an item that steps control goes at `t`; undefined for items steps don't control. */
+export type StepTarget = { kind: 'none' } | { kind: 'item' } | { kind: 'step'; index: number };
+
+export function stepEditTarget(project: Project, id: string, t: number): StepTarget | undefined {
+  const steps = project.steps ?? [];
+  const m = stepMembership(steps).get(id);
+  if (!m) return undefined;
+  const k = stepIndexAt(stepSpans(steps, project.duration), t);
+  if (k === undefined || !onScreenAt(m, k)) return { kind: 'none' };
+  if (k === m.add && !steps[k].move[id]) return { kind: 'item' };
+  return { kind: 'step', index: k };
+}

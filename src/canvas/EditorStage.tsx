@@ -19,11 +19,12 @@ import { sourceFromName } from '../model/sound';
 import { NodeView } from './NodeView';
 import { dragEdit, motionPath, transformEdit } from './moveEdit';
 import { editTarget, ridersOf } from '../engine/move';
-import { effectiveProject, isCaption } from '../engine/steps';
+import { effectiveProject, isCaption, stepEditTarget } from '../engine/steps';
+import { stepDragEdit, stepTransformEdit, type StepEdit } from './stepEdit';
 import { acceptBox } from './boundBox';
 import { FIT_VIEW, isFit, pinchView, viewTransform, type Pinch, type View } from './viewMath';
 import { Icon } from '../ui/Icon';
-import type { Item, Link, LinkEnd, Point, Side } from '../model/types';
+import type { Item, Link, LinkEnd, Point, Project, Side } from '../model/types';
 
 const ACCENT = '#f5a524';
 const DARK = '#111111';
@@ -62,6 +63,14 @@ function anchorsFor(item: Item, scaling: boolean): string[] {
   return ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 }
 
+/** The saved project with a pending gesture applied (the item patched, or the steps replaced); undefined when it changes nothing. */
+function pendingProject(project: Project, id: string, edit: { patch?: Partial<Item>; steps?: Project['steps']; refused?: string }): Project | undefined {
+  if (edit.refused) return undefined;
+  if (edit.steps) return { ...project, steps: edit.steps };
+  if (edit.patch) return { ...project, items: project.items.map((item) => (item.id === id ? { ...item, ...edit.patch } : item)) };
+  return undefined;
+}
+
 const setCursor = (event: Konva.KonvaEventObject<MouseEvent>, cursor: string) => {
   const stage = event.target.getStage();
   if (stage) stage.container().style.cursor = cursor;
@@ -86,11 +95,9 @@ export function EditorStage() {
   const px = (screen: number) => screen / scale;
 
   // While an item is dragged, its arrows re-route from where the drag would put it; the store changes once, on release.
-  const [moving, setMoving] = useState<{ id: string; item: Item } | null>(null);
-  const ctx = useMemo(() => {
-    const items = moving ? project.items.map((item) => (item.id === moving.id ? moving.item : item)) : project.items;
-    return drawContext({ ...project, items }, getIconImage);
-  }, [project, moving]);
+  // `project` is the saved project with the drag applied; drawContext puts the steps on top of it, so a dragged item keeps its step timing.
+  const [moving, setMoving] = useState<{ id: string; project: Project } | null>(null);
+  const ctx = useMemo(() => drawContext(moving?.project ?? project, getIconImage), [project, moving]);
   const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage) : ctx), [project, moving, ctx]);
   const shown = useMemo(() => effectiveProject(project), [project]);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -110,12 +117,15 @@ export function EditorStage() {
   const groupRefs = useRef(new Map<string, Konva.Group>());
   const transformerRef = useRef<Konva.Transformer>(null);
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
-  /** The transform handles edit a move (not the item itself): corners only, uniform about the centre. */
-  const editingMove = !!selected && !selected.link && editTarget(selected, time).kind !== 'item';
+  /** The selected item as steps show it (its timing comes from them). */
+  const shownSelected = selected ? (shown.items.find((item) => item.id === selected.id) ?? selected) : null;
+  /** The transform handles edit a move or a step's change (not the item itself): corners only, uniform about the centre. */
+  const selectedStepTarget = selected && !selected.link ? stepEditTarget(project, selected.id, time) : undefined;
+  const editingMove = !!selected && !selected.link && (selectedStepTarget ? selectedStepTarget.kind === 'step' : editTarget(selected, time).kind !== 'item');
 
   // Gesture handlers run outside React's render; they read the latest values from here.
-  const live = useRef({ project, time, scale, originX, originY, sizes, view, size, ctx });
-  live.current = { project, time, scale, originX, originY, sizes, view, size, ctx };
+  const live = useRef({ project, shown, time, scale, originX, originY, sizes, view, size, ctx });
+  live.current = { project, shown, time, scale, originX, originY, sizes, view, size, ctx };
   /** The item's box at the playhead, with its moves. */
   const boxAt = (item: Item, t = live.current.time) => live.current.ctx.bounds(item.id, t) ?? boundsOf(item);
 
@@ -136,7 +146,7 @@ export function EditorStage() {
 
   /** The topmost visible item (not a line) under a canvas point, with a small margin around it. */
   const itemAt = (point: Point, exclude?: string | ReadonlySet<string>): Item | undefined => {
-    const { project: p, time: t, scale: s, sizes: z } = live.current;
+    const { shown: p, time: t, scale: s, sizes: z } = live.current;
     for (let i = p.items.length - 1; i >= 0; i--) {
       const item = p.items[i];
       if (item.link || isCaption(item.id) || (typeof exclude === 'string' ? item.id === exclude : exclude?.has(item.id)) || !resolveItem(item, t).visible) continue;
@@ -318,7 +328,7 @@ export function EditorStage() {
   const route = useMemo(() => (selected && !selected.link && selected.moves?.length && !gesture ? motionPath(selected, ctx, time) : undefined), [selected, ctx, time, gesture]);
   // Touch has no hover: the selected item, if on screen now, shows its dots instead.
   const hovered = hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
-  const touchDots = touch && selected && !selected.link && resolveItem(selected, time).visible ? selected : undefined;
+  const touchDots = touch && selected && !selected.link && shownSelected && resolveItem(shownSelected, time).visible ? selected : undefined;
   const dotItem = gesture || moving ? undefined : (hovered ?? touchDots);
   const targetItem = gesture?.target ? project.items.find((item) => item.id === gesture.target!.item) : undefined;
 
@@ -335,6 +345,21 @@ export function EditorStage() {
     const content = value.trim();
     if ((item.text?.content ?? '') === content) return;
     updateItem(id, { text: content ? { ...(item.text ?? linkLabel('')), content } : undefined });
+  };
+
+  /** Applies what a gesture on a step-controlled item changed. False when nothing changed (refused, or off screen): the node goes back. */
+  const applyStepEdit = (id: string, edit: StepEdit): boolean => {
+    if (edit.refused) {
+      showNote(edit.refused);
+      return false;
+    }
+    if (!edit.patch && !edit.steps) return false;
+    if (edit.patch && !Object.keys(edit.patch).length) return false;
+    const t = live.current.time;
+    if (edit.patch) updateItem(id, edit.patch);
+    if (edit.steps) useEditor.getState().setSteps(edit.steps);
+    if (edit.jumpTo !== undefined && Math.abs(edit.jumpTo - t) > 1e-6) setTime(edit.jumpTo);
+    return true;
   };
 
   const onDrop = (event: DragEvent) => {
@@ -445,8 +470,14 @@ export function EditorStage() {
                         }}
                         onDragMove={(event) => {
                           if (item.link) return;
+                          if (stepEditTarget(project, item.id, time)) {
+                            const edit = stepDragEdit(project, item, resolved, time, event.target.x(), event.target.y(), lineName);
+                            const pending = pendingProject(project, item.id, edit);
+                            if (pending) setMoving({ id: item.id, project: pending });
+                            return;
+                          }
                           const edit = dragEdit(item, resolved, time, event.target.x(), event.target.y(), lineName);
-                          if (!edit.refused) setMoving({ id: item.id, item: { ...item, ...edit.patch } });
+                          if (!edit.refused) setMoving({ id: item.id, project: pendingProject(project, item.id, edit)! });
                         }}
                         onDragEnd={(event) => {
                           setMoving(null);
@@ -456,6 +487,11 @@ export function EditorStage() {
                           }
                           if (item.link) {
                             updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
+                            return;
+                          }
+                          if (stepEditTarget(project, item.id, time)) {
+                            const edit = stepDragEdit(project, item, resolved, time, event.target.x(), event.target.y(), lineName);
+                            if (!applyStepEdit(item.id, edit)) event.target.position({ x: group.x, y: group.y });
                             return;
                           }
                           const edit = dragEdit(item, resolved, time, event.target.x(), event.target.y(), lineName);
@@ -475,7 +511,15 @@ export function EditorStage() {
                             node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation, scaleX: group.scaleX, scaleY: group.scaleY });
                             return;
                           }
-                          const edit = transformEdit(item, resolved, time, { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY(), rotation: node.rotation() }, lineName);
+                          const nodeTransform = { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY(), rotation: node.rotation() };
+                          if (stepEditTarget(project, item.id, time)) {
+                            const stepEdit = stepTransformEdit(project, item, resolved, time, nodeTransform, lineName);
+                            node.scaleX(resolved.scale);
+                            node.scaleY(resolved.scale);
+                            if (!applyStepEdit(item.id, stepEdit)) node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation });
+                            return;
+                          }
+                          const edit = transformEdit(item, resolved, time, nodeTransform, lineName);
                           // react-konva only re-applies props that changed; scale props didn't, so reset by hand.
                           node.scaleX(resolved.scale);
                           node.scaleY(resolved.scale);
