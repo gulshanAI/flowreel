@@ -367,6 +367,13 @@
         },
         "rotate": {
           "type": "number"
+        },
+        "moves": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/move"
+          }
         }
       }
     },
@@ -1465,6 +1472,108 @@
           ]
         }
       }
+    },
+    "move": {
+      "type": "object",
+      "description": "A change over time (see Moves in docs/scene-format.md).",
+      "required": [
+        "time"
+      ],
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "to": {
+          "$ref": "#/$defs/point"
+        },
+        "along": {
+          "type": "string",
+          "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_-]*(\\s+back)?\\s*$",
+          "description": "A line or arrow id; \"id back\" travels end to start."
+        },
+        "turn": {
+          "type": "boolean"
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 20
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "ease": {
+          "$ref": "#/$defs/easing"
+        }
+      },
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "to",
+          "along"
+        ]
+      },
+      "dependentRequired": {
+        "turn": [
+          "along"
+        ]
+      },
+      "anyOf": [
+        {
+          "required": [
+            "to"
+          ]
+        },
+        {
+          "required": [
+            "along"
+          ]
+        },
+        {
+          "required": [
+            "scale"
+          ]
+        },
+        {
+          "required": [
+            "rotate"
+          ]
+        },
+        {
+          "required": [
+            "opacity"
+          ]
+        },
+        {
+          "required": [
+            "fill"
+          ]
+        },
+        {
+          "required": [
+            "border"
+          ]
+        },
+        {
+          "required": [
+            "color"
+          ]
+        }
+      ]
     }
   }
 }

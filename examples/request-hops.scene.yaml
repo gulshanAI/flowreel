@@ -1,0 +1,95 @@
+# A request hops from the browser to the API and the database and back; then a cache slides in beside the API
+version: 1
+name: Request hops
+canvas:
+  size: 9:16
+  length: 12
+  pattern:
+    type: dots
+    fade: center
+defaults:
+  out: fade 0.4s
+items:
+  - id: title
+    text: Where does a request go?
+    fontSize: 56
+    at: [540, 200]
+    time: 0
+    in: slideUp
+  - id: client
+    box: Browser
+    size: [360, 150]
+    at: [540, 520]
+    time: 0.3
+    in: pop 0.5s back
+  - id: api
+    box: API server
+    size: [360, 150]
+    at: [540, 900]
+    time: 0.5
+    in: pop 0.5s back
+  - id: db
+    box: Database
+    size: [360, 150]
+    at: [540, 1500]
+    time: 0.7
+    in: pop 0.5s back
+    moves:
+      - time: 8 - 8.4         # under load: it swells and turns red
+        scale: 1.08
+        fill: "#7f1d1d"
+        border: "#ef4444"
+      - time: 10 - 10.4       # the cache takes the pressure off
+        scale: 1
+        fill: "#161618"
+        border: "#2c2c31"
+  - id: req1
+    arrow: client.bottom -> api.top
+    time: 1
+  - id: req2
+    arrow: api.bottom -> db.top
+    time: 1.2
+  - id: packet
+    icon: mail
+    size: 90
+    color: "#f5a524"
+    at: [540, 640]
+    time: 2 - 7.8
+    in: pop 0.3s
+    moves:
+      - time: 2 - 3.2
+        along: req1
+      - time: 3.4 - 4.6
+        along: req2
+      - time: 5 - 6.2         # the answer comes back the same way
+        along: req2 back
+      - time: 6.4 - 7.6
+        along: req1 back
+  - id: cache
+    box: Cache
+    size: [280, 130]
+    at: [1300, 1200]          # starts off the canvas
+    time: 8
+    in: none
+    moves:
+      - time: 8.5 - 9.5
+        to: [860, 1200]
+        ease: spring
+  - id: toCache
+    arrow: api.right -> cache.top
+    time: 9.5
+  - id: step1
+    text: "1 · the request travels down"
+    fontSize: 40
+    at: [540, 1760]
+    time: 2 - 4.8
+  - id: step2
+    text: "2 · the answer comes back up"
+    fontSize: 40
+    at: [540, 1760]
+    time: 5 - 7.8
+  - id: step3
+    text: "3 · a cache slides in to help"
+    fontSize: 40
+    at: [540, 1760]
+    time: 8.2 - 12

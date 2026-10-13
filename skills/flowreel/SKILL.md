@@ -1,6 +1,6 @@
 ---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, meters, looping animations, glow highlights with an optional spotlight, animated background patterns, and voiceover, music and sound effects, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list and sounds from the Sound names list at the end.
+description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, items that move (along arrows, to new places, growing, turning, fading or changing colour), meters, looping animations, glow highlights with an optional spotlight, animated background patterns, and voiceover, music and sound effects, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list and sounds from the Sound names list at the end.
 ---
 
 # Scene code reference
@@ -293,7 +293,7 @@ out: fade 300ms
 | `typewriter` | ✓ | | text only |
 | `draw` | ✓ | | lines and arrows only |
 
-Easings are `linear`, `easeIn`, `easeOut` (default), `easeInOut` and `back`. Every item fades in and
+Easings are `linear`, `easeIn`, `easeOut` (default), `easeInOut`, `back` and `spring`. Every item fades in and
 out by default; lines and arrows `draw` in. A top-level `defaults:` block with `in:` and/or `out:`
 changes this for every item that doesn't set its own (where the type fits the item).
 
@@ -366,6 +366,82 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
   on. The glowing item stays bright, and so does the item its window follows (the caption that
   explains it). Give anything else that must stay readable its own `focus` glow.
 - `glowColor`, `glowStrength`, `breathe` and `focus` only work together with `glow`.
+
+## Moves
+
+A move changes a placed item over time: it goes to a new place, or travels along a line or arrow, and it can
+grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, icons and meters can move.
+
+```yaml
+- id: packet
+  icon: mail
+  size: 90
+  at: [540, 640]
+  time: 2 - 8
+  moves:
+    - time: 2 - 3.2         # video time, like time:; "2" alone means 0.6 s from 2 s
+      along: req1           # travels along the arrow req1, start to end
+    - time: 3.4 - 4.6
+      along: req2
+    - time: 5 - 6.2
+      along: req2 back      # end to start: the answer comes back
+- id: cache
+  box: Cache
+  at: [1300, 1200]          # starts off the canvas
+  moves:
+    - time: 8.5 - 9.5
+      to: [860, 1200]       # where its centre goes, like at:
+      ease: spring          # overshoots a little and settles
+- id: db
+  box: Database
+  moves:
+    - time: 9 - 9.4
+      scale: 1.1
+      fill: "#7f1d1d"
+      border: "#ef4444"
+```
+
+| Key | Meaning |
+|---|---|
+| `time` | when it runs: `2 - 3.5`, or `2` for 0.6 s from 2 s. Video time, like `time:` |
+| `to` | `[x, y]`: where its centre goes |
+| `along` | a line or arrow id: the item travels its path from start to end; with `back` after the id (`req1 back`) it goes from end to start |
+| `turn` | `true`: the item faces the way it travels (with `along` only); its own `rotate` sets which way is forward |
+| `scale` | its size, 1 = its own (0.05–20) |
+| `rotate` | degrees, like the item's `rotate` |
+| `opacity` | 0–1 |
+| `fill`, `border`, `color` | colours, meaning what they mean in Style for the kind (below) |
+| `ease` | `linear`, `easeIn`, `easeOut`, `easeInOut` (default), `back` or `spring` |
+
+| Kind | Colours a move can change |
+|---|---|
+| box, circle | `fill`, `border`, `color` (the label) |
+| text | `color` |
+| icon | `color` |
+| meter | `fill` (the track), `border`, `color` (the bar) |
+
+- Every value a move sets holds afterwards, until a later move changes it. Before its first move the item is
+  where `at` puts it.
+- A move needs at least one of `to`, `along`, `scale`, `rotate`, `opacity`, `fill`, `border` and `color`. `to`
+  and `along` don't go together, and `rotate` doesn't go with `turn: true`.
+- An item's moves can't overlap in time.
+- With `along`, the item jumps to the start of the line when the move begins, and rests at its end afterwards.
+  Give a packet the same start time as its first move, so it appears on the line.
+- An item can't travel along a line attached to itself. Lines and arrows don't take moves; they follow the
+  items they connect, so moving a box moves its arrows too.
+
+### Choosing moves
+
+- **A request, message or packet** going from one service to the next: a small icon (`mail`, `file-text`,
+  `key-round`, `package`) with one `along` move per hop, and `back` for the answer. Leave 0.2 s or more between
+  hops so each one reads.
+- **Rearranging a diagram** (making room, adding a cache or a replica): `to` with the default `easeInOut`,
+  0.6–1 s, while a caption explains it.
+- **Emphasis:** a short `scale: 1.1` to `1.2`, or a colour change (red for overload, green for a hit), over
+  0.3–0.5 s.
+- **Flying in or out:** place the item off the canvas and give it a `to` move; `spring` or `back` lands with a
+  little bounce.
+- Prefer a few clear moves to many small ones.
 
 ## Sounds
 

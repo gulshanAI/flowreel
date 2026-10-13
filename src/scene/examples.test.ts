@@ -6,7 +6,7 @@ import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
 import soundGuide from '../../docs/sound.md?raw';
 import { sceneToProject } from './index';
-import { drawContext, frameAt } from '../render/describe';
+import { drawContext, frameAt, linkPath } from '../render/describe';
 import { getIconNode, ICON_NAMES } from '../icons/lucide';
 import { BUILTIN_NAMES } from '../audio/builtins';
 
@@ -62,9 +62,44 @@ describe('examples, guide and schema agree', () => {
     ['a volume of 30 (meaning 30%)', { sounds: [{ sound: 'ding', volume: 30 }] }],
     ['loopSound without a loop', { items: [{ box: 'a', loopSound: 'ding' }] }],
     ['a file name with capitals', { items: [{ box: 'a', sound: 'My Take.webm' }] }],
+    ['moves on an arrow', { items: [{ arrow: 'a -> b', moves: [{ time: 1, scale: 2 }] }] }],
+    ['a move going both to a place and along a line', { items: [{ box: 'a', moves: [{ time: 1, to: [1, 2], along: 'l' }] }] }],
+    ['turn without along', { items: [{ box: 'a', moves: [{ time: 1, to: [1, 2], turn: true }] }] }],
+    ['a move that changes nothing', { items: [{ box: 'a', moves: [{ time: 1 }] }] }],
+    ['a move scale of 50', { items: [{ box: 'a', moves: [{ time: 1, scale: 50 }] }] }],
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('documents moves in the guide', () => {
+    const section = guide.split('## Moves')[1]?.split('\n## ')[0] ?? '';
+    for (const word of ['time', 'to', 'along', 'back', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color', 'ease', 'spring']) {
+      expect(section).toContain(`\`${word}\``);
+    }
+    expect(section).toContain('### Choosing moves');
+  });
+
+  it('shows a packet hopping along arrows and a box sliding with its arrow attached in an example', () => {
+    const text = Object.entries(examples).find(([path]) => path.endsWith('request-hops.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(text).project!;
+    const ctx = drawContext(project, () => undefined);
+    const packet = project.items.find((item) => item.id === 'packet')!;
+    expect(packet.moves!.filter((m) => m.along).length).toBeGreaterThanOrEqual(4);
+    expect(packet.moves!.some((m) => m.along?.reverse)).toBe(true);
+    // Mid-hop the packet is on its arrow's path.
+    const hop = packet.moves![0];
+    const mid = frameAt(packet, (hop.start + hop.end) / 2, ctx).pose!.center;
+    const path = ctx.path(hop.along!.line, (hop.start + hop.end) / 2, packet.id)!;
+    expect(path.some(([x, y]) => Math.hypot(x - mid[0], y - mid[1]) < 200)).toBe(true);
+    // The cache slides in, and the arrow to it follows.
+    const cache = project.items.find((item) => item.id === 'cache')!;
+    const slide = cache.moves!.find((m) => m.to)!;
+    const arrow = project.items.find((item) => item.link && 'item' in item.link.to && item.link.to.item === 'cache')!;
+    const end = linkPath(arrow, ctx, slide.end + 0.5).at(-1)!;
+    const box = ctx.bounds('cache', slide.end + 0.5)!;
+    expect(end[0]).toBeGreaterThanOrEqual(box.x - 1);
+    expect(end[0]).toBeLessThanOrEqual(box.x + box.width + 1);
   });
 
   it('accepts every glow form the editor reads', () => {
