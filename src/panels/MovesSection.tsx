@@ -84,6 +84,13 @@ function MoveRow({ item, move, index, moves, lines, lookup, duration, onChange, 
   const goal: Goal = move.along ? 'along' : move.to ? 'place' : 'stay';
   const last = changeCount(move) === 1;
   const base = basePose(item);
+  const allItems = useEditor((s) => s.project.items);
+  /** The picker always lists the stored line, even if it is gone or now attached to this item. */
+  const lineOptions = lines.map((line) => ({ value: line.id, label: line.name }));
+  if (move.along && !lineOptions.some((o) => o.value === move.along!.line)) {
+    const stored = allItems.find((other) => other.id === move.along!.line);
+    lineOptions.unshift({ value: move.along.line, label: stored ? `${stored.name} (attached to this item)` : 'Missing line' });
+  }
   const goalOptions: { value: Goal; label: string }[] = [
     ...(last && goal !== 'stay' ? [] : [{ value: 'stay' as Goal, label: 'Stays where it is' }]),
     { value: 'place', label: 'Goes to a place' },
@@ -155,7 +162,7 @@ function MoveRow({ item, move, index, moves, lines, lookup, duration, onChange, 
           <SelectField
             label="Line"
             value={move.along.line}
-            options={lines.map((line) => ({ value: line.id, label: line.name }))}
+            options={lineOptions}
             onChange={(line) => onChange({ ...move, along: { ...move.along!, line } })}
           />
           <label className="toggle-row">
