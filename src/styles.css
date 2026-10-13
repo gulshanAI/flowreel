@@ -372,7 +372,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .move-target { display: flex; flex-direction: column; gap: 4px; }
 
 /* steps lane */
-.tl-step-lane { position: relative; height: 26px; border-bottom: 1px solid var(--border); }
+.tl-step-lane { position: relative; touch-action: pan-y; height: 26px; border-bottom: 1px solid var(--border); }
 .tl-step-label { height: 26px; padding-right: 2px; cursor: default; border-bottom: 1px solid var(--border); }
 .tl-step-label .icon-button { width: 22px; height: 22px; margin-left: auto; }
 .tl-step {
@@ -386,9 +386,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: 11px;
   line-height: 18px;
   padding: 0 6px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   cursor: pointer;
   touch-action: none;
 }
@@ -396,6 +393,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: color-mix(in srgb, #f5a524 34%, transparent);
   border-color: #f5a524;
 }
+.tl-step-text { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .tl-step-edge { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; }
 .tl-bar.locked { cursor: default; opacity: 0.85; }
 .tl-bar.locked:active { cursor: default; }

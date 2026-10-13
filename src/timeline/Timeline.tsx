@@ -217,7 +217,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
                     setTime(block.settled);
                   }}
                 >
-                  {block.label}
+                  <span className="tl-step-text">{block.label}</span>
                   <div className="tl-step-edge" onPointerDown={(event) => startStepEdge(event, block.id)} onClick={(event) => event.stopPropagation()} />
                 </div>
               ))}
