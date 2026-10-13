@@ -12,6 +12,7 @@ import { TYPE_ICON } from '../ui/typeIcons';
 import { useElementSize } from '../ui/useElementSize';
 import { formatTime, tickStep } from './formatTime';
 import { trackPointer } from './pointer';
+import { barShift, dragBlock, type BlockMode } from './moveBlocks';
 import { SoundLabels, SoundTracks } from './SoundRows';
 import { soundMarks } from './soundTimeline';
 import { drawContext } from '../render/describe';
@@ -98,15 +99,13 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
     setPlaying(false);
     const originX = event.clientX;
     const { start, end } = item;
-    const length = end - start;
     beginGesture(useEditor);
     trackPointer(
       event,
       (move) => {
         const delta = (move.clientX - originX) / pps;
         if (mode === 'move') {
-          const nextStart = clamp(start + delta, 0, project.duration - length);
-          updateItem(item.id, { start: nextStart, end: nextStart + length });
+          updateItem(item.id, barShift(item, delta, project.duration));
         } else if (mode === 'start') {
           updateItem(item.id, { start: clamp(start + delta, 0, end - MIN_ITEM_LENGTH) });
         } else {
@@ -114,6 +113,29 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
         }
       },
       () => endGesture(useEditor),
+    );
+  };
+
+  const startMoveDrag = (event: ReactPointerEvent<HTMLElement>, item: Item, index: number, mode: BlockMode) => {
+    event.stopPropagation();
+    if (pps <= 0 || !item.moves) return;
+    select(item.id);
+    setPlaying(false);
+    const originX = event.clientX;
+    const moves = item.moves;
+    let dragged = false;
+    beginGesture(useEditor);
+    trackPointer(
+      event,
+      (move) => {
+        if (Math.abs(move.clientX - originX) > 3) dragged = true;
+        if (dragged) updateItem(item.id, { moves: dragBlock(moves, index, mode, (move.clientX - originX) / pps, project.duration) });
+      },
+      (cancelled) => {
+        endGesture(useEditor);
+        // A click on a block (no drag) shows where that move ends.
+        if (!dragged && !cancelled && mode === 'move') setTime(moves[index].end);
+      },
     );
   };
 
@@ -157,7 +179,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} />
+              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
@@ -178,9 +200,10 @@ interface TrackBarProps {
   /** When this item's sounds play, as video times. */
   marks: number[];
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => void;
+  onMovePointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, index: number, mode: BlockMode) => void;
 }
 
-function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown }: TrackBarProps) {
+function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown, onMovePointerDown }: TrackBarProps) {
   const { inDur, outDur } = phaseDurations(item);
   return (
     <div
@@ -199,6 +222,18 @@ function TrackBar({ item, pps, selected, spanOf, marks, onPointerDown }: TrackBa
             style={{ left: (span.start - item.start) * pps, width: (span.end - span.start) * pps, background: item.glow!.color }}
           />
         ))}
+      {item.moves?.map((m, i) => (
+        <div
+          key={i}
+          className="tl-bar-move"
+          style={{ left: (m.start - item.start) * pps, width: Math.max(4, (m.end - m.start) * pps) }}
+          title={`Move ${i + 1}: ${m.start.toFixed(2)}s – ${m.end.toFixed(2)}s`}
+          onPointerDown={(event) => onMovePointerDown(event, item, i, 'move')}
+        >
+          <div className="tl-move-edge left" onPointerDown={(event) => onMovePointerDown(event, item, i, 'start')} />
+          <div className="tl-move-edge right" onPointerDown={(event) => onMovePointerDown(event, item, i, 'end')} />
+        </div>
+      ))}
       {marks.map((t, i) => (
         <span key={i} className="tl-sound-mark" style={{ left: (t - item.start) * pps }} />
       ))}

@@ -138,6 +138,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-bar-in { left: 0; }
 .tl-bar-out { right: 0; }
 .tl-bar-glow { position: absolute; bottom: 0; height: 3px; border-radius: 2px; opacity: 0.9; pointer-events: none; }
+.tl-bar-move { position: absolute; bottom: 2px; height: 7px; z-index: 2; background: #f5a524; border-radius: 4px; opacity: 0.85; cursor: grab; }
+.tl-bar-move:hover { opacity: 1; }
+.tl-move-edge { position: absolute; top: -3px; bottom: -3px; width: 6px; cursor: ew-resize; }
+.tl-move-edge.left { left: -3px; }
+.tl-move-edge.right { right: -3px; }
 .tl-bar.selected .tl-bar-in, .tl-bar.selected .tl-bar-out { background: rgba(245, 165, 36, 0.22); }
 .tl-bar-label { position: relative; padding: 0 10px; overflow: hidden; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .tl-edge { position: absolute; top: 0; bottom: 0; z-index: 1; width: 7px; cursor: ew-resize; }
