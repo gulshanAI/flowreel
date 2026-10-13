@@ -418,3 +418,69 @@ describe('patching sounds that were written differently', () => {
     expect(patched).toContain('at: 2 # two');
   });
 });
+
+describe('patching moves', () => {
+  const TEXT = `items:
+  - id: a
+    box: a
+    at: [200, 300]
+  - id: b
+    box: b
+    at: [600, 300]
+  - id: l
+    arrow: a -> b
+  - id: p
+    icon: mail
+    moves:
+      - time: 1 - 2 # first hop
+        along: l
+      - time: 3 - 4 # slide
+        to: [500, 900]
+`;
+  const withMoves = (project: Project, moves: Item['moves']) => edit(project, 'p', (item) => ({ ...item, moves }));
+
+  it("changes only the edited move's value, keeping every comment", () => {
+    const project = load(TEXT);
+    const moves = project.items.find((i) => i.id === 'p')!.moves!;
+    const out = patchScene(TEXT, withMoves(project, [moves[0], { ...moves[1], to: [520, 900] }]), measure);
+    expect(out).toContain('- time: 1 - 2 # first hop');
+    expect(out).toContain('- time: 3 - 4 # slide');
+    expect(out).toContain('to: [520, 900]');
+  });
+
+  it('adds a move and keeps the comments of the others', () => {
+    const project = load(TEXT);
+    const moves = project.items.find((i) => i.id === 'p')!.moves!;
+    const out = patchScene(TEXT, withMoves(project, [...moves, { start: 5, end: 5.6, easing: 'easeInOut', scale: 2 }]), measure);
+    expect(out).toContain('# first hop');
+    expect(out).toContain('# slide');
+    expect(out).toContain('- time: 5 - 5.6\n        scale: 2');
+  });
+
+  it('removes the first move and the second keeps its comment', () => {
+    const project = load(TEXT);
+    const moves = project.items.find((i) => i.id === 'p')!.moves!;
+    const out = patchScene(TEXT, withMoves(project, [moves[1]]), measure);
+    expect(out).not.toContain('first hop');
+    expect(out).toContain('- time: 3 - 4 # slide');
+  });
+
+  it('removes moves: altogether', () => {
+    const out = patchScene(TEXT, withMoves(load(TEXT), undefined), measure);
+    expect(out).not.toContain('moves:');
+  });
+
+  it('rewrites a move along a removed arrow as the project has it, keeping comments elsewhere', () => {
+    const project = load(`# scene\n${TEXT}`);
+    const p = project.items.find((i) => i.id === 'p')!;
+    const next: Project = {
+      ...project,
+      items: project.items.filter((i) => i.id !== 'l').map((i) => (i.id === 'p' ? { ...p, moves: [{ start: 1, end: 2, easing: 'easeInOut', to: [500, 300] }, p.moves![1]] } : i)),
+    };
+    const out = patchScene(`# scene\n${TEXT}`, next, measure);
+    expect(out.startsWith('# scene')).toBe(true);
+    expect(out).not.toContain('along: l');
+    expect(out).toContain('to: [500, 300]');
+    expect(sceneToProject(out, measure).problems).toEqual([]);
+  });
+});

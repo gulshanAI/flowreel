@@ -1,4 +1,4 @@
-import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Pattern, Project, SoundClip, TextProps } from '../model/types';
+import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, TextProps } from '../model/types';
 import { sameLevel } from '../model/meter';
 import { ITEM_SOUND_MOMENTS, sameSource } from '../model/sound';
 import { patternFields } from './patternFields';
@@ -122,6 +122,33 @@ export function sameClips(a?: SoundClip[], b?: SoundClip[]): boolean {
   return x.length === y.length && x.every((clip, i) => sameClip(clip, y[i]));
 }
 
+const samePoint = (a?: Point, b?: Point) => (!a || !b ? !a && !b : near(a[0], b[0]) && near(a[1], b[1]));
+const sameNumber = (a?: number, b?: number) => (a === undefined || b === undefined ? a === b : near(a, b, 0.005));
+
+export function sameMove(a: Move, b: Move): boolean {
+  const x = a.along;
+  const y = b.along;
+  return (
+    near(a.start, b.start, 0.005) &&
+    near(a.end, b.end, 0.005) &&
+    a.easing === b.easing &&
+    samePoint(a.to, b.to) &&
+    (!x || !y ? !x && !y : x.line === y.line && x.reverse === y.reverse && x.turn === y.turn) &&
+    sameNumber(a.scale, b.scale) &&
+    sameNumber(a.rotation, b.rotation) &&
+    sameNumber(a.opacity, b.opacity) &&
+    a.fill === b.fill &&
+    a.border === b.border &&
+    a.color === b.color
+  );
+}
+
+export function sameMoves(a?: Move[], b?: Move[]): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((m, i) => sameMove(m, y[i]));
+}
+
 export function sameItem(a: Item, b: Item): boolean {
   return (
     a.id === b.id &&
@@ -138,6 +165,7 @@ export function sameItem(a: Item, b: Item): boolean {
     sameMeter(a.meter, b.meter) &&
     sameLoop(a.loop, b.loop) &&
     sameGlow(a.glow, b.glow) &&
+    sameMoves(a.moves, b.moves) &&
     sameItemSounds(a.sounds, b.sounds) &&
     near(a.start, b.start, 0.005) &&
     near(a.end, b.end, 0.005) &&

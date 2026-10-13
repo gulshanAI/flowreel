@@ -6,13 +6,13 @@ import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
-import { readScene } from './read';
+import { readMoveValue, readScene } from './read';
 import { KIND_KEY } from '../model/sound';
-import { resolveScene, sceneIds } from './resolve';
-import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, samePattern } from './compare';
+import { resolveScene, sceneIds, sceneMove } from './resolve';
+import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern } from './compare';
 import { ID_PATTERN } from '../model/ids';
 import {
   animText,
@@ -25,6 +25,8 @@ import {
   itemSoundValues,
   linkValue,
   loopValues,
+  moveValue,
+  moveValues,
   pillValue,
   sceneItemValue,
   serializeProject,
@@ -195,6 +197,17 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
       if (!glow.items.length) GLOW_KEYS.forEach((key) => node.delete(key));
       else if (glow.items.length === 1) node.set('glow', glow.items[0]);
     }
+    // Moves along a removed line have become moves to where it ended in the project: write them as it has them.
+    const moves = node.get('moves', true);
+    const alongRemoved = (entry: unknown) => {
+      const along = isMap(entry) ? entry.get('along') : undefined;
+      return typeof along === 'string' && !keep.has(along.trim().split(/\s+/)[0]);
+    };
+    if (isSeq(moves) && moves.items.some(alongRemoved)) {
+      const written = moveValues(item).moves;
+      if (written) setValue(doc, node, 'moves', written);
+      else node.delete('moves');
+    }
   });
   return true;
 }
@@ -290,6 +303,53 @@ function patchPattern(doc: Document, canvas: YAMLMap, have: Pattern | undefined,
   }
 }
 
+/**
+ * Writes the wanted moves. Each code entry that already says exactly what a wanted move says is kept as it is (with
+ * its comments); the other wanted moves take the remaining entries in order, edited key by key; the rest are new.
+ */
+function patchMoves(doc: Document, node: YAMLMap, want: Item): void {
+  const wanted = (want.moves ?? []).map(moveValue);
+  if (!wanted.length) {
+    node.delete('moves');
+    return;
+  }
+  const seq = node.get('moves', true);
+  if (!isSeq(seq)) {
+    setValue(doc, node, 'moves', wanted);
+    return;
+  }
+  const kind = TYPE_KIND[want.type];
+  const entries = seq.items as unknown[];
+  const written = (entry: unknown) => {
+    if (!isMap(entry)) return undefined;
+    const move = readMoveValue(entry.toJSON(), kind);
+    return move && JSON.stringify(moveValue(sceneMove(move)));
+  };
+  const used = new Set<number>();
+  const exact = wanted.map((w) => {
+    const k = entries.findIndex((entry, i) => !used.has(i) && written(entry) === JSON.stringify(w));
+    if (k >= 0) used.add(k);
+    return k;
+  });
+  const free = entries.map((_, i) => i).filter((i) => !used.has(i) && isMap(entries[i]));
+  seq.items = wanted.map((w, j) => {
+    if (exact[j] >= 0) return entries[exact[j]];
+    const k = free.shift();
+    if (k === undefined) {
+      const fresh = doc.createNode(w);
+      flowLeafArrays(fresh);
+      return fresh;
+    }
+    const entry = entries[k] as YAMLMap;
+    const before = entry.toJSON() as Record<string, unknown>;
+    for (const key of MOVE_KEYS) {
+      if (w[key] === undefined) entry.delete(key);
+      else if (JSON.stringify(before[key]) !== JSON.stringify(w[key])) setValue(doc, entry, key, w[key]);
+    }
+    return entry;
+  }) as typeof seq.items;
+}
+
 function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   const set: Setter = (key, value) => setValue(doc, node, key, value);
   const remove: Remover = (keys) => keys.forEach((key) => node.delete(key));
@@ -310,6 +370,7 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   if (!sameLoop(have.loop, want.loop)) patchKeys(set, remove, LOOP_KEYS, loopValues(have), loopValues(want));
   if (!sameGlow(have.glow, want.glow)) patchKeys(set, remove, GLOW_KEYS, glowValues(have), glowValues(want));
   if (!sameItemSounds(have.sounds, want.sounds)) patchKeys(set, remove, ITEM_SOUND_KEYS, itemSoundValues(have), itemSoundValues(want));
+  if (!sameMoves(have.moves, want.moves)) patchMoves(doc, node, want);
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
   if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);

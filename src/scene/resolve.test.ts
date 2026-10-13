@@ -350,3 +350,24 @@ describe('sceneIds', () => {
     expect(problems.map((p) => p.message)).toContain('id "a" is already used by an item');
   });
 });
+
+describe('moves', () => {
+  const scene = (moves: unknown, extra: unknown[] = []) =>
+    sceneToProject(JSON.stringify({ items: [{ id: 'a', box: 'a', at: [200, 300] }, { id: 'b', box: 'b', at: [600, 300] }, { id: 'l', arrow: 'a -> b' }, { id: 'p', icon: 'mail', moves }, ...extra] }));
+
+  it('fills in defaults: 0.6 s without an end, easeInOut, no turn; sorted by start', () => {
+    const { project, problems } = scene([{ time: 3, scale: 2 }, { time: '1 - 2', along: 'l back' }]);
+    expect(problems).toEqual([]);
+    expect(project!.items.find((i) => i.id === 'p')!.moves).toEqual([
+      { start: 1, end: 2, easing: 'easeInOut', along: { line: 'l', reverse: true, turn: false } },
+      { start: 3, end: 3.6, easing: 'easeInOut', scale: 2 },
+    ]);
+  });
+
+  it('needs along to name an existing line or arrow that is not attached to the item', () => {
+    expect(scene([{ time: 1, along: 'nope' }]).problems.map((p) => p.message)).toEqual(['no item with id "nope"']);
+    expect(scene([{ time: 1, along: 'b' }]).problems.map((p) => p.message)).toEqual(['"b" is a box; along takes a line or arrow']);
+    const own = sceneToProject(JSON.stringify({ items: [{ id: 'a', box: 'a', moves: [{ time: 1, along: 'l' }] }, { id: 'b', box: 'b' }, { id: 'l', arrow: 'a -> b' }] }));
+    expect(own.problems.map((p) => p.message)).toEqual(['"a" can\'t travel along "l": that arrow is attached to it']);
+  });
+});

@@ -1,6 +1,6 @@
-import type { Anim, AnimType, Item, Pattern, Project, SoundClip, TextProps } from '../model/types';
+import type { Anim, AnimType, Item, Move, Pattern, Project, SoundClip, TextProps } from '../model/types';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
-import { COMMON_ANIMS, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
+import { COMMON_ANIMS, DEFAULT_MOVE_EASING, DEFAULT_MOVE_LENGTH, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
 import { fitTextBox, type MeasureText } from '../model/textFit';
 import { idBase, uniqueId } from '../model/ids';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
@@ -19,6 +19,7 @@ import {
   type SceneClip,
   type SceneDoc,
   type SceneItem,
+  type SceneMove,
   type ScenePattern,
 } from './format';
 import { didYouMean } from './suggest';
@@ -41,6 +42,20 @@ export function sceneIds(scene: { items: readonly SceneItem[]; sounds: readonly 
 
 /** Ids for scene items alone. */
 export const assignIds = (items: readonly SceneItem[]): string[] => sceneIds({ items, sounds: [] }).items;
+
+/** A move from scene code: no end = the default length, default easing, no turning. */
+export function sceneMove(m: SceneMove): Move {
+  const move: Move = { start: m.time.start, end: m.time.end ?? m.time.start + DEFAULT_MOVE_LENGTH, easing: m.ease ?? DEFAULT_MOVE_EASING };
+  if (m.to) move.to = m.to;
+  if (m.along) move.along = { line: m.along.line, reverse: m.along.reverse, turn: m.turn ?? false };
+  if (m.scale !== undefined) move.scale = m.scale;
+  if (m.rotate !== undefined) move.rotation = m.rotate;
+  if (m.opacity !== undefined) move.opacity = m.opacity;
+  if (m.fill !== undefined) move.fill = m.fill;
+  if (m.border !== undefined) move.border = m.border;
+  if (m.color !== undefined) move.color = m.color;
+  return move;
+}
 
 const isLineKind = (item: SceneItem) => item.kind === 'line' || item.kind === 'arrow';
 
@@ -125,6 +140,7 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
   if (s.glow) {
     item.glow = { ...newGlow(s.glow), color: s.glowColor ?? PALETTE.accent, strength: s.glowStrength ?? 1, breathe: s.breathe ?? false, focus: s.focus ?? false };
   }
+  if (s.moves?.length) item.moves = s.moves.map(sceneMove).sort((a, b) => a.start - b.start);
   if (s.sounds) {
     item.sounds = {};
     for (const moment of ITEM_SOUND_MOMENTS) {
@@ -231,6 +247,17 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
   scene.items.forEach((s, i) => {
     if (s.start?.item !== undefined) findRef(s.start.item, ['items', i, 'start']);
     for (const w of s.glow ?? []) if ('item' in w) findRef(w.item, ['items', i, 'glow']);
+    (s.moves ?? []).forEach((m, k) => {
+      if (!m.along) return;
+      const path = ['items', i, 'moves', k, 'along'];
+      const j = findRef(m.along.line, path);
+      if (j === undefined) return;
+      const line = scene.items[j];
+      if (!isLineKind(line)) fail(path, `"${m.along.line}" is a ${line.kind}; along takes a line or arrow`);
+      else if (line.link && [line.link.from, line.link.to].some((end) => 'item' in end && end.item === ids[i])) {
+        fail(path, `"${ids[i]}" can't travel along "${m.along.line}": that ${line.kind} is attached to it`);
+      }
+    });
   });
 
   // Timing, following after/with to the items they refer to.

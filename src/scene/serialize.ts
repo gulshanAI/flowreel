@@ -1,6 +1,6 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
-import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Point, Project, SoundClip } from '../model/types';
-import { PALETTE } from '../model/defaults';
+import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Move, Point, Project, SoundClip } from '../model/types';
+import { DEFAULT_MOVE_EASING, PALETTE } from '../model/defaults';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { levelText } from '../model/meter';
@@ -197,6 +197,27 @@ function linkValues(item: Item, link: Link): Record<string, unknown> {
 }
 
 /** One item as scene code: explicit id, kind, geometry and timing, and only the style that isn't default. */
+/** A move as scene code: its time, where it goes, and only the targets it sets (ease only when it isn't easeInOut). */
+export function moveValue(move: Move): Record<string, unknown> {
+  const value: Record<string, unknown> = { time: `${round2(move.start)} - ${round2(move.end)}` };
+  if (move.to) value.to = [round2(move.to[0]), round2(move.to[1])];
+  if (move.along) {
+    value.along = move.along.reverse ? `${move.along.line} back` : move.along.line;
+    if (move.along.turn) value.turn = true;
+  }
+  if (move.scale !== undefined) value.scale = round2(move.scale);
+  if (move.rotation !== undefined) value.rotate = round2(move.rotation);
+  if (move.opacity !== undefined) value.opacity = round2(move.opacity);
+  if (move.fill !== undefined) value.fill = colorValue(move.fill);
+  if (move.border !== undefined) value.border = colorValue(move.border);
+  if (move.color !== undefined) value.color = colorValue(move.color);
+  if (move.easing !== DEFAULT_MOVE_EASING) value.ease = move.easing;
+  return value;
+}
+
+/** An item's moves key, when it has any. */
+export const moveValues = (item: Item): { moves?: Record<string, unknown>[] } => (item.moves?.length ? { moves: item.moves.map(moveValue) } : {});
+
 export function sceneItemValue(item: Item): Record<string, unknown> {
   const kind = TYPE_KIND[item.type];
   const d = defaultsFor(item.type);
@@ -216,6 +237,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
   value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);
+  Object.assign(value, moveValues(item));
   return value;
 }
 

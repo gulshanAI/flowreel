@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipValue, serializeProject } from './serialize';
+import { clipValue, moveValue, serializeProject } from './serialize';
 import { newClip } from '../model/sound';
 import { sceneToProject } from './index';
 import { sameProject } from './compare';
@@ -209,5 +209,47 @@ describe('sounds', () => {
 
   it('writes no sounds list when there are none', () => {
     expect(serializeProject(defaultProject())).not.toContain('sounds:');
+  });
+});
+
+describe('moves', () => {
+  it('writes each move: time, where it goes, then only the targets it sets; ease only when not easeInOut', () => {
+    expect(moveValue({ start: 1, end: 2.5, easing: 'easeInOut', along: { line: 'l', reverse: true, turn: true } })).toEqual({ time: '1 - 2.5', along: 'l back', turn: true });
+    expect(moveValue({ start: 3, end: 3.6, easing: 'spring', to: [10.123, 20], scale: 1.2, rotation: 15, opacity: 0.5, fill: 'transparent', border: '#ffffff', color: '#000000' })).toEqual({
+      time: '3 - 3.6',
+      to: [10.12, 20],
+      scale: 1.2,
+      rotate: 15,
+      opacity: 0.5,
+      fill: 'none',
+      border: '#ffffff',
+      color: '#000000',
+      ease: 'spring',
+    });
+  });
+
+  it('round-trips a project with moves', () => {
+    const text = `items:
+  - id: a
+    box: a
+    at: [200, 300]
+  - id: b
+    box: b
+    at: [600, 300]
+  - id: l
+    arrow: a -> b
+  - id: p
+    icon: mail
+    moves:
+      - time: 1 - 2
+        along: l
+      - time: 3 - 4
+        to: [500, 900]
+        ease: back
+`;
+    const project = sceneToProject(text).project!;
+    const again = sceneToProject(serializeProject(project)).project!;
+    expect(sameProject(again, project)).toBe(true);
+    expect(serializeProject(project)).toContain('      - time: 1 - 2\n        along: l\n');
   });
 });
