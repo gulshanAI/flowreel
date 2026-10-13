@@ -582,3 +582,92 @@ describe('moves in the store', () => {
     expect(items(store).find((item) => item.id === copy)!.moves![0].to).toEqual([124, 124]);
   });
 });
+
+describe('steps in the store', () => {
+  const steps = (store: ReturnType<typeof fresh>) => store.getState().project.steps ?? [];
+
+  it('adds a step after the one at the playhead, selects it, and lengthens the video when needed', () => {
+    const store = fresh();
+    const first = store.getState().addStep();
+    expect(first).toBe('step1');
+    store.getState().updateStep(first, { hold: 9 });
+    store.getState().setTime(1);
+    const second = store.getState().addStep();
+    expect(steps(store).map((s) => s.id)).toEqual(['step1', 'step2']);
+    expect(store.getState().selectedId).toBe(second);
+    expect(store.getState().project.duration).toBe(12);
+  });
+
+  it('removing an item takes it out of every step', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const s1 = store.getState().addStep();
+    store.getState().updateStep(s1, { add: [a] });
+    const s2 = store.getState().addStep(s1);
+    store.getState().updateStep(s2, { move: { [a]: { scale: 2 } }, remove: [a] });
+    store.getState().removeItem(a);
+    expect(steps(store).map((s) => [s.add, s.remove, s.move])).toEqual([
+      [[], [], {}],
+      [[], [], {}],
+    ]);
+  });
+
+  it('deleting a step hands its adds and removes on', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const b = store.getState().addItem('circle');
+    const s1 = store.getState().addStep();
+    const s2 = store.getState().addStep(s1);
+    const s3 = store.getState().addStep(s2);
+    store.getState().updateStep(s1, { add: [a] });
+    store.getState().updateStep(s2, { add: [b], remove: [a] });
+    store.getState().removeStep(s2);
+    expect(steps(store).map((s) => [s.id, s.add, s.remove])).toEqual([
+      [s1, [a, b], []],
+      [s3, [], [a]],
+    ]);
+  });
+
+  it('removing the first step hands its adds to the next one', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const s1 = store.getState().addStep();
+    const s2 = store.getState().addStep(s1);
+    store.getState().updateStep(s1, { add: [a] });
+    store.getState().removeStep(s1);
+    expect(steps(store)).toMatchObject([{ id: s2, add: [a] }]);
+  });
+
+  it('moves a step earlier or later', () => {
+    const store = fresh();
+    const s1 = store.getState().addStep();
+    const s2 = store.getState().addStep(s1);
+    store.getState().moveStep(s2, 'earlier');
+    expect(steps(store).map((s) => s.id)).toEqual([s2, s1]);
+  });
+
+  it('a duplicate of an item steps control joins the same steps', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const s1 = store.getState().addStep();
+    store.getState().updateStep(s1, { add: [a] });
+    const copy = store.getState().duplicateItem(a)!;
+    expect(steps(store)[0].add).toEqual([a, copy]);
+  });
+
+  it('Delete on a selected step removes it, and its id frees up for new items', () => {
+    const store = fresh();
+    const s1 = store.getState().addStep();
+    store.getState().removeItem(s1);
+    expect(steps(store)).toEqual([]);
+  });
+
+  it('a glow that followed a removed step lets go', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    const s1 = store.getState().addStep();
+    store.getState().updateItem(a, { glow: { windows: [{ item: s1 }], color: '#ffffff', strength: 1, breathe: false, focus: false } });
+    store.getState().removeStep(s1);
+    expect(items(store)[0].glow).toBeUndefined();
+  });
+});

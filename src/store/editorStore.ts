@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
-import type { Item, ItemType, Move, Link, LinkEnd, Point, Project, Side, SoundClip, SoundKind, SoundSource } from '../model/types';
+import type { Item, ItemType, Move, Link, LinkEnd, Point, Project, Side, SoundClip, Step, SoundKind, SoundSource } from '../model/types';
 import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
 import { clipDefaults, ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip, normalizeItemSound, takenIds } from '../model/sound';
 import { phaseDurations } from '../engine/resolveItem';
 import { normalizeGlow } from '../engine/glow';
 import { normalizeMoves, offsetMoves, poseAt, type MoveLookup } from '../engine/move';
+import { newStep, normalizeSteps, stepIndexAt, stepSpans } from '../engine/steps';
 import { drawContext } from '../render/describe';
 import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
@@ -23,7 +24,7 @@ const HISTORY_LIMIT = 100;
 /** A clip added this close to the end (its length unknown) starts from the beginning instead, like a recording. */
 const ADD_NEAR_END = 0.5;
 
-export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' | 'background' | 'pattern' | 'duration'>>;
+export type ProjectSettings = Partial<Pick<Project, 'name' | 'width' | 'height' | 'background' | 'pattern' | 'duration' | 'steps' | 'captions'>>;
 
 export interface EditorState {
   project: Project;
@@ -38,6 +39,11 @@ export interface EditorState {
   /** Adds a box (a circle for circles, copying size and style) at `at`, connected from `from`; returns its id. */
   connectToNew: (from: { item: string; side?: Side }, at: Point) => string | null;
   updateItem: (id: string, patch: Partial<Item>) => void;
+  addStep: (afterId?: string) => string;
+  updateStep: (id: string, patch: Partial<Omit<Step, 'id'>>) => void;
+  setSteps: (steps: Step[]) => void;
+  removeStep: (id: string) => void;
+  moveStep: (id: string, direction: 'earlier' | 'later') => void;
   removeItem: (id: string) => void;
   duplicateItem: (id: string) => string | null;
   moveLayer: (id: string, direction: 'up' | 'down') => void;
@@ -73,7 +79,7 @@ function normalizeSounds(item: Item): Item['sounds'] {
 }
 
 /** Everything that holds an id: new items and clips must not reuse one. */
-const idHolders = (project: Project) => [...project.items, ...(project.sounds ?? [])];
+const idHolders = (project: Project) => [...project.items, ...(project.sounds ?? []), ...(project.steps ?? [])];
 
 function normalizeItem(item: Item, duration: number): Item {
   const next: Item = {
@@ -159,7 +165,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
     temporal(
       (set, get) => {
         /** Every project change from the editor also patches the scene code. */
-        const commit = (project: Project, extra: Partial<EditorState> = {}) => {
+        const commit = (next: Project, extra: Partial<EditorState> = {}) => {
+          const project = normalizeSteps(next);
           const current = get();
           const sceneText = project === current.project ? current.sceneText : patchScene(current.sceneText, project);
           set({ ...extra, project, sceneText });
@@ -208,7 +215,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             shape = { ...shape, x: round2(x), y: round2(y) };
             const placedShape = placeInTime(shape, project, time);
             const items = [...project.items, placedShape.item];
-            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: [...items, ...(project.sounds ?? [])] });
+            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: [...items, ...(project.sounds ?? []), ...(project.steps ?? [])] });
             const link: Link = { from, to: { item: placedShape.item.id }, route: 'elbow', dash: false, heads: 'end' };
             const placedArrow = placeInTime({ ...arrow, link }, project, time);
             commit({ ...project, items: [...items, placedArrow.item] }, { selectedId: placedShape.item.id, time: placedShape.time });
@@ -223,8 +230,61 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             });
           },
 
+          addStep: (afterId) => {
+            const { project, time } = get();
+            const steps = project.steps ?? [];
+            const spans = stepSpans(steps, project.duration);
+            const after = afterId !== undefined ? steps.findIndex((s) => s.id === afterId) : (stepIndexAt(spans, time) ?? -1);
+            const step = newStep(uniqueId('step', takenIds(project)));
+            const next = [...steps];
+            next.splice(after + 1, 0, step);
+            const last = stepSpans(next, project.duration).at(-1)!;
+            const end = last.start + next[next.length - 1].hold;
+            const duration = Math.max(project.duration, Math.min(DURATION_MAX, round2(end)));
+            commit({ ...project, duration, steps: next }, { selectedId: step.id, time: stepSpans(next, duration)[after + 1].start });
+            return step.id;
+          },
+
+          updateStep: (id, patch) => {
+            const { project } = get();
+            commit({ ...project, steps: (project.steps ?? []).map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+          },
+
+          setSteps: (steps) => {
+            const { project } = get();
+            commit({ ...project, steps });
+          },
+
+          removeStep: (id) => {
+            const { project, selectedId } = get();
+            const steps = [...(project.steps ?? [])];
+            const k = steps.findIndex((s) => s.id === id);
+            if (k < 0) return;
+            const gone = steps[k];
+            const before = steps[k - 1];
+            const after = steps[k + 1];
+            if (before) steps[k - 1] = { ...before, add: [...before.add, ...gone.add] };
+            else if (after) steps[k + 1] = { ...after, add: [...gone.add, ...after.add] };
+            if (after) steps[k + 1] = { ...steps[k + 1], remove: [...gone.remove, ...steps[k + 1].remove] };
+            steps.splice(k, 1);
+            const lookup = drawContext(project, () => undefined);
+            const items = project.items.map((item) => forgetRemoved(item, new Set([id]), lookup));
+            commit({ ...project, items, steps }, { selectedId: selectedId === id ? null : selectedId });
+          },
+
+          moveStep: (id, direction) => {
+            const { project } = get();
+            const steps = [...(project.steps ?? [])];
+            const k = steps.findIndex((s) => s.id === id);
+            const j = direction === 'earlier' ? k - 1 : k + 1;
+            if (k < 0 || j < 0 || j >= steps.length) return;
+            [steps[k], steps[j]] = [steps[j], steps[k]];
+            commit({ ...project, steps });
+          },
+
           removeItem: (id) => {
             const { project, selectedId } = get();
+            if (project.steps?.some((s) => s.id === id)) return get().removeStep(id);
             if (project.sounds?.some((clip) => clip.id === id)) return get().removeClip(id);
             // Lines and arrows connected to the removed item go with it; loops and glows that referred to any of them let go.
             const removed = new Set(project.items.filter((item) => item.id === id || linksTo(item, id)).map((item) => item.id));
@@ -243,7 +303,9 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24, ...(source.moves && { moves: offsetMoves(source.moves, 24, 24) }) };
             const items = [...project.items];
             items.splice(index + 1, 0, copy);
-            commit({ ...project, items }, { selectedId: copy.id });
+            const swap = (ids: string[]) => ids.flatMap((x) => (x === id ? [x, copy.id] : [x]));
+            const steps = project.steps?.map((s) => ({ ...s, add: swap(s.add), remove: swap(s.remove) }));
+            commit({ ...project, items, ...(steps && { steps }) }, { selectedId: copy.id });
             return copy.id;
           },
 
@@ -337,7 +399,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               return;
             }
             const { selectedId, time } = get();
-            const keep = project.items.some((item) => item.id === selectedId) || !!project.sounds?.some((clip) => clip.id === selectedId);
+            const keep = project.items.some((item) => item.id === selectedId) || !!project.sounds?.some((clip) => clip.id === selectedId) || !!project.steps?.some((step) => step.id === selectedId);
             set({
               project,
               sceneText: text,

@@ -55,8 +55,12 @@ export const isFileName = (name: string): boolean => /\.[A-Za-z0-9]+$/.test(name
 export const sourceFromName = (name: string): SoundSource => (isFileName(name) ? { file: name } : { builtin: name });
 
 /** Every id in use: items and clips share one id space. */
-export const takenIds = (project: Pick<Project, 'items' | 'sounds'>): Set<string> =>
-  new Set([...project.items.map((item) => item.id), ...(project.sounds ?? []).map((clip) => clip.id)]);
+export const takenIds = (project: Pick<Project, 'items' | 'sounds' | 'steps'>): Set<string> =>
+  new Set([
+    ...project.items.map((item) => item.id),
+    ...(project.sounds ?? []).map((clip) => clip.id),
+    ...(project.steps ?? []).map((step) => step.id),
+  ]);
 
 /** Every sound the project uses, from its clips and its items' moments, each once. */
 export function usedSources(project: Pick<Project, 'items' | 'sounds'>): SoundSource[] {

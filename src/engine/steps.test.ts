@@ -3,7 +3,7 @@ import { createItem } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import type { Item, Project, Step } from '../model/types';
 import { phaseDurations } from './resolveItem';
-import { CAPTION_PREFIX, effectiveProject, isCaption, newStep, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
+import { CAPTION_PREFIX, effectiveProject, isCaption, newStep, normalizeSteps, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
 
 export const step = (id: string, over: Partial<Step> = {}): Step => ({ ...newStep(id), ...over });
 
@@ -141,5 +141,43 @@ describe('effectiveProject', () => {
   it('is memoised per project object', () => {
     const p = project([box('a')], [step('s1', { add: ['a'] })]);
     expect(effectiveProject(p)).toBe(effectiveProject(p));
+  });
+});
+
+describe('normalizeSteps', () => {
+  it('drops unknown ids, second adds, early removes and changes for items not on screen; rounds values', () => {
+    const p = project([box('a'), box('b')], [
+      step('s1', { add: ['a', 'ghost', 'a'], move: { b: { to: [1, 2] } } }),
+      step('s2', { add: ['a', 'b'], remove: ['b'], move: { a: { to: [3.333, 4] } } }),
+      step('s3', { remove: ['a', 'a'], move: { a: { scale: 99 } } }),
+    ]);
+    expect(normalizeSteps(p).steps!.map((s) => [s.add, s.remove, s.move])).toEqual([
+      [['a'], [], {}],
+      [['b'], [], { a: { to: [3.33, 4] } }],
+      [[], ['a'], {}],
+    ]);
+  });
+
+  it('keeps holds and transitions in range, rounds them, and drops a pin before the previous start', () => {
+    const p = project([], [step('s1', { hold: 0.01, transition: 0.01 }), step('s2', { time: 5.556 }), step('s3', { time: 1 })]);
+    const steps = normalizeSteps(p).steps!;
+    expect(steps.map((s) => [s.hold, s.transition, s.time])).toEqual([
+      [0.2, 0.1, undefined],
+      [3, 0.8, 5.56],
+      [3, 0.8, undefined],
+    ]);
+    expect('time' in steps[0]).toBe(false);
+  });
+
+  it('drops along when its line is gone, and a change left empty', () => {
+    const p = project([box('a')], [step('s1', { add: ['a'] }), step('s2', { move: { a: { along: { line: 'gone', reverse: false, turn: true } } } })]);
+    expect(normalizeSteps(p).steps![1].move).toEqual({});
+  });
+
+  it('removes the steps key when no steps are left, and leaves projects without steps alone', () => {
+    const plain = project([], []);
+    expect('steps' in normalizeSteps(plain)).toBe(false);
+    const none = { ...defaultProject() };
+    expect(normalizeSteps(none)).toBe(none);
   });
 });

@@ -206,4 +206,14 @@ describe('item sounds in saves', () => {
     const item = { ...box, sounds: { in: { source: { builtin: 'ding' } } } };
     expect(isProject({ ...defaultProject(), items: [item] })).toBe(false);
   });
+  it('accepts projects with steps and captions, and refuses malformed steps', () => {
+    const withSteps = (steps: unknown, captions?: unknown) => ({ ...defaultProject(), steps, ...(captions !== undefined && { captions }) });
+    const good = { id: 's1', say: 'Hi', hold: 3, transition: 0.8, easing: 'easeInOut', add: ['a'], remove: [], move: { a: { to: [1, 2] } } };
+    expect(isProject(withSteps([good]))).toBe(true);
+    expect(isProject(withSteps([{ ...good, time: 4 }], { at: [1, 2], fontSize: 40, color: '#ffffff', pill: false }))).toBe(true);
+    expect(isProject(withSteps([{ ...good, hold: '3' }]))).toBe(false);
+    expect(isProject(withSteps([{ ...good, add: 'a' }]))).toBe(false);
+    expect(isProject(withSteps([{ ...good, move: { a: { to: 'x' } } }]))).toBe(false);
+    expect(isProject(withSteps([good], { at: [1, 2] }))).toBe(false);
+  });
 });

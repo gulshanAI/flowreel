@@ -1,5 +1,16 @@
-import type { Item, Move, Project, Step } from '../model/types';
-import { CAPTION_FADE, DEFAULT_MOVE_EASING, DEFAULT_STEP_HOLD, DEFAULT_STEP_TRANSITION, defaultCaptions } from '../model/defaults';
+import type { Item, Move, Project, Step, StepChange } from '../model/types';
+import {
+  CAPTION_FADE,
+  DEFAULT_MOVE_EASING,
+  DEFAULT_STEP_HOLD,
+  DEFAULT_STEP_TRANSITION,
+  MAX_STEPS,
+  MIN_MOVE_LENGTH,
+  MIN_STEP_HOLD,
+  MOVE_SCALE,
+  defaultCaptions,
+} from '../model/defaults';
+import { clamp, round2 } from '../model/math';
 import { createItem } from '../model/createItem';
 import { fitTextBox } from '../model/textFit';
 import { phaseDurations } from './resolveItem';
@@ -147,4 +158,62 @@ export function effectiveProject(project: Project): Project {
     built.set(project, out);
   }
   return out;
+}
+
+/** A step change with its numbers in range and in hundredths; `along` goes when its line is gone. */
+function tidyChange(change: StepChange, lines: ReadonlySet<string>): StepChange {
+  const out: StepChange = {};
+  if (change.to) out.to = [round2(change.to[0]), round2(change.to[1])];
+  if (change.along && lines.has(change.along.line)) out.along = change.along;
+  if (change.scale !== undefined) out.scale = round2(clamp(change.scale, MOVE_SCALE[0], MOVE_SCALE[1]));
+  if (change.rotation !== undefined) out.rotation = round2(change.rotation);
+  if (change.opacity !== undefined) out.opacity = round2(clamp(change.opacity, 0, 1));
+  for (const key of ['fill', 'border', 'color'] as const) if (change[key] !== undefined) out[key] = change[key];
+  return out;
+}
+
+const unique = (ids: readonly string[]) => [...new Set(ids)];
+
+/**
+ * Steps as the editor keeps them:
+ * - ids that exist; each item added once and removed once at a later step;
+ * - changes only for items on screen at that step (and not leaving at it);
+ * - holds and transitions in range, in hundredths; pins no earlier than the previous step's start;
+ * - none left = no `steps` key.
+ */
+export function normalizeSteps(project: Project): Project {
+  const steps = project.steps;
+  if (!steps) return project;
+  if (!steps.length) {
+    const { steps: _gone, ...rest } = project;
+    return rest;
+  }
+  const ids = new Set(project.items.map((item) => item.id));
+  const lines = new Set(project.items.filter((item) => item.link).map((item) => item.id));
+  const added = new Map<string, number>();
+  const removed = new Set<string>();
+  let previous = -Infinity;
+  let next = 0;
+  const out = steps.slice(0, MAX_STEPS).map((step, k): Step => {
+    const hold = round2(Math.max(MIN_STEP_HOLD, step.hold));
+    const transition = round2(Math.max(MIN_MOVE_LENGTH, step.transition));
+    let time = step.time === undefined ? undefined : round2(Math.max(0, step.time));
+    if (time !== undefined && time < previous) time = undefined;
+    const start = time ?? next;
+    previous = start;
+    next = start + hold;
+    const add = unique(step.add).filter((id) => ids.has(id) && !added.has(id));
+    for (const id of add) added.set(id, k);
+    const remove = unique(step.remove).filter((id) => added.has(id) && added.get(id)! < k && !removed.has(id));
+    for (const id of remove) removed.add(id);
+    const move: Record<string, StepChange> = {};
+    for (const [id, change] of Object.entries(step.move)) {
+      if (!added.has(id) || removed.has(id)) continue;
+      const tidy = tidyChange(change, lines);
+      if (Object.keys(tidy).length) move[id] = tidy;
+    }
+    const { time: _old, ...rest } = step;
+    return { ...rest, hold, transition, ...(time !== undefined && { time }), add, remove, move };
+  });
+  return { ...project, steps: out };
 }

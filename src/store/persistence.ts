@@ -150,6 +150,26 @@ const isMove = (value: unknown) =>
   [value.scale, value.rotation, value.opacity].every((v) => isOptional(v, isNumber)) &&
   [value.fill, value.border, value.color].every((v) => isOptional(v, isString));
 
+const isChange = (value: unknown) => isMove({ ...(isObject(value) ? value : {}), start: 0, end: 1, easing: 'linear' }) && isObject(value);
+
+const isStep = (value: unknown) =>
+  isObject(value) &&
+  isString(value.id) &&
+  isString(value.say) &&
+  isNumber(value.hold) &&
+  isNumber(value.transition) &&
+  (value.time === undefined || isNumber(value.time)) &&
+  EASING_NAMES.has(value.easing as string) &&
+  Array.isArray(value.add) &&
+  value.add.every(isString) &&
+  Array.isArray(value.remove) &&
+  value.remove.every(isString) &&
+  isObject(value.move) &&
+  Object.values(value.move).every(isChange);
+
+const isCaptionStyle = (value: unknown) =>
+  isObject(value) && isPoint(value.at) && isNumber(value.fontSize) && isString(value.color) && typeof value.pill === 'boolean';
+
 /** Deep enough that rendering a loaded item can't hit a missing nested field (e.g. from an older save). */
 function isItemLike(value: unknown): boolean {
   if (!isObject(value)) return false;
@@ -183,7 +203,9 @@ export function isProject(value: unknown): value is Project {
     isNumber(value.duration) &&
     Array.isArray(value.items) &&
     value.items.every(isItemLike) &&
-    (value.sounds === undefined || (Array.isArray(value.sounds) && value.sounds.every(isClip)))
+    (value.sounds === undefined || (Array.isArray(value.sounds) && value.sounds.every(isClip))) &&
+    (value.steps === undefined || (Array.isArray(value.steps) && value.steps.every(isStep))) &&
+    (value.captions === undefined || isCaptionStyle(value.captions))
   );
 }
 
