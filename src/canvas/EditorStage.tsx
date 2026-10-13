@@ -17,7 +17,8 @@ import { defaultRoute, moveLink, withEnd } from '../model/links';
 import { round2 } from '../model/math';
 import { sourceFromName } from '../model/sound';
 import { NodeView } from './NodeView';
-import { dragPatch, transformPatch } from './transformMath';
+import { dragEdit, motionPath, transformEdit } from './moveEdit';
+import { editTarget } from '../engine/move';
 import { acceptBox } from './boundBox';
 import { FIT_VIEW, isFit, pinchView, viewTransform, type Pinch, type View } from './viewMath';
 import { Icon } from '../ui/Icon';
@@ -68,7 +69,7 @@ export function EditorStage() {
   const project = useEditor((s) => s.project);
   const time = useEditor((s) => s.time);
   const selectedId = useEditor((s) => s.selectedId);
-  const { select, updateItem, addItem, setPlaying, connect, connectToNew } = useEditor.getState();
+  const { select, updateItem, addItem, setPlaying, connect, connectToNew, setTime } = useEditor.getState();
   useSyncExternalStore(subscribeIconImages, iconImagesVersion);
   const touch = useTouch();
   const sizes = touch ? TOUCH_SIZES : MOUSE_SIZES;
@@ -82,10 +83,10 @@ export function EditorStage() {
   /** Screen pixels in canvas units. */
   const px = (screen: number) => screen / scale;
 
-  // While an item is dragged, its arrows re-route from where it is now; the store changes once, on release.
-  const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
+  // While an item is dragged, its arrows re-route from where the drag would put it; the store changes once, on release.
+  const [moving, setMoving] = useState<{ id: string; item: Item } | null>(null);
   const ctx = useMemo(() => {
-    const items = moving ? project.items.map((item) => (item.id === moving.id ? { ...item, x: moving.x, y: moving.y } : item)) : project.items;
+    const items = moving ? project.items.map((item) => (item.id === moving.id ? moving.item : item)) : project.items;
     return drawContext({ ...project, items }, getIconImage);
   }, [project, moving]);
   const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage) : ctx), [project, moving, ctx]);
@@ -93,14 +94,25 @@ export function EditorStage() {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [labelEdit, setLabelEdit] = useState<{ id: string; value: string; x: number; y: number } | null>(null);
   const cancelLabel = useRef(false);
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef<number | undefined>(undefined);
+  const showNote = (text: string) => {
+    window.clearTimeout(noteTimer.current);
+    setNote(text);
+    noteTimer.current = window.setTimeout(() => setNote(null), 2500);
+  };
+  useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+  const lineName = (id: string) => live.current.project.items.find((other) => other.id === id)?.name ?? id;
 
   const groupRefs = useRef(new Map<string, Konva.Group>());
   const transformerRef = useRef<Konva.Transformer>(null);
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
 
   // Gesture handlers run outside React's render; they read the latest values from here.
-  const live = useRef({ project, time, scale, originX, originY, sizes, view, size });
-  live.current = { project, time, scale, originX, originY, sizes, view, size };
+  const live = useRef({ project, time, scale, originX, originY, sizes, view, size, ctx });
+  live.current = { project, time, scale, originX, originY, sizes, view, size, ctx };
+  /** The item's box at the playhead, with its moves. */
+  const boxAt = (item: Item, t = live.current.time) => live.current.ctx.bounds(item.id, t) ?? boundsOf(item);
 
   // Item groups mount/unmount as the playhead moves, so re-attach the transformer after every render.
   useEffect(() => {
@@ -123,7 +135,7 @@ export function EditorStage() {
     for (let i = p.items.length - 1; i >= 0; i--) {
       const item = p.items[i];
       if (item.link || item.id === exclude || !resolveItem(item, t).visible) continue;
-      if (contains(inflate(boundsOf(item), (z.dotOffset + z.dot + 4) / s), point)) return item;
+      if (contains(inflate(boxAt(item), (z.dotOffset + z.dot + 4) / s), point)) return item;
     }
     return undefined;
   };
@@ -131,7 +143,7 @@ export function EditorStage() {
   const targetAt = (point: Point, exclude?: string): Target | undefined => {
     const item = itemAt(point, exclude);
     if (!item) return undefined;
-    const bounds = boundsOf(item);
+    const bounds = boxAt(item);
     const side = SIDES.find((s) => {
       const [x, y] = sidePoint(bounds, s);
       return Math.hypot(x - point[0], y - point[1]) <= live.current.sizes.snap / live.current.scale;
@@ -280,21 +292,22 @@ export function EditorStage() {
   const previewPath = useMemo((): Point[] => {
     if (!gesture) return [];
     if (gesture.kind === 'connect') {
-      const fromBounds = ctx.bounds(gesture.from.item);
+      const fromBounds = ctx.bounds(gesture.from.item, time);
       if (!fromBounds) return [];
-      const targetBounds = gesture.target && ctx.bounds(gesture.target.item);
+      const targetBounds = gesture.target && ctx.bounds(gesture.target.item, time);
       const to = targetBounds ? { bounds: targetBounds, side: gesture.target!.side } : { point: gesture.pointer };
       // Like the arrow it will become, it routes around what is on screen now.
-      const obstacles = ctx.during ? ctx.during(time, time + 0.01) : ctx.obstacles;
+      const obstacles = ctx.during ? ctx.during(time, time + 0.01, time) : ctx.obstacles;
       return routePath({ from: { bounds: fromBounds, side: gesture.from.side }, to, route: 'elbow', obstacles });
     }
     const item = project.items.find((other) => other.id === gesture.linkId);
     if (!item?.link) return [];
     const end = gesture.target ? asEnd(gesture.target) : { point: gesture.pointer };
-    return linkPath({ ...item, link: relink(item.link, gesture.end, end) }, ctx);
+    return linkPath({ ...item, link: relink(item.link, gesture.end, end) }, ctx, time);
   }, [gesture, ctx, project.items, time]);
 
-  const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx) : []), [selected, ctx, gesture]);
+  const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx, time) : []), [selected, ctx, gesture, time]);
+  const route = useMemo(() => (selected && !selected.link && selected.moves?.length && !gesture ? motionPath(selected, ctx, time) : undefined), [selected, ctx, time, gesture]);
   // Touch has no hover: the selected item, if on screen now, shows its dots instead.
   const hovered = hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
   const touchDots = touch && selected && !selected.link && resolveItem(selected, time).visible ? selected : undefined;
@@ -302,7 +315,7 @@ export function EditorStage() {
   const targetItem = gesture?.target ? project.items.find((item) => item.id === gesture.target!.item) : undefined;
 
   const openLabelEditor = (item: Item) => {
-    const path = linkPath(item, ctx);
+    const path = linkPath(item, ctx, live.current.time);
     if (path.length < 2) return;
     const [x, y] = pointAlong(path, 0.5);
     setLabelEdit({ id: item.id, value: item.text?.content ?? '', x: originX + x * scale, y: originY + y * scale });
@@ -406,8 +419,8 @@ export function EditorStage() {
                         }}
                         onDragMove={(event) => {
                           if (item.link) return;
-                          const { x, y } = dragPatch(item, resolved, event.target.x(), event.target.y());
-                          setMoving({ id: item.id, x: x!, y: y! });
+                          const edit = dragEdit(item, resolved, time, event.target.x(), event.target.y(), lineName);
+                          if (!edit.refused) setMoving({ id: item.id, item: { ...item, ...edit.patch } });
                         }}
                         onDragEnd={(event) => {
                           setMoving(null);
@@ -419,7 +432,14 @@ export function EditorStage() {
                             updateItem(item.id, { link: moveLink(item.link, event.target.x() - group.x, event.target.y() - group.y) });
                             return;
                           }
-                          updateItem(item.id, dragPatch(item, resolved, event.target.x(), event.target.y()));
+                          const edit = dragEdit(item, resolved, time, event.target.x(), event.target.y(), lineName);
+                          if (edit.refused) {
+                            event.target.position({ x: group.x, y: group.y });
+                            showNote(edit.refused);
+                            return;
+                          }
+                          updateItem(item.id, edit.patch);
+                          if (edit.jumpTo !== undefined && Math.abs(edit.jumpTo - time) > 1e-6) setTime(edit.jumpTo);
                         }}
                         // Playback would keep re-applying the loop's scale and rotation over the resize.
                         onTransformStart={() => setPlaying(false)}
@@ -429,17 +449,17 @@ export function EditorStage() {
                             node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation, scaleX: group.scaleX, scaleY: group.scaleY });
                             return;
                           }
-                          const patch = transformPatch(item, resolved, {
-                            x: node.x(),
-                            y: node.y(),
-                            scaleX: node.scaleX(),
-                            scaleY: node.scaleY(),
-                            rotation: node.rotation(),
-                          });
+                          const edit = transformEdit(item, resolved, time, { x: node.x(), y: node.y(), scaleX: node.scaleX(), scaleY: node.scaleY(), rotation: node.rotation() }, lineName);
                           // react-konva only re-applies props that changed; scale props didn't, so reset by hand.
                           node.scaleX(resolved.scale);
                           node.scaleY(resolved.scale);
-                          updateItem(item.id, patch);
+                          if (edit.refused) {
+                            node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation });
+                            showNote(edit.refused);
+                            return;
+                          }
+                          updateItem(item.id, edit.patch);
+                          if (edit.jumpTo !== undefined && Math.abs(edit.jumpTo - time) > 1e-6) setTime(edit.jumpTo);
                         }}
                       >
                         {hitPath ? (
@@ -456,9 +476,18 @@ export function EditorStage() {
                 })}
               </Group>
 
+              {route && (
+                <Group listening={false}>
+                  <Line points={flatten(route.points)} stroke={ACCENT} strokeWidth={px(2)} dash={[px(6), px(6)]} opacity={0.5} lineCap="round" lineJoin="round" />
+                  {route.ends.map(([x, y], i) => (
+                    <Circle key={i} x={x} y={y} radius={px(4)} fill={ACCENT} opacity={0.85} />
+                  ))}
+                </Group>
+              )}
+
               {dotItem &&
                 SIDES.map((side) => {
-                  const [x, y] = sidePoint(boundsOf(dotItem), side);
+                  const [x, y] = sidePoint(boxAt(dotItem), side);
                   const [nx, ny] = NORMAL[side];
                   return (
                     <Circle
@@ -510,9 +539,9 @@ export function EditorStage() {
                 <Group listening={false}>
                   {targetItem && (
                     <>
-                      <Rect {...inflate(boundsOf(targetItem), px(6))} stroke={ACCENT} strokeWidth={px(2)} cornerRadius={px(8)} />
+                      <Rect {...inflate(boxAt(targetItem), px(6))} stroke={ACCENT} strokeWidth={px(2)} cornerRadius={px(8)} />
                       {SIDES.map((side) => {
-                        const [x, y] = sidePoint(boundsOf(targetItem), side);
+                        const [x, y] = sidePoint(boxAt(targetItem), side);
                         const snapped = gesture.target?.side === side;
                         return <Circle key={side} x={x} y={y} radius={px(snapped ? 8 : 5)} fill={snapped ? ACCENT : DARK} stroke={ACCENT} strokeWidth={px(1.5)} />;
                       })}
@@ -537,7 +566,7 @@ export function EditorStage() {
             <Transformer
               ref={transformerRef}
               enabledAnchors={selected ? anchorsFor(selected) : []}
-              keepRatio={selected?.type === 'text' || selected?.type === 'icon'}
+              keepRatio={selected?.type === 'text' || selected?.type === 'icon' || (!!selected && !selected.link && editTarget(selected, time).kind !== 'item')}
               flipEnabled={false}
               rotateAnchorOffset={sizes.rotate}
               anchorSize={sizes.anchor}
@@ -552,6 +581,7 @@ export function EditorStage() {
           </Layer>
         </Stage>
       )}
+      {note && <div className="stage-note">{note}</div>}
       {labelEdit && (
         <input
           className="label-editor"

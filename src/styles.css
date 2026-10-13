@@ -346,3 +346,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @keyframes record-blink { 50% { opacity: 0.3; } }
 .record-overlay.message { width: max-content; max-width: calc(100vw - 32px); flex-wrap: wrap; justify-content: center; border-radius: 16px; font-size: 13px; }
 .record-overlay.message.error { border-color: #b91c1c; }
+
+.stage-note {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  background: #1f1f23;
+  color: #f4f4f5;
+  border: 1px solid #2c2c31;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 5;
+  white-space: nowrap;
+}
