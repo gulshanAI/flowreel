@@ -102,6 +102,23 @@ Select a clip to edit it in Properties:
 New music starts at 30 % volume with a 1 s fade in and a 2 s fade out, loops, and gets quieter under the voice.
 Voice and effects start at 100 % with no fades. **Delete** (⌫) and **Duplicate** (⌘D) work on a selected clip.
 
+### Music: every way to have it
+
+| You want | How, in the editor | In scene code |
+|---|---|---|
+| A built-in track under the whole video | Sounds → **Music** → click `music-calm` (calm, best under a voice), `music-tech` (techno, tech topics) or `music-upbeat` (energetic). It loops to the end, fades in and out, and gets quieter under the voice. | `- music: music-calm` |
+| Your own track | **Upload** it to My sounds and click it. Tracks longer than 20 s go to the Music row; otherwise set **Row** to Music. | `- music: my-song.mp3` |
+| A different track per act | Add two music clips. Drag the first one's right edge to where act 1 ends, and drag the second to where act 2 starts. Overlapping their fades makes a crossfade. | `length:` on the first, `at:` on the second |
+| Music that plays once and ends | Untick **Loop to fill** | `loop: false` |
+| Start inside the track, for example at the drop | Drag the clip's left edge, or set **Trim** | `trim: 8s` |
+| Keep the music level while the voice speaks | Untick **Lower under voice** | `duck: false` |
+| Louder, softer, longer or shorter fades | **Volume** (20–35 % works for most reels), **Fade in**, **Fade out** | `volume: 25%`, `fade: 2`, or `fadeIn`/`fadeOut` |
+| A short sting instead of a bed | Use a jingle (`jingle-intro`, `jingle-outro`, `jingle-short`, `jingle-win`). They go on the Effects row. | `- sound: jingle-intro` |
+| No music | Leave it out. A voiceover alone or effects alone are fine. | — |
+
+Two music clips can play at once, so limit each one's length unless you want them to overlap. The scene-code guide has
+a full two-act example with a crossfade and jingles: the **Music** section of [`scene-format.md`](scene-format.md#music).
+
 ### Sounds on an item's moments
 
 Every item has a **Sound** section in Properties:
@@ -192,7 +209,12 @@ items:
   id, and no item can reuse a clip's.
 - Editing in the editor changes only the keys that differ and keeps your comments, as for items.
 - The JSON Schema (`public/scene.schema.json`) and the AI skill (`skills/flowreel/SKILL.md`) cover all of this. The skill
-  lists the exact sound names.
+  has three parts for sound:
+  - the exact **Sound names**;
+  - a **Choosing sounds** table that maps each kind of moment to fitting sounds and volumes;
+  - a **Music** section with every way to use music.
+
+  The AI system prompt (`src/ai/prompts.ts`) tells the AI to use them, and to use a file name only when the user gives one.
 
 ---
 
@@ -426,7 +448,7 @@ npm run test:e2e                            # all end-to-end checks
 ### When you change how sound works
 
 Keep these in step:
-- [`scene-format.md`](scene-format.md) (Sounds section and its writing rule);
+- [`scene-format.md`](scene-format.md) (the Sounds section with Choosing sounds and Music, and its writing rule);
 - `public/scene.schema.json`;
 - `scripts/sync-skill.mjs` (then run `npm run sync:skill`);
 - `src/ai/prompts.ts`;

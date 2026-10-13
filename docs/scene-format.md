@@ -426,6 +426,79 @@ once per letter as it types (very fast typing ticks on fewer letters, at least 0
 short burst of key ticks. One item plays at most one sound every 0.12 s, and at most 24 item sounds play at once
 (sounds on the timeline are never dropped).
 
+### Choosing sounds
+
+Use only names from the **Sound names** list. Pick by the moment:
+
+| Moment | Sounds |
+|---|---|
+| Something flies or slides in (a title, a caption) | `whoosh`, `swoosh` |
+| A box, card or icon appears | `pop`, `pop-2`, `pop-3` |
+| A small step: a button press, a toggle, a list item | `click`, `click-2`, `tick`, `switch`, `toggle` |
+| Typewriter text | `typing` |
+| A message or notification arrives | `ding`, `notify`, `notify-2` |
+| It worked: a correct answer, a cache hit, a pass | `chime`, `success`, `success-2` |
+| It failed: an error, a rejected request, a crash | `error`, `error-2` |
+| Something heavy or slow lands: a database call, a block, a wall | `thud`, `thud-2`, `impact`, `punch` |
+| Data, electricity, speed, a glitch or a hack | `zap`, `zap-2`, `glitch`, `glitch-2` |
+| A build-up before a reveal | `riser` (2 s), `riser-long` (4 s); start it so it ends at the reveal: `at` = reveal time − its length |
+| Requests arriving (`loopSound` with `on: arrivals`) | `tick`, `pop-2` or `click-2`, at 40–70% |
+| Opening or closing a reel | `jingle-intro`, `jingle-outro`; `jingle-short` for a quick sting, `jingle-win` for a win |
+| Music under the whole video | `music-calm` (calm, best under a voice), `music-tech` (techno, tech topics), `music-upbeat` (energetic) |
+
+Effects sound best at 60–100%, repeated ticks at 40–70%, and music at 20–35%.
+
+### Music
+
+Music is a `music:` entry in `sounds:`. There are several ways to use it:
+
+- **One track under the whole video.** Write a built-in music name. It loops to the end of the video, fades in over 1 s
+  and out over 2 s, plays at 30%, and gets quieter (to 30% of its volume) while a voice clip plays.
+- **The creator's own track.** Write its file name from My sounds, like `music: my-song.mp3`. Use a file name only when
+  the user gives you one; it stays silent until that file is added to My sounds.
+- **A track per act.** Give the first track a `length` and start the next with `at`. Overlapping their fades makes a
+  crossfade.
+- **Play once instead of looping.** Write `loop: false`, for a track that has its own ending.
+- **Start inside the track.** Use `trim` to skip a slow intro, for example `trim: 8s` to start at the drop.
+- **Keep the music level under the voice.** Write `duck: false`.
+- **A short sting rather than a bed.** A jingle is a `sound:` effect, not music: `sound: jingle-intro` at 0, and
+  `sound: jingle-outro` just before the end.
+- **No music.** Leave it out. A voiceover alone or effects alone are fine.
+
+```yaml
+# Music that changes between acts, with a jingle at each end
+version: 1
+name: Two acts
+canvas: { size: 16:9, length: 40 }
+sounds:
+  - sound: jingle-intro        # a short sting to open
+  - music: music-calm          # act 1: calm, under the explanation
+    at: 1
+    length: 18
+    fadeOut: 3                 # fades out from 16 s to 19 s…
+  - music: music-upbeat        # act 2: the music lifts for the demo
+    at: 18
+    volume: 25%
+    fade: 2                    # …while this fades in from 18 s: a crossfade
+  - sound: jingle-outro
+    at: 38.5
+items:
+  - id: title
+    text: How a CDN works
+    fontSize: 72
+    at: [960, 300]
+    time: 0 - 18
+    in: slideUp
+    sound: whoosh
+  - id: demo
+    text: Let's see it fast
+    fontSize: 72
+    at: [960, 300]
+    time: 19 - 40
+    in: pop 0.5s back
+    sound: success
+```
+
 ## Rules for writing good scenes
 
 1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
@@ -452,9 +525,11 @@ short burst of key ticks. One item plays at most one sound every 0.12 s, and at 
     without distracting.
 13. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
     component it explains. Save `focus: true` for the one moment that matters most.
-14. Use sound the way an editor would: one sound per moment that matters (`whoosh` or `swoosh` for things
-    flying in, `pop` for boxes appearing, `typing` on typewriter text, `riser` before a reveal, `ding` or
-    `chime` for a result, `error` for a failure). Keep music at 20–35%, and never put a sound on every item.
+14. Use sound the way an editor would: one sound per moment that matters, picked from the **Choosing sounds**
+    table (`whoosh` or `swoosh` for things flying in, `pop` for boxes appearing, `typing` on typewriter text,
+    `riser` ending at a reveal, `ding` or `chime` for a result, `error` for a failure). Add one music track under
+    the whole video, or one per act, at 20–35%. Never put a sound on every item, and use a file name only when the
+    user gave you one.
 
 ## A second example
 

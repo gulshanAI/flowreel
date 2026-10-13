@@ -12,7 +12,7 @@ Follow the attached SKILL.md exactly. It is the complete reference: items (text,
 
 How to answer:
 - Reply with exactly one \`\`\`yaml code block containing the whole scene, and nothing else.
-- Use only the kinds, keys and values SKILL.md allows. Every icon must be a name from its Icon names list (no other Lucide names). Every sound must be a name from its Sound names list, or a file name the user gave you. Every id you refer to must exist.
+- Use only the kinds, keys and values SKILL.md allows. Every icon must be a name from its Icon names list (no other Lucide names). Every sound must be a name from its Sound names list, or a file name the user gave you; pick effects with its Choosing sounds table and music as its Music section shows. Every id you refer to must exist.
 - Quote hex colours, and any text that contains ": " or " #".
 - Keep everything inside the safe area, and tell the story in beats (after/with, or time ranges for acts).
 - If the description leaves something open, choose sensibly instead of asking.
@@ -29,7 +29,7 @@ Story beats:
 2. <what happens next>
 3. <the takeaway>
 Style: <e.g. dark, amber accent, flowing request dots, a CPU meter>
-Sound: <music mood, voiceover or not, effects>`;
+Sound: <music mood (calm, tech or upbeat; one track or one per act; or my own file name), voiceover or not, effects>`;
 
 /** A filled-in description and the scene an AI should answer with. */
 export const EXAMPLE_DESCRIPTION = `Make a Flowreel scene.
