@@ -36,12 +36,22 @@ export interface ExportOptions {
   signal?: AbortSignal;
 }
 
+/** Every icon raster the export draws: each icon in its own colour and in each colour its moves change to. */
+export function iconsToPreload(project: Project): { name: string; color: string; strokeWidth: number; size: number }[] {
+  return project.items
+    .filter((item) => item.type === 'icon' && item.icon)
+    .flatMap((item) =>
+      [item.style.stroke, ...(item.moves ?? []).flatMap((m) => (m.color ? [m.color] : []))].map((color) => ({
+        name: item.icon!.name,
+        color,
+        strokeWidth: item.style.strokeWidth,
+        size: iconRenderSize(item),
+      })),
+    );
+}
+
 async function preloadIcons(project: Project): Promise<void> {
-  await Promise.all(
-    project.items
-      .filter((item) => item.type === 'icon' && item.icon)
-      .map((item) => loadIconImage(item.icon!.name, item.style.stroke, item.style.strokeWidth, iconRenderSize(item))),
-  );
+  await Promise.all(iconsToPreload(project).map((icon) => loadIconImage(icon.name, icon.color, icon.strokeWidth, icon.size)));
 }
 
 /** Renders every frame off-screen and encodes an H.264 MP4 exactly project.width × project.height. */

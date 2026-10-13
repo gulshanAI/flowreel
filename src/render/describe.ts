@@ -10,7 +10,7 @@ import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../mode
 import { clamp } from '../model/math';
 import { boundsOf, type Bounds, type Box } from './geometry';
 import { flatten, partialPath, pathBox, pathLength, pointAlong } from './paths';
-import { applyMoves, poseAt, type MoveLookup } from '../engine/move';
+import { applyMoves, poseAt, posedItem, type MoveLookup } from '../engine/move';
 import { linksTo } from '../model/links';
 import { routePath, type RouteEnd } from './routing';
 
@@ -453,8 +453,10 @@ function meterNodes(item: Item, r: Resolved): NodeDesc[] {
   return nodes;
 }
 
-export function describeItem(item: Item, r: Resolved, ctx: DrawContext, t = item.start + r.age): ItemDesc {
-  if (item.link) return describeLink(item, r, ctx, t);
+export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = source.start + r.age): ItemDesc {
+  if (source.link) return describeLink(source, r, ctx, t);
+  // Moves change the item's opacity and colours: draw it as its pose has it.
+  const item = r.pose ? posedItem(source, r.pose) : source;
   const { width: w, height: h } = item;
   const { fill, stroke, strokeWidth, cornerRadius } = item.style;
   const group: GroupDesc = {
@@ -530,7 +532,17 @@ export function describeItem(item: Item, r: Resolved, ctx: DrawContext, t = item
       children.push(...meterNodes(item, r));
       break;
     case 'icon': {
-      const image = item.icon ? ctx.icon(item.icon.name, stroke, strokeWidth, iconRenderSize(item)) : undefined;
+      if (!item.icon) break;
+      const size = iconRenderSize(item);
+      const blend = r.pose?.iconBlend;
+      if (blend) {
+        const from = ctx.icon(item.icon.name, blend.from, strokeWidth, size);
+        const to = ctx.icon(item.icon.name, blend.to, strokeWidth, size);
+        if (from) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image: from } });
+        if (to) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image: to, opacity: blend.amount } });
+        break;
+      }
+      const image = ctx.icon(item.icon.name, stroke, strokeWidth, size);
       if (image) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image } });
       break;
     }

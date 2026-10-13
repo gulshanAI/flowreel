@@ -520,3 +520,38 @@ describe('moving items', () => {
     expect(Number.isFinite(r.dx) && Number.isFinite(r.dy)).toBe(true);
   });
 });
+
+describe('describeItem with a pose', () => {
+  it("draws the pose's opacity and colours", () => {
+    const rect = make('rect', { opacity: 1, moves: [{ start: 0, end: 1, easing: 'linear', fill: '#ffffff', opacity: 0 }] });
+    const base = { ...rect, style: { ...rect.style, fill: '#000000' } };
+    const project = { ...defaultProject(), items: [base] };
+    const r = frameAt(base, 0.5, drawContext(project, noIcons));
+    const desc = describeItem(base, r, ctx());
+    expect(desc.group.opacity).toBeCloseTo(0.5);
+    expect(desc.children[0].config.fill).toBe('#808080');
+  });
+
+  it("colours a meter's bar from the pose", () => {
+    const plain = make('meter');
+    // A steady half-full bar, so the bar is drawn at any time.
+    const meter = { ...plain, meter: { ...plain.meter!, level: { from: 50, to: 50 }, warn: false }, moves: [{ start: 0, end: 1, easing: 'linear' as const, color: '#ef4444' }] };
+    const r = frameAt(meter, 2, drawContext({ ...defaultProject(), items: [meter] }, noIcons));
+    const bar = describeItem(meter, r, ctx()).children.filter((c) => c.kind === 'Rect').at(-1)!;
+    expect(bar.config.fill).toBe('#ef4444');
+  });
+
+  it('blends an icon by drawing its old colour, then its new one on top', () => {
+    const icon = make('icon', { icon: { name: 'mail' }, style: { ...make('icon').style, stroke: '#ffffff' }, moves: [{ start: 0, end: 1, easing: 'linear', color: '#ef4444' }] });
+    const asked: string[] = [];
+    const icons: IconLookup = (_name, color) => {
+      asked.push(color);
+      return {} as CanvasImageSource;
+    };
+    const r = frameAt(icon, 0.25, drawContext({ ...defaultProject(), items: [icon] }, icons));
+    const { children } = describeItem(icon, r, ctx({ icon: icons }));
+    expect(children.map((c) => c.kind)).toEqual(['Image', 'Image']);
+    expect(children[1].config.opacity).toBeCloseTo(0.25);
+    expect(asked.slice(-2)).toEqual(['#ffffff', '#ef4444']);
+  });
+});
