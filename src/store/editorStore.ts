@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
-import type { Item, ItemType, Link, LinkEnd, Point, Project, Side, SoundClip, SoundKind, SoundSource } from '../model/types';
+import type { Item, ItemType, Move, Link, LinkEnd, Point, Project, Side, SoundClip, SoundKind, SoundSource } from '../model/types';
 import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
 import { clipDefaults, ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip, normalizeItemSound, takenIds } from '../model/sound';
 import { phaseDurations } from '../engine/resolveItem';
 import { normalizeGlow } from '../engine/glow';
+import { normalizeMoves, offsetMoves, poseAt, type MoveLookup } from '../engine/move';
+import { drawContext } from '../render/describe';
 import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
@@ -93,13 +95,17 @@ function normalizeItem(item: Item, duration: number): Item {
       },
     }),
     ...(item.glow && { glow: normalizeGlow(item.glow) }),
+    ...(item.moves && { moves: item.link ? undefined : normalizeMoves(item.moves) }),
     ...(item.sounds && { sounds: normalizeSounds(item) }),
   };
   return next.type === 'text' ? fitTextBox(next) : next;
 }
 
-/** Loops that started with a removed item start on their own; glow windows that followed one go, and the glow with them when none are left. */
-function forgetRemoved(item: Item, removed: ReadonlySet<string>): Item {
+/**
+ * Loops that started with a removed item start on their own; glow windows that followed one go, and the glow with them
+ * when none are left; moves along a removed line become moves to where it ended (facing the way it went, with turn).
+ */
+function forgetRemoved(item: Item, removed: ReadonlySet<string>, lookup: MoveLookup): Item {
   let next = item;
   if (item.loop?.start.item !== undefined && removed.has(item.loop.start.item)) {
     next = { ...next, loop: { ...item.loop, start: { delay: item.loop.start.delay } } };
@@ -107,6 +113,16 @@ function forgetRemoved(item: Item, removed: ReadonlySet<string>): Item {
   if (item.glow?.windows.some((w) => 'item' in w && removed.has(w.item))) {
     const windows = item.glow.windows.filter((w) => !('item' in w && removed.has(w.item)));
     next = { ...next, glow: windows.length ? { ...item.glow, windows } : undefined };
+  }
+  if (item.moves?.some((m) => m.along && removed.has(m.along.line))) {
+    const moves = item.moves.map((m): Move => {
+      if (!m.along || !removed.has(m.along.line)) return m;
+      const pose = poseAt(item, m.end, lookup);
+      const { along, ...rest } = m;
+      if (!pose) return rest;
+      return { ...rest, to: [round2(pose.center[0]), round2(pose.center[1])], ...(along.turn && { rotation: round2(pose.rotation) }) };
+    });
+    next = { ...next, moves };
   }
   return next;
 }
@@ -212,7 +228,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             if (project.sounds?.some((clip) => clip.id === id)) return get().removeClip(id);
             // Lines and arrows connected to the removed item go with it; loops and glows that referred to any of them let go.
             const removed = new Set(project.items.filter((item) => item.id === id || linksTo(item, id)).map((item) => item.id));
-            const items = project.items.filter((item) => !removed.has(item.id)).map((item) => forgetRemoved(item, removed));
+            const lookup = drawContext(project, () => undefined);
+            const items = project.items.filter((item) => !removed.has(item.id)).map((item) => forgetRemoved(item, removed, lookup));
             commit({ ...project, items }, { selectedId: items.some((item) => item.id === selectedId) ? selectedId : null });
           },
 
@@ -223,7 +240,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             if (index < 0) return null;
             const source = project.items[index];
             const copyId = uniqueId(idBase(source.type, source.icon?.name), takenIds(project));
-            const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24 };
+            const copy: Item = { ...structuredClone(source), id: copyId, name: copyId, x: source.x + 24, y: source.y + 24, ...(source.moves && { moves: offsetMoves(source.moves, 24, 24) }) };
             const items = [...project.items];
             items.splice(index + 1, 0, copy);
             commit({ ...project, items }, { selectedId: copy.id });

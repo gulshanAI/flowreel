@@ -6,6 +6,8 @@ import { sceneToProject } from '../scene';
 import { newLoop } from '../engine/loop';
 import { newGlow } from '../engine/glow';
 import { newPattern } from '../model/pattern';
+import { drawContext, linkPath } from '../render/describe';
+import { round2 } from '../model/math';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -538,5 +540,45 @@ describe('sound clips', () => {
     store.getState().removeClip(id);
     store.temporal.getState().undo();
     expect(clips(store).map((clip) => clip.id)).toEqual([id]);
+  });
+});
+
+describe('moves in the store', () => {
+  it('sorts and rounds moves on update', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    store.getState().updateItem(id, {
+      moves: [
+        { start: 3.333, end: 4, easing: 'linear', scale: 2 },
+        { start: 1, end: 2, easing: 'linear', to: [10.123, 20] },
+      ],
+    });
+    const [item] = items(store);
+    expect(item.moves!.map((m) => m.start)).toEqual([1, 3.33]);
+    expect(item.moves![0].to).toEqual([10.12, 20]);
+  });
+
+  it('turns a move along a removed arrow into a move to where that arrow ended', () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect', { center: { x: 200, y: 300 } });
+    const b = store.getState().addItem('rect', { center: { x: 800, y: 300 } });
+    const line = store.getState().connect({ item: a, side: 'right' }, { item: b, side: 'left' });
+    const p = store.getState().addItem('icon', { center: { x: 100, y: 900 }, iconName: 'mail' });
+    store.getState().updateItem(p, { moves: [{ start: 1, end: 2, easing: 'linear', along: { line, reverse: false, turn: false } }] });
+    const before = store.getState().project;
+    const arrowEnd = linkPath(before.items.find((item) => item.id === line)!, drawContext(before, () => undefined), 2).at(-1)!;
+    store.getState().removeItem(b);
+    const packet = items(store).find((item) => item.id === p)!;
+    expect(items(store).some((item) => item.id === line)).toBe(false);
+    expect(packet.moves![0].along).toBeUndefined();
+    expect(packet.moves![0].to).toEqual([round2(arrowEnd[0]), round2(arrowEnd[1])]);
+  });
+
+  it('shifts the moves of a duplicate with it', () => {
+    const store = fresh();
+    const id = store.getState().addItem('rect');
+    store.getState().updateItem(id, { moves: [{ start: 1, end: 2, easing: 'linear', to: [100, 100] }] });
+    const copy = store.getState().duplicateItem(id)!;
+    expect(items(store).find((item) => item.id === copy)!.moves![0].to).toEqual([124, 124]);
   });
 });

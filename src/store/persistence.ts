@@ -134,6 +134,22 @@ function isLink(value: unknown): boolean {
   );
 }
 
+const EASING_NAMES = new Set(['linear', 'easeIn', 'easeOut', 'easeInOut', 'back', 'spring']);
+const isOptional = (value: unknown, check: (v: unknown) => boolean) => value === undefined || check(value);
+
+const isMove = (value: unknown) =>
+  isObject(value) &&
+  isNumber(value.start) &&
+  isNumber(value.end) &&
+  EASING_NAMES.has(value.easing as string) &&
+  isOptional(value.to, isPoint) &&
+  isOptional(
+    value.along,
+    (along) => isObject(along) && isString(along.line) && typeof along.reverse === 'boolean' && typeof along.turn === 'boolean',
+  ) &&
+  [value.scale, value.rotation, value.opacity].every((v) => isOptional(v, isNumber)) &&
+  [value.fill, value.border, value.color].every((v) => isOptional(v, isString));
+
 /** Deep enough that rendering a loaded item can't hit a missing nested field (e.g. from an older save). */
 function isItemLike(value: unknown): boolean {
   if (!isObject(value)) return false;
@@ -146,6 +162,7 @@ function isItemLike(value: unknown): boolean {
     isAnim(value.animOut) &&
     (value.connect === undefined || isLegacyConnection(value.connect)) &&
     (value.link === undefined || isLink(value.link)) &&
+    (value.moves === undefined || (Array.isArray(value.moves) && value.moves.every(isMove))) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
     (value.type !== 'meter' || isMeter(value.meter)) &&

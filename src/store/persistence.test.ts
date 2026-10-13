@@ -161,6 +161,19 @@ describe('persistence', () => {
     storage.setItem(STORAGE_KEY, JSON.stringify({ ...project, pattern: { ...project.pattern, motion: 'spin' } }));
     expect(loadProject(storage)).toBeNull();
   });
+  it('accepts items with moves and refuses malformed ones', () => {
+    const withMoves = (moves: unknown) => {
+      const project = defaultProject();
+      project.items.push({ ...createItem('rect', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] }), moves } as never);
+      return project;
+    };
+    expect(isProject(withMoves([{ start: 1, end: 2, easing: 'spring', to: [1, 2], scale: 1.5, fill: '#ffffff' }]))).toBe(true);
+    expect(isProject(withMoves([{ start: 1, end: 2, easing: 'linear', along: { line: 'l', reverse: true, turn: false } }]))).toBe(true);
+    expect(isProject(withMoves([{ start: 1, end: 2, easing: 'wobble' }]))).toBe(false);
+    expect(isProject(withMoves([{ start: '1', end: 2, easing: 'linear' }]))).toBe(false);
+    expect(isProject(withMoves([{ start: 1, end: 2, easing: 'linear', along: { line: 'l' } }]))).toBe(false);
+    expect(isProject(withMoves('fast'))).toBe(false);
+  });
 });
 
 describe('sounds in saves', () => {
