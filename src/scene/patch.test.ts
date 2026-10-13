@@ -504,7 +504,8 @@ steps:
   it('edits one step key, keeping every comment', () => {
     const project = load(TEXT);
     const steps = project.steps!.map((s, i) => (i === 1 ? { ...s, hold: 5 } : s));
-    const out = patchScene(TEXT, { ...project, steps }, measure);
+    // As the store has it: the video grows to fit the longer step.
+    const out = patchScene(TEXT, { ...project, steps, duration: 8 }, measure);
     expect(out).toContain('say: One # the opening');
     expect(out).toContain('say: Two # then b');
     expect(out).toContain('a: [10, 20] # slide a');

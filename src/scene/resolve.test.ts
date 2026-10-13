@@ -6,6 +6,8 @@ import type { Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { newPattern, withMotion } from '../model/pattern';
 import { newGlow } from '../engine/glow';
+import { round2 } from '../model/math';
+import { phaseDurations } from '../engine/resolveItem';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const load = (yaml: string) => sceneToProject(yaml, measure);
@@ -393,6 +395,27 @@ describe('steps', () => {
 
   it('keeps an explicit length', () => {
     expect(scene([{ add: ['a'] }], { length: 12 }).project!.duration).toBe(12);
+  });
+
+  it('grows a length shorter than the steps to fit them', () => {
+    expect(scene([{ add: ['a'] }, { hold: 4 }, { hold: 2 }], { length: 5 }).project!.duration).toBe(9);
+  });
+
+  it('times after and with by the steps when they point at an item steps control', () => {
+    const text = JSON.stringify({
+      items: [
+        { id: 'a', box: 'a', at: [300, 300] },
+        { id: 'b', box: 'b', at: [300, 600], in: 'fade 0.5s' },
+        { id: 'x', text: 'After b', after: 'b' },
+        { id: 'y', text: 'With b', with: 'b', delay: 0.5 },
+        { id: 'z', text: 'After a', after: 'a' },
+      ],
+      steps: [{ add: 'a' }, { add: 'b', hold: 4 }],
+    });
+    const p = ok(text);
+    expect(byId(p, 'x').start).toBe(3.5);
+    expect(byId(p, 'y').start).toBe(3.5);
+    expect(byId(p, 'z').start).toBe(round2(phaseDurations(byId(p, 'a')).inDur));
   });
 
   it('needs ids that exist, along on a line, and step ids that no item uses', () => {

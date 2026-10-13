@@ -931,6 +931,7 @@ function readSteps(r: Reader, value: unknown, scene: SceneDoc, rawItems: unknown
     }
     scene.steps.push(step);
   });
+  if (next > DURATION_MAX) r.fail(['steps'], `the steps run to ${round2(next)}s, past the ${DURATION_MAX}s maximum; shorten some holds`);
   // Items steps add take their timing from them.
   if (Array.isArray(rawItems)) {
     rawItems.forEach((raw, i) => {

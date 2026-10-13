@@ -499,6 +499,11 @@ describe('steps', () => {
     expect(stepMessages([{ wait: 2 }])[0]).toMatch(/^steps\.0\.wait: unknown key "wait"/);
   });
 
+  it('refuses steps that run past the longest video', () => {
+    expect(stepMessages([{ hold: 100 }, { hold: 80 }])).toEqual(['steps: the steps run to 180s, past the 120s maximum; shorten some holds']);
+    expect(stepMessages([{ hold: 60 }, { hold: 60 }])).toEqual([]);
+  });
+
   it('refuses a change on an item that leaves in the same step', () => {
     expect(stepMessages([{ add: 'a' }, { move: { a: [1, 2] }, remove: 'a' }])).toEqual(['steps.1.move.a: "a" leaves at this step, so it can\'t change']);
   });

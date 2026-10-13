@@ -14,7 +14,7 @@ import {
   PALETTE,
 } from '../model/defaults';
 import { clamp, round2 } from '../model/math';
-import { stepSpans } from '../engine/steps';
+import { stepMembership, stepSpans, stepTiming } from '../engine/steps';
 import { fitTextBox, type MeasureText } from '../model/textFit';
 import { idBase, uniqueId } from '../model/ids';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
@@ -209,7 +209,8 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
   const problems: Problem[] = [];
   const fail = (path: Path, message: string) => problems.push({ path, message });
   const fallback = defaultProject();
-  const length = scene.canvas.length ?? (scene.steps.length ? stepsLength(scene.steps) : DEFAULT_LENGTH);
+  // With steps the video is at least as long as they are (a shorter length grows to fit them, as in the editor).
+  const length = scene.steps.length ? Math.max(scene.canvas.length ?? 0, stepsLength(scene.steps)) : (scene.canvas.length ?? DEFAULT_LENGTH);
   const project: Project = {
     name: scene.name ?? fallback.name,
     width: normalizeCanvasSide(scene.canvas.width, fallback.width),
@@ -300,7 +301,26 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     });
   });
 
-  // Timing, following after/with to the items they refer to.
+  // Steps, as the project will hold them: they time the items they add.
+  const steps = scene.steps.map((s, k): Step => {
+    const move: Record<string, StepChange> = {};
+    for (const [id, c] of Object.entries(s.move)) move[id] = sceneChange(c);
+    return {
+      id: stepIds[k],
+      say: s.say ?? '',
+      hold: s.hold ?? DEFAULT_STEP_HOLD,
+      ...(s.time !== undefined && { time: s.time }),
+      transition: s.transition ?? DEFAULT_STEP_TRANSITION,
+      easing: s.ease ?? DEFAULT_MOVE_EASING,
+      add: s.add,
+      remove: s.remove,
+      move,
+    };
+  });
+  const spans = stepSpans(steps, length);
+  const members = stepMembership(steps);
+
+  // Timing, following after/with to the items they refer to (an item steps add is timed by them).
   const timings: ({ start: number; end: number } | undefined)[] = [];
   const timing = new Set<number>();
   const timingOf = (i: number): { start: number; end: number } => {
@@ -317,8 +337,10 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
         fail(path, `timing loop: "${ids[i]}" and "${ids[j]}" depend on each other`);
       } else if (j !== undefined) {
         timing.add(i);
-        const other = timingOf(j);
+        const own = timingOf(j);
         timing.delete(i);
+        const m = members.get(ids[j]);
+        const other = m ? stepTiming({ ...items[j], ...own }, m, spans, length) : own;
         start = other.start + (key === 'after' ? phaseDurations({ ...items[j], ...other }).inDur : 0);
       }
     }
@@ -361,24 +383,9 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
       if (j !== undefined && !isLineKind(scene.items[j])) fail([...path, 'along'], `"${c.along.line}" is a ${scene.items[j].kind}; along takes a line or arrow`);
     }
   });
-  if (scene.steps.length) {
-    project.steps = scene.steps.map((s, k): Step => {
-      const move: Record<string, StepChange> = {};
-      for (const [id, c] of Object.entries(s.move)) move[id] = sceneChange(c);
-      return {
-        id: stepIds[k],
-        say: s.say ?? '',
-        hold: s.hold ?? DEFAULT_STEP_HOLD,
-        ...(s.time !== undefined && { time: s.time }),
-        transition: s.transition ?? DEFAULT_STEP_TRANSITION,
-        easing: s.ease ?? DEFAULT_MOVE_EASING,
-        add: s.add,
-        remove: s.remove,
-        move,
-      };
-    });
+  if (steps.length) {
+    project.steps = steps;
     // A step change can't overlap a move the item makes itself.
-    const spans = stepSpans(project.steps, project.duration);
     project.steps.forEach((step, k) => {
       for (const id of Object.keys(step.move)) {
         const own = items[index.get(id) ?? -1]?.moves ?? [];

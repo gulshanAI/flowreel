@@ -482,7 +482,7 @@ steps:
 
 | Key | Meaning |
 |---|---|
-| `say` | the caption shown while the step plays |
+| `say` | the caption shown while the step plays: one short line, about 40 characters (captions don't wrap) |
 | `add` | an item id or a list of ids that appear in this step |
 | `remove` | an item id or a list of ids that go away in this step |
 | `move` | a mapping from an item id to `[x, y]` (where it goes) or to move keys: `to`, `along`, `turn`, `scale`, `rotate`, `opacity`, `fill`, `border`, `color` (no `time`, no `ease`) |
@@ -502,13 +502,15 @@ The `captions` key under `canvas` styles the captions: `at` (where the middle of
   an `at:` for where it first appears.
 - A line or arrow that no step mentions joins by itself once both its ends are on screen. Mention it in `add`
   to bring it in earlier, or in `remove` to take it away.
-- Each step shows its `say` as a caption that fades in and out.
+- Each step shows its `say` as a caption that fades in and out. Keep each `say` to one short line of about 40
+  characters: captions don't wrap, so a long one runs off the sides of the video.
 - Without `canvas.length`, the video ends when the last step's `hold` ends; a longer `length` is kept, and a
   shorter one grows to fit the steps.
 - `glow: step2` and `start: step2` follow a step: the glow lasts as long as the step, and the item starts
   with it.
 - A step's change can't overlap the item's own `moves:`.
-- Use up to 60 steps.
+- `after:` or `with:` an item that steps add follows that item's step.
+- Use up to 60 steps, and keep them within 120 seconds in all.
 
 ## Sounds
 
@@ -649,7 +651,7 @@ items:
 
 ## Rules for writing good scenes
 
-1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a `say:` caption, adding, removing and moving items. Give the items an `at:` (where they first appear) but no `time:`.
+1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a short one-line `say:` caption (about 40 characters), adding, removing and moving items. Give the items an `at:` (where they first appear) but no `time:`.
 2. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
    contains `: ` or ` #`.
 3. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
