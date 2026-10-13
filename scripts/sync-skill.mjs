@@ -13,7 +13,7 @@ const iconDir = new URL('../node_modules/lucide-static/icons/', import.meta.url)
 
 const HEADER = `---
 name: flowreel
-description: Write Flowreel scene code (YAML). Flowreel turns it into animated, video-ready explainer scenes of text, boxes, circles, Lucide icons, connected arrows with flowing dots, items that move (along arrows, to new places, growing, turning, fading or changing colour), stories told in steps (each step adds, removes and moves items, with a caption), meters, looping animations, glow highlights with an optional spotlight, animated background patterns, and voiceover, music and sound effects, each timed on a timeline. Use when asked to create or edit a Flowreel scene, motion graphic or explainer animation. Icons must come from the Icon names list and sounds from the Sound names list at the end.
+description: Use when asked to write, edit or fix Flowreel scene code (YAML, .scene.yaml), or to make a motion graphic, explainer animation, reel or video of a technical idea in Flowreel, including stories told in steps with captions, items that move along arrows or to new places, connected arrows with flowing dots, Lucide icons, meters, loops, glow highlights and spotlights, background patterns, and voiceover, music or sound effects. Icons must come from the Icon names list and sounds from the Sound names list at the end.
 ---
 
 `;

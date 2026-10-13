@@ -56,8 +56,10 @@ items:
 | `canvas.size` | `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), `WIDTHxHEIGHT`, or `[width, height]` | `9:16` |
 | `canvas.background` | color | `"#0b0b0c"` |
 | `canvas.pattern` | a background pattern: a type name, `none`, or a mapping (see [Background patterns](#background-patterns)) | none |
-| `canvas.length` | video length in seconds, 1–120 | `10` |
+| `canvas.length` | video length in seconds, 1–120 | `10`; with `steps:`, the steps' total |
+| `canvas.captions` | how step captions look: `at`, `fontSize`, `color`, `pill` (see [Steps](#steps)) | 200 px above the bottom, centred |
 | `sounds` | sounds on the timeline: a list (see [Sounds](#sounds)) | none |
+| `steps` | a story told step by step: a list (see [Steps](#steps)) | none |
 | `name` | project name | `Untitled` |
 | `version` | always `1` | `1` |
 
@@ -187,8 +189,8 @@ Some ideas have no icon of their own. Use these instead:
 | `align` | text, labels | `left`, `center`, `right` |
 | `pill` | text | `true` (default pill color) or a color: a rounded highlight behind the text |
 | `pillPadding` | text | default 16 |
-| `fill` | box, circle, meter | fill color (a meter's track), `none` for transparent |
-| `border`, `borderWidth` | box, circle, meter | outline color and width |
+| `fill` | box, circle, meter | fill color (a meter's track), `none` for transparent; default `"#161618"` |
+| `border`, `borderWidth` | box, circle, meter | outline color and width; default `"#2c2c31"`, 2 |
 | `radius` | box | corner radius (default 16; half the height makes a capsule) |
 | `thickness` | icon, line, arrow | stroke width (icons 1.5, lines 4) |
 | `route` | line, arrow | `elbow` (rounded right angles), `curve` or `straight` |
@@ -198,7 +200,8 @@ a comment.
 
 Quote text that contains `: ` or ` #`, or that starts with one of `- [ { * & ! | > ' " % @`:
 `text: "Step 1: hash the key"`, `text: "Top #1 database"`. Without quotes, `: ` breaks the line and
-` #` silently cuts the text short.
+` #` silently cuts the text short. Inside a one-line `{ … }` item or a `[ … ]` list, also quote text that
+contains a comma: `{ id: win, text: "Faster, safer releases" }`; unquoted, the comma ends the text.
 
 ## Lines and arrows
 
@@ -324,7 +327,8 @@ circles, text, icons and meters.
 
 - `on: arrivals` makes the item react to traffic. Each dot on a flowing arrow that ends at it starts
   a cycle. Under heavy traffic a pulse stays swollen and pings ripple. `repeat` then counts dots.
-- `start: overloaded` begins the loop when the item `overloaded` appears.
+- `start: overloaded` begins the loop when the item `overloaded` appears; with a step id (`start: cache`), when
+  that step starts.
 - `every`, `repeat`, `start`, `on`, `strength` and `loopColor` only work together with `loop`. Lines
   and arrows don't loop.
 
@@ -334,12 +338,12 @@ A glow lights an item up while the story talks about it: a soft halo in the glow
 in and out. Every item can glow, lines and arrows included (the glow follows the path).
 
 ```yaml
-- id: step2
+- id: beat2
   text: "2 · the API checks the cache"
   time: 3 - 5
 - id: api
   box: API server
-  glow: step2           # glows while step2 is on screen
+  glow: beat2           # glows while beat2 is on screen
 - id: cache
   circle: cache
   glow: [3s - 4s, 7s]   # from 3 s to 4 s, and from 7 s until it leaves
@@ -353,7 +357,7 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
   - `true` (the whole time on screen);
   - a time like `3s` (from then until the item leaves);
   - a range like `3s - 5s`;
-  - an item id (while that item is on screen);
+  - an item id (while that item is on screen), or a step id (while that step plays);
   - a list of up to 20 times, ranges and ids.
 
   Times are video time, like `time:`. Windows outside the item's own time never show.
@@ -477,7 +481,7 @@ steps:
 
 | Key | Meaning |
 |---|---|
-| `say` | the caption shown while the step plays: one short line, about 40 characters (captions don't wrap) |
+| `say` | the caption shown while the step plays: one short line, about 40 characters (captions don't wrap); optional, a step without one shows no caption |
 | `add` | an item id or a list of ids that appear in this step |
 | `remove` | an item id or a list of ids that go away in this step |
 | `move` | a mapping from an item id to `[x, y]` (where it goes) or to move keys: `to`, `along`, `turn`, `scale`, `rotate`, `opacity`, `fill`, `border`, `color` (no `time`, no `ease`) |
@@ -487,25 +491,61 @@ steps:
 | `time` | pin the start to a video time (not before the previous step starts) |
 | `id` | a name other things can refer to (default `step1`, `step2`, …); it can't repeat an item or sound id |
 
-The `captions` key under `canvas` styles the captions: `at` (where the middle of the caption goes; default the bottom middle),
-`fontSize` (default 40), `color` and `pill` (`true` puts it on a rounded background).
+The `captions` key under `canvas` styles the captions: `at` (where the middle of the caption goes; default
+centred, 200 px above the bottom), `fontSize` (default 40), `color` and `pill` (`true` puts it on a rounded
+background).
 
-- An item is added once, and removed once, in a later step.
-- `move` and `remove` only name items that are on screen at that step: added earlier or in the same step, and
-  not yet removed.
-- An item that steps add takes no `time`, `after`, `with`, `delay` or `duration`: the steps time it. Give it
-  an `at:` for where it first appears.
-- A line or arrow that no step mentions joins by itself once both its ends are on screen. Mention it in `add`
-  to bring it in earlier, or in `remove` to take it away.
-- Each step shows its `say` as a caption that fades in and out. Keep each `say` to one short line of about 40
-  characters: captions don't wrap, so a long one runs off the sides of the video.
+How steps play:
+
+- The first step starts at 0 s, and each next one when the previous one's `hold` ends (or at its own `time`).
+  A step lasts until the next one starts; the last one lasts until the video ends.
+- A step's changes play over its first `transition` seconds, then the scene holds still. Its caption fades in
+  and out over the whole step.
+- An item a step adds plays its `in:` animation when that step starts, and its `out:` when a later step
+  removes it; an item no step removes stays to the end. Its `sound:` and `soundOut:` play at those moments, so
+  a sound on an item is how a step makes a sound.
+- Items no step mentions keep their own timing: with no `time:` they stay the whole video (a title), and with
+  `time:`, `after:` or `with:` they come and go as in a scene without steps. Use one for something that shows
+  for only part of a step.
+- A line or arrow that no step mentions joins by itself once both its ends are on screen, and leaves when
+  either end leaves. To control one yourself, `add` it in a step (and `remove` it in a later one).
 - Without `canvas.length`, the video ends when the last step's `hold` ends; a longer `length` is kept, and a
   shorter one grows to fit the steps.
-- `glow: step2` and `start: step2` follow a step: the glow lasts as long as the step, and the item starts
-  with it.
-- A step's change can't overlap the item's own `moves:`.
+
+Rules:
+
+- An item is added once, and removed once, in a later step than the one that adds it.
+- `move` and `remove` only name items that a step adds. `move` works from the step that adds the item (added
+  and moved in the same step, it appears and moves at once); `remove` works from the next step on.
+- An item can't change in the step that removes it. To shrink or fade it away, give it an `out:` (`out: pop
+  0.6s` shrinks while fading), or change it in one step and remove it in the next.
+- An item that steps add takes no `time`, `after`, `with`, `delay` or `duration`: the steps time it. Give it
+  an `at:` (or `below`, `rightOf`, …) for where it first appears. `below`, `rightOf` and the others measure
+  from where the other item first appears, not from where a step moves it.
+- An item that steps add can also have its own `moves:` (in video time), as long as they don't overlap a
+  step's change on it (from the step's start until its `transition` ends).
+- `glow: cache` lights an item while the step `cache` plays (a list of step ids lights it in each), and a loop
+  with `start: cache` starts when that step starts (give it a `repeat`, or it runs until the item leaves).
 - `after:` or `with:` an item that steps add follows that item's step.
+- Steps without an `id` are `step1`, `step2`, … by position, skipping ids already in use. Give a step its own
+  `id` when anything refers to it, and don't name items `step1`, `step2`, ….
+- Quote a `say` that contains `: ` or ` #`, like any text. Keep it to one line of about 40 characters:
+  captions don't wrap, so a long one runs off the sides of the video.
 - Use up to 60 steps, and keep them within 120 seconds in all.
+
+### Choosing steps
+
+- **One beat per step**, with a `say` that tells the viewer what just changed. Holds of 2–3 s read well;
+  give the first and last steps a little longer.
+- **A packet hopping between services:** add a small icon in the first step it travels in, and give each
+  step `move: { packet: { along: q1 } }`. The step's `transition` is how long the trip takes, and
+  `along: q1 back` brings the answer back. See the fourth example below.
+- **Flying in:** give the item an `at:` off the canvas, then `add` it and `move` it to its place in the same
+  step, with `ease: spring` or `back`.
+- **Making room:** `move` the items already there in the step that adds the newcomer.
+- **Emphasis:** a `scale` of 1.1–1.2 or a colour change (red for trouble, green for success) in the step that
+  talks about it, plus `glow: <step id>` on it.
+- **Leaving:** `remove` it, and its `out:` plays. Lines joined to it leave with it.
 
 ## Sounds
 
@@ -646,15 +686,19 @@ items:
 
 ## Rules for writing good scenes
 
-1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a short one-line `say:` caption (about 40 characters), adding, removing and moving items. Give the items an `at:` (where they first appear) but no `time:`.
-2. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
-   contains `: ` or ` #`.
+1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a short
+   one-line `say:` caption (about 40 characters), adding, removing and moving items. Give the items an `at:`
+   (where they first appear) but no `time:`. The fourth example below is a whole story in steps.
+2. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text and `say`
+   captions that contain `: ` or ` #`, and, inside `{ … }`, a comma.
 3. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
 4. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
 5. In a scene without steps, tell the story in beats: chain items with `after:` so they appear one after
    another. In-animations of 0.4–0.8 s feel right. (With `steps:`, the steps do the timing.)
 6. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
-   inside the canvas with a 60 px margin (9:16 safe area: x 60–1020, y 120–1800).
+   inside the safe area: 9:16 x 60–1020, y 120–1800; 16:9 x 60–1860, y 60–1020; 1:1 x 60–1020, y 60–1020;
+   4:5 x 60–1020, y 60–1290. With `steps:`, keep the band where captions sit clear (by default the bottom
+   260 px: below y 1660 on 9:16, below y 820 on 16:9).
 7. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
    title.
 8. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end. A scene
@@ -819,4 +863,60 @@ items:
     after: ram
     delay: 6.5
     in: pop 0.4s back
+```
+
+## A fourth example: a story in steps
+
+A DNS lookup: a packet hops along the arrows, each server glows during the steps that talk to it, and the
+answer lands next to the browser with a ding.
+
+```yaml
+version: 1
+name: How DNS finds a site
+canvas:
+  size: 9:16
+  pattern: { type: dots, opacity: 0.12, fade: center }
+  captions: { pill: true }
+items:
+  - id: title                # no step mentions it, so it stays the whole video
+    text: How DNS finds a site
+    fontSize: 64
+    at: [540, 220]
+  - { id: browser, icon: app-window, size: 150, at: [540, 480] }
+  - { id: resolver, box: Resolver, size: [340, 120], at: [540, 820], glow: ask }
+  - { id: root, box: Root, size: [260, 110], at: [200, 1250], glow: [askRoot, rootSays] }
+  - { id: tld, box: .com, size: [260, 110], at: [540, 1250], glow: [askCom, comSays] }
+  - { id: auth, box: example.com, size: [260, 110], at: [880, 1250], glow: [askAuth, authSays] }
+  # No step mentions the arrows: each joins once both its ends are on screen.
+  - { id: q1, arrow: browser.bottom -> resolver.top }
+  - { id: q2, arrow: resolver.left -> root.top }
+  - { id: q3, arrow: resolver.bottom -> tld.top }
+  - { id: q4, arrow: resolver.right -> auth.top }
+  - { id: packet, icon: mail, size: 64, at: [540, 480] }
+  - id: ip
+    text: "93.184.216.34"
+    pill: true
+    fontSize: 36
+    rightOf: browser
+    gap: 30
+    in: pop 0.5s back
+    sound: ding              # plays when its step adds it
+steps:
+  - id: ask
+    say: Your browser asks a resolver
+    hold: 2.5
+    transition: 1            # the packet's trip takes 1 s
+    add: [browser, resolver, packet]
+    move: { packet: { along: q1 } }
+  - { id: askRoot, say: The resolver asks a root server, hold: 2, transition: 1, add: [root], move: { packet: { along: q2 } } }
+  - { id: rootSays, say: "Root: ask the .com servers", hold: 2, transition: 1, move: { packet: { along: q2 back } } }
+  - { id: askCom, say: Then it asks the .com servers, hold: 2, transition: 1, add: [tld], move: { packet: { along: q3 } } }
+  - { id: comSays, say: ".com: ask example.com's server", hold: 2, transition: 1, move: { packet: { along: q3 back } } }
+  - { id: askAuth, say: Then it asks example.com itself, hold: 2, transition: 1, add: [auth], move: { packet: { along: q4 } } }
+  - { id: authSays, say: It answers 93.184.216.34, hold: 2, transition: 1, move: { packet: { along: q4 back } } }
+  - { say: The browser gets the address, hold: 2, transition: 1, add: [ip], move: { packet: { along: q1 back } } }
+  - say: Cached, so next time is instant
+    hold: 2.5
+    remove: [packet]
+    move: { ip: { scale: 1.15, color: "#4ade80" } }
 ```

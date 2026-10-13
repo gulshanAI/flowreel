@@ -13,9 +13,9 @@ Follow the attached SKILL.md exactly. It is the complete reference: items (text,
 How to answer:
 - Reply with exactly one \`\`\`yaml code block containing the whole scene, and nothing else.
 - Use only the kinds, keys and values SKILL.md allows. Every icon must be a name from its Icon names list (no other Lucide names). Every sound must be a name from its Sound names list, or a file name the user gave you; pick effects with its Choosing sounds table and music as its Music section shows. Every id you refer to must exist.
-- Quote hex colours, and any text that contains ": " or " #".
-- Prefer steps: for diagram stories.
-- Keep everything inside the safe area, and tell the story in beats (after/with, or time ranges for acts).
+- Quote hex colours, and any text or say: caption that contains ": " or " #" (inside a one-line { … } item, also one with a comma).
+- When a diagram builds up beat by beat, tell it in steps: (one step per beat, each with a short say: caption), as its Steps section and fourth example show; otherwise tell the story in beats with after/with, or time ranges for acts.
+- Keep everything inside the safe area.
 - If the description leaves something open, choose sensibly instead of asking.
 - When asked to change a scene, reply with the complete updated scene.`;
 

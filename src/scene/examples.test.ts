@@ -253,4 +253,16 @@ describe('examples, guide and schema agree', () => {
     const mentioned = new Set(project.steps!.flatMap((s) => [...s.add, ...s.remove, ...Object.keys(s.move)]));
     expect(shown.items.some((item) => item.link && !mentioned.has(item.id) && item.start > 0)).toBe(true);
   });
+
+  it('shows a whole story in steps in a full example in the guide', () => {
+    expect(guideScenes.some((scene) => scene.includes('steps:') && scene.includes('along:') && scene.includes('glow:') && scene.includes('version: 1'))).toBe(true);
+  });
+
+  it('keeps every caption in the examples and the guide to one short line', () => {
+    for (const text of [...Object.values(examples), ...guideScenes]) {
+      for (const step of (parse(text).steps ?? []) as { say?: string }[]) {
+        if (step.say) expect(step.say.length, step.say).toBeLessThanOrEqual(40);
+      }
+    }
+  });
 });

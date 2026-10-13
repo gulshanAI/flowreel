@@ -62,7 +62,7 @@ items:
 steps:
   - say: Everyone talks to one server
     add: [title, users, server, db, toServer]
-  - say: Too much traffic? Put a load balancer in front
+  - say: Too much traffic? Add a load balancer
     hold: 3.5
     add: [lb, server2]
     remove: [toServer]
