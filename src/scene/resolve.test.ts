@@ -412,4 +412,12 @@ describe('steps', () => {
     const { project } = scene([{ say: 'Hi' }], { captions: { fontSize: 50 } });
     expect(project!.captions).toEqual({ at: [540, 1720], fontSize: 50, color: PALETTE.text, pill: false });
   });
+
+  it('lets glow and loop start follow a step, from the list or generated', () => {
+    const text = 'items:\n  - id: a\n    box: a\n    at: [300, 300]\n    glow: step2\n  - id: b\n    box: b\n    at: [300, 600]\n    loop: pulse\n    start: step2\nsteps:\n  - add: a\n  - add: b\n';
+    const { project, problems } = load(text);
+    expect(problems).toEqual([]);
+    expect(project!.items[0].glow!.windows).toEqual([{ item: 'step2' }]);
+    expect(load('items:\n  - id: a\n    box: a\n    glow: step9\nsteps:\n  - add: a\n').problems.length).toBeGreaterThan(0);
+  });
 });

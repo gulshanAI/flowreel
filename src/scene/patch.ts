@@ -205,7 +205,7 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
     if (!node.has('id')) node.items.unshift(doc.createPair('id', ids[i]));
   });
   const byId = new Map(ids.map((id, i) => [id, nodes[i]]));
-  const keep = new Set(wanted);
+  const keep = new Set([...wanted, ...(project.steps ?? []).map((step) => step.id)]);
   list.items = project.items.map((item) => byId.get(item.id) ?? itemNode(doc, item));
   list.flow = false;
   // Helpers that point at removed items become fixed values.
@@ -333,8 +333,8 @@ function pruneSteps(doc: Document, project: Project): boolean {
       if (!moves.items.length) node.delete('move');
     }
     for (const key of ['add', 'remove'] as const) {
-      const written = node.get(key);
-      const ids = Array.isArray(written) ? written : typeof written === 'string' ? [written] : [];
+      const written = node.get(key, true);
+      const ids = isSeq(written) ? written.items.map((entry) => (isScalar(entry) ? entry.value : entry)) : isScalar(written) && typeof written.value === 'string' ? [written.value] : [];
       if (ids.some((id) => !want[key].includes(String(id)))) {
         if (want[key].length) setValue(doc, node, key, want[key]);
         else node.delete(key);

@@ -281,6 +281,21 @@ describe('routing around items over time', () => {
   });
 });
 
+describe('routing while a line fades out', () => {
+  it('ignores items that only appear while the line is leaving', () => {
+    const a = make('rect', { id: 'a', x: 0, y: 0, width: 100, height: 50, start: 0, end: 20 });
+    const b = make('rect', { id: 'b', x: 0, y: 600, width: 100, height: 50, start: 0, end: 20 });
+    const fade = (duration: number) => ({ type: 'fade' as const, duration, easing: 'linear' as const });
+    const line = make('arrow', { id: 'ab', start: 0, end: 10, animIn: fade(0.5), animOut: fade(1), link: { from: { item: 'a' }, to: { item: 'b' }, route: 'elbow', dash: false, heads: 'end' } });
+    const during = make('rect', { id: 'x', x: -100, y: 300, width: 300, height: 60, start: 9.5, end: 20 });
+    const without = linkPath(line, drawContext({ ...defaultProject(), items: [a, b, line] }, () => undefined), 1);
+    const withBox = linkPath(line, drawContext({ ...defaultProject(), items: [a, b, during, line] }, () => undefined), 1);
+    expect(withBox).toEqual(without);
+    const whileShown = { ...during, start: 5 };
+    expect(linkPath(line, drawContext({ ...defaultProject(), items: [a, b, whileShown, line] }, () => undefined), 1)).not.toEqual(without);
+  });
+});
+
 describe('drawContext', () => {
   it('collects bounds and obstacles of placed items, not lines', () => {
     const box = make('rect');

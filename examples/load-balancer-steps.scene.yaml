@@ -71,12 +71,12 @@ steps:
   - say: Busy reads? Cache the hot data
     add: [cache]
     move:
-      db: { scale: 1.1 }
+      cache: { fill: "#14532d", border: "#22c55e" }
   - say: Copy the database to a read replica
     add: [replica]
     move:
-      db: { scale: 1 }
-      cache: { fill: "#14532d", border: "#22c55e" }
+      cache: { fill: "#1f2937", border: "#2c2c31" }
+      replica: { scale: 1.2 }
   - say: That's the core of scaling out
     hold: 2.5
     move:

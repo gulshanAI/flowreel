@@ -262,7 +262,12 @@ export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacle
   };
   const from = end(link.from);
   const to = end(link.to);
-  const obstacles = ctx.during ? ctx.during(item.start, item.end, t) : ctx.obstacles;
+  // Route around what is on screen while the line is fully shown, not around items that only appear as it fades out.
+  const { inDur, outDur } = phaseDurations(item);
+  const shownFrom = item.start + inDur;
+  const shownTo = item.end - outDur;
+  const whole = shownFrom >= shownTo;
+  const obstacles = ctx.during ? ctx.during(whole ? item.start : shownFrom, whole ? item.end : shownTo, t) : ctx.obstacles;
   return from && to ? routePath({ from, to, route: link.route, obstacles }) : [];
 }
 

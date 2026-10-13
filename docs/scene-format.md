@@ -649,13 +649,14 @@ items:
    contains `: ` or ` #`.
 3. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
 4. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
-5. Tell the story in beats: chain items with `after:` so they appear one after another. In-animations
-   of 0.4–0.8 s feel right.
+5. In a scene without steps, tell the story in beats: chain items with `after:` so they appear one after
+   another. In-animations of 0.4–0.8 s feel right. (With `steps:`, the steps do the timing.)
 6. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
    inside the canvas with a 60 px margin (9:16 safe area: x 60–1020, y 120–1800).
 7. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
    title.
-8. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end.
+8. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end. A scene
+   with `steps:` takes its length from the steps when `length` is left out.
 9. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
    `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
 10. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
@@ -667,8 +668,9 @@ items:
 13. Set the mood with a faint background `pattern` (opacity 0.05–0.2): `grid` or `dots` with
     `fade: center` keeps the middle clear for the story; `motion: drift` at a slow `speed` adds life
     without distracting.
-14. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
-    component it explains. Save `focus: true` for the one moment that matters most.
+14. Highlight what the narration is about: give each beat a caption and `glow: <caption id>` on the
+    component it explains. In a `steps:` story the caption is the step's `say:`, and `glow: <step id>`
+    lights a part while that step is on. Save `focus: true` for the one moment that matters most.
 15. Use sound the way an editor would: one sound per moment that matters, picked from the **Choosing sounds**
     table (`whoosh` or `swoosh` for things flying in, `pop` for boxes appearing, `typing` on typewriter text,
     `riser` ending at a reveal, `ding` or `chime` for a result, `error` for a failure). Add one music track under

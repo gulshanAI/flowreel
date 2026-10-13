@@ -547,4 +547,23 @@ steps:
     expect(back).not.toContain('steps:');
     expect(back).not.toContain('captions');
   });
+
+  it('keeps glow lines that follow a step, and their comments', () => {
+    const text = 'items:\n  - id: a # first\n    box: a\n    at: [300, 300]\n    glow: step2 # lights up\n  - id: b\n    box: b\n    at: [300, 600]\nsteps:\n  - add: a\n  - add: b\n';
+    const project = load(text);
+    const out = patched(edit(project, 'b', (item) => ({ ...item, y: item.y + 40 })), text);
+    expect(out).toContain('glow: step2 # lights up');
+    expect(out).toContain('id: a # first');
+    expect(sceneToProject(out).problems).toEqual([]);
+    expect(sameProject(sceneToProject(serializeProject(project)).project!, project)).toBe(true);
+  });
+
+  it('keeps a glow that follows a step when an item is removed', () => {
+    const text = 'items:\n  - id: a # first\n    box: a\n    at: [300, 300]\n    glow: step2 # lights up\n  - id: b\n    box: b\n    at: [300, 600]\n  - id: c\n    box: c\n    at: [300, 900]\nsteps:\n  - add: [a, c]\n  - add: b\n';
+    const project = load(text);
+    const out = patched({ ...project, items: project.items.filter((item) => item.id !== 'c'), steps: project.steps!.map((s) => ({ ...s, add: s.add.filter((id) => id !== 'c') })) }, text);
+    expect(out).toContain('glow: step2 # lights up');
+    expect(out).toContain('id: a # first');
+    expect(out).not.toContain('id: c');
+  });
 });

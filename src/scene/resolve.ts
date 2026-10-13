@@ -282,8 +282,11 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
 
   // Loops that start with another item, and glows that follow one, need it to exist.
   scene.items.forEach((s, i) => {
-    if (s.start?.item !== undefined) findRef(s.start.item, ['items', i, 'start']);
-    for (const w of s.glow ?? []) if ('item' in w) findRef(w.item, ['items', i, 'glow']);
+    const findFollowed = (ref: string, path: Path) => {
+      if (!stepIds.includes(ref)) findRef(ref, path);
+    };
+    if (s.start?.item !== undefined) findFollowed(s.start.item, ['items', i, 'start']);
+    for (const w of s.glow ?? []) if ('item' in w) findFollowed(w.item, ['items', i, 'glow']);
     (s.moves ?? []).forEach((m, k) => {
       if (!m.along) return;
       const path = ['items', i, 'moves', k, 'along'];
