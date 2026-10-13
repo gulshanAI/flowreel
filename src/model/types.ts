@@ -142,6 +142,36 @@ export interface Move {
   color?: string;
 }
 
+/** What a step changes on an item: a move's targets, without its times. */
+export type StepChange = Omit<Move, 'start' | 'end' | 'easing'>;
+
+/**
+ * One beat of a story. It starts when the previous step's hold ends (or at its pinned `time`), shows its caption, and
+ * adds, removes and changes items. Its changes take `transition` seconds.
+ */
+export interface Step {
+  /** Shares the id space with items and sounds: step1, step2, … */
+  id: string;
+  /** The caption while the step is on; '' = none. */
+  say: string;
+  hold: number;
+  time?: number;
+  transition: number;
+  easing: Easing;
+  add: string[];
+  remove: string[];
+  /** Items that change at this step, by id. */
+  move: Record<string, StepChange>;
+}
+
+/** How step captions look and where they sit. */
+export interface CaptionStyle {
+  at: Point;
+  fontSize: number;
+  color: string;
+  pill: boolean;
+}
+
 export type SoundKind = 'voice' | 'music' | 'effect';
 /** A file in My sounds, by its name ("intro-take-2.webm"), or a built-in sound ("whoosh"). */
 export type SoundSource = { file: string } | { builtin: string };
@@ -252,6 +282,10 @@ export interface Project {
   pattern?: Pattern;
   /** Sounds on the timeline; none when absent. */
   sounds?: SoundClip[];
+  /** The story's steps, in order; none when absent. */
+  steps?: Step[];
+  /** How step captions look; the defaults when absent. */
+  captions?: CaptionStyle;
   duration: number;
   /** Paint order: last item is drawn on top. */
   items: Item[];

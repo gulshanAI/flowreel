@@ -1,4 +1,4 @@
-import type { AnimType, Easing, ItemType, Project } from './types';
+import type { AnimType, CaptionStyle, Easing, ItemType, Project } from './types';
 
 export const SLIDE_OFFSET = 60;
 export const POP_FROM = 0.6;
@@ -10,6 +10,20 @@ export const MIN_MOVE_LENGTH = 0.1;
 export const MAX_MOVES = 50;
 export const MOVE_SCALE: readonly [number, number] = [0.05, 20];
 export const DEFAULT_MOVE_EASING: Easing = 'easeInOut';
+/** Steps: how long one lasts by default, the shortest, how long its changes take by default, how many a story takes. */
+export const DEFAULT_STEP_HOLD = 3;
+export const MIN_STEP_HOLD = 0.2;
+export const DEFAULT_STEP_TRANSITION = 0.8;
+export const MAX_STEPS = 60;
+/** Seconds a step caption takes to fade in and out. */
+export const CAPTION_FADE = 0.3;
+
+export const defaultCaptions = (project: Pick<Project, 'width' | 'height'>): CaptionStyle => ({
+  at: [project.width / 2, project.height - 200],
+  fontSize: 40,
+  color: PALETTE.text,
+  pill: false,
+});
 export const CANVAS_MIN = 200;
 export const CANVAS_MAX = 3840;
 export const DURATION_MIN = 1;
