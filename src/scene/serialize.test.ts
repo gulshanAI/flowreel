@@ -253,3 +253,28 @@ describe('moves', () => {
     expect(serializeProject(project)).toContain('      - time: 1 - 2\n        along: l\n');
   });
 });
+
+describe('steps', () => {
+  it('writes steps after the items, with only what differs from the defaults, and no time on items steps control', () => {
+    const text = `items:
+  - id: a
+    box: a
+  - id: b
+    box: b
+steps:
+  - say: One
+    add: a
+  - id: two
+    add: [b]
+    hold: 4
+    move:
+      a: [10, 20]
+      b: { scale: 1.1 }
+`;
+    const out = serializeProject(sceneToProject(text).project!);
+    expect(out).toContain('steps:\n  - id: step1\n    say: One\n    add: [a]\n  - id: two\n    hold: 4\n    add: [b]\n    move:\n      a: [10, 20]\n      b:\n        scale: 1.1\n');
+    expect(out.indexOf('steps:')).toBeGreaterThan(out.indexOf('items:'));
+    expect(out).not.toMatch(/- id: a\n(?:.*\n)*?\s+time:/);
+    expect(sameProject(sceneToProject(out).project!, sceneToProject(text).project!)).toBe(true);
+  });
+});

@@ -10,6 +10,7 @@ import { newGlow } from '../engine/glow';
 import { newPattern, withMotion } from '../model/pattern';
 import { newClip } from '../model/sound';
 import { fitTextBox } from '../model/textFit';
+import { normalizeSteps } from '../engine/steps';
 import type { Item, Project } from '../model/types';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
@@ -482,5 +483,68 @@ describe('patching moves', () => {
     expect(out).not.toContain('along: l');
     expect(out).toContain('to: [500, 300]');
     expect(sceneToProject(out, measure).problems).toEqual([]);
+  });
+});
+
+describe('patching steps', () => {
+  const TEXT = `items:
+  - id: a
+    box: a
+  - id: b
+    box: b
+steps:
+  - say: One # the opening
+    add: [a]
+  - say: Two # then b
+    add: [b]
+    move:
+      a: [10, 20] # slide a
+`;
+
+  it('edits one step key, keeping every comment', () => {
+    const project = load(TEXT);
+    const steps = project.steps!.map((s, i) => (i === 1 ? { ...s, hold: 5 } : s));
+    const out = patchScene(TEXT, { ...project, steps }, measure);
+    expect(out).toContain('say: One # the opening');
+    expect(out).toContain('say: Two # then b');
+    expect(out).toContain('a: [10, 20] # slide a');
+    expect(out).toContain('hold: 5');
+  });
+
+  it("edits one change in a step's move, keeping the others' comments", () => {
+    const project = load(TEXT);
+    const steps = project.steps!.map((s, i) => (i === 1 ? { ...s, move: { a: { to: [30, 40] as [number, number] }, b: { scale: 2 } } } : s));
+    const out = patchScene(TEXT, { ...project, steps }, measure);
+    expect(out).toContain('a: [30, 40] # slide a');
+    expect(out).toMatch(/b:\s*\n\s+scale: 2|b: \{ scale: 2 \}/);
+  });
+
+  it('adds and removes steps, keeping the comments of the others', () => {
+    const project = load(TEXT);
+    // The store tidies steps before patching: without step 1, step 2's change on `a` (never added) goes.
+    const out = patchScene(TEXT, normalizeSteps({ ...project, steps: [project.steps![1]] }), measure);
+    expect(out).not.toContain('the opening');
+    expect(out).toContain('say: Two # then b');
+  });
+
+  it('never writes time on items steps control', () => {
+    const project = load(TEXT);
+    const items = project.items.map((item) => (item.id === 'a' ? { ...item, start: 2, end: 5, x: item.x + 10 } : item));
+    const out = patchScene(TEXT, { ...project, items }, measure);
+    expect(out).not.toMatch(/time:/);
+    expect(sceneToProject(out, measure).problems).toEqual([]);
+  });
+
+  it('writes caption styles, adds steps to a scene without any, and drops the key with the last step', () => {
+    const plain = 'items:\n  - id: a # keep\n    box: a\n';
+    const base = load(plain);
+    const withSteps = { ...base, steps: [{ id: 'step1', say: 'Hi', hold: 3, transition: 0.8, easing: 'easeInOut' as const, add: ['a'], remove: [], move: {} }], captions: { at: [540, 1720] as [number, number], fontSize: 50, color: '#f4f4f5', pill: false } };
+    const out = patchScene(plain, withSteps, measure);
+    expect(out).toContain('id: a # keep');
+    expect(out).toContain('fontSize: 50');
+    expect(sameProject(load(out), withSteps)).toBe(true);
+    const back = patchScene(out, { ...withSteps, steps: [], captions: undefined }, measure);
+    expect(back).not.toContain('steps:');
+    expect(back).not.toContain('captions');
   });
 });

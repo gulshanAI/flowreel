@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sceneToProject } from './index';
-import { assignIds, resolvePattern, sceneIds } from './resolve';
+import { assignIds, resolvePattern, resolveScene, sceneIds } from './resolve';
+import { readScene } from './read';
 import type { Project } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { newPattern, withMotion } from '../model/pattern';
@@ -338,7 +339,7 @@ describe('sceneIds', () => {
       items: [{ kind: 'icon', icon: 'music' }, { kind: 'text', id: 'sound1' }],
       sounds: [{ kind: 'effect', source: { builtin: 'ding' } }, { kind: 'music', source: { builtin: 'riser' } }, { kind: 'voice', source: { file: 'a.webm' }, id: 'v' }],
     });
-    expect(ids).toEqual({ items: ['music1', 'sound1'], sounds: ['sound2', 'music2', 'v'] });
+    expect(ids).toEqual({ items: ['music1', 'sound1'], sounds: ['sound2', 'music2', 'v'], steps: [] });
   });
 
   it('assignIds is the item half', () => {
@@ -369,5 +370,42 @@ describe('moves', () => {
     expect(scene([{ time: 1, along: 'b' }]).problems.map((p) => p.message)).toEqual(['"b" is a box; along takes a line or arrow']);
     const own = sceneToProject(JSON.stringify({ items: [{ id: 'a', box: 'a', moves: [{ time: 1, along: 'l' }] }, { id: 'b', box: 'b' }, { id: 'l', arrow: 'a -> b' }] }));
     expect(own.problems.map((p) => p.message)).toEqual(['"a" can\'t travel along "l": that arrow is attached to it']);
+  });
+});
+
+describe('steps', () => {
+  const scene = (steps: unknown, canvas: Record<string, unknown> = {}) =>
+    sceneToProject(JSON.stringify({ canvas, items: [{ id: 'a', box: 'a' }, { id: 'b', box: 'b' }, { id: 'l', arrow: 'a -> b' }, { id: 'p', icon: 'mail' }], steps }));
+
+  it('builds steps with defaults and ids, and sizes the video to them', () => {
+    const { project, problems } = scene([{ say: 'One', add: ['a'] }, { id: 'two', add: 'b', hold: 4, move: { a: [10, 20] } }]);
+    expect(problems).toEqual([]);
+    expect(project!.steps).toEqual([
+      { id: 'step1', say: 'One', hold: 3, transition: 0.8, easing: 'easeInOut', add: ['a'], remove: [], move: {} },
+      { id: 'two', say: '', hold: 4, transition: 0.8, easing: 'easeInOut', add: ['b'], remove: [], move: { a: { to: [10, 20] } } },
+    ]);
+    expect(project!.duration).toBe(7);
+  });
+
+  it('keeps an explicit length', () => {
+    expect(scene([{ add: ['a'] }], { length: 12 }).project!.duration).toBe(12);
+  });
+
+  it('needs ids that exist, along on a line, and step ids that no item uses', () => {
+    expect(scene([{ add: ['ghost'] }]).problems.map((p) => p.message)).toEqual(['no item with id "ghost"']);
+    expect(scene([{ add: ['a', 'p'] }, { move: { p: { along: 'b' } } }]).problems.map((p) => p.message)).toEqual(['"b" is a box; along takes a line or arrow']);
+    expect(scene([{ id: 'a' }]).problems.map((p) => p.message)).toEqual(['id "a" is already used by an item']);
+  });
+
+  it("refuses a step change that overlaps the item's own move", () => {
+    const read = readScene({ items: [{ id: 'a', box: 'a', moves: [{ time: '3.2 - 4', scale: 2 }] }], steps: [{ add: 'a' }, { move: { a: { scale: 1.5 } } }] });
+    expect(read.problems).toEqual([]);
+    const { problems } = resolveScene(read.scene);
+    expect(problems.map((p) => `${p.path.join('.')}: ${p.message}`)).toEqual(['steps.1.move.a: this change (3s - 3.8s) overlaps a move of "a" (3.2s - 4s)']);
+  });
+
+  it('reads caption styles over the defaults', () => {
+    const { project } = scene([{ say: 'Hi' }], { captions: { fontSize: 50 } });
+    expect(project!.captions).toEqual({ at: [540, 1720], fontSize: 50, color: PALETTE.text, pill: false });
   });
 });

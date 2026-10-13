@@ -1,6 +1,7 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
-import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Move, Point, Project, SoundClip } from '../model/types';
-import { DEFAULT_MOVE_EASING, PALETTE } from '../model/defaults';
+import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Move, Point, Project, SoundClip, Step, StepChange } from '../model/types';
+import { DEFAULT_MOVE_EASING, DEFAULT_STEP_HOLD, DEFAULT_STEP_TRANSITION, defaultCaptions, PALETTE } from '../model/defaults';
+import { stepMembership } from '../engine/steps';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { levelText } from '../model/meter';
@@ -217,8 +218,44 @@ export function moveValue(move: Move): Record<string, unknown> {
 /** An item's moves key, when it has any. */
 export const moveValues = (item: Item): { moves?: Record<string, unknown>[] } => (item.moves?.length ? { moves: item.moves.map(moveValue) } : {});
 
-/** One item as scene code: explicit id, kind, geometry and timing, and only the style that isn't default. */
-export function sceneItemValue(item: Item): Record<string, unknown> {
+/** A step change as scene code: just its place when that's all it changes, else its move keys. */
+export function changeValue(change: StepChange): unknown {
+  const keys = Object.keys(change);
+  if (keys.length === 1 && change.to) return [round2(change.to[0]), round2(change.to[1])];
+  const { time: _time, ...rest } = moveValue({ ...change, start: 0, end: 1, easing: DEFAULT_MOVE_EASING });
+  return rest;
+}
+
+/** A step as scene code: its id, then only the keys that differ from the defaults. */
+export function stepValue(step: Step): Record<string, unknown> {
+  const value: Record<string, unknown> = { id: step.id };
+  if (step.say) value.say = step.say;
+  if (step.hold !== DEFAULT_STEP_HOLD) value.hold = round2(step.hold);
+  if (step.time !== undefined) value.time = round2(step.time);
+  if (step.transition !== DEFAULT_STEP_TRANSITION) value.transition = round2(step.transition);
+  if (step.easing !== DEFAULT_MOVE_EASING) value.ease = step.easing;
+  if (step.add.length) value.add = step.add;
+  if (step.remove.length) value.remove = step.remove;
+  const ids = Object.keys(step.move);
+  if (ids.length) value.move = Object.fromEntries(ids.map((id) => [id, changeValue(step.move[id])]));
+  return value;
+}
+
+/** Caption style keys that differ from the defaults; undefined when none do. */
+export function captionsValue(project: Project): Record<string, unknown> | undefined {
+  if (!project.captions) return undefined;
+  const d = defaultCaptions(project);
+  const c = project.captions;
+  const value: Record<string, unknown> = {};
+  if (c.at[0] !== d.at[0] || c.at[1] !== d.at[1]) value.at = [round2(c.at[0]), round2(c.at[1])];
+  if (c.fontSize !== d.fontSize) value.fontSize = round2(c.fontSize);
+  if (c.color !== d.color) value.color = colorValue(c.color);
+  if (c.pill !== d.pill) value.pill = c.pill;
+  return Object.keys(value).length ? value : undefined;
+}
+
+/** One item as scene code: explicit id, kind, geometry and timing (unless steps time it), and only the style that isn't default. */
+export function sceneItemValue(item: Item, controlled = false): Record<string, unknown> {
   const kind = TYPE_KIND[item.type];
   const d = defaultsFor(item.type);
   const value: Record<string, unknown> = { id: item.id };
@@ -234,7 +271,7 @@ export function sceneItemValue(item: Item): Record<string, unknown> {
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
   Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item), glowValues(item), itemSoundValues(item));
-  value.time = timeText(item);
+  if (!controlled) value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);
   Object.assign(value, moveValues(item));
@@ -252,6 +289,8 @@ export function flowLeafArrays(node: unknown): void {
 
 /** Fresh, tidy scene code for a project. */
 export function serializeProject(project: Project): string {
+  const controlled = stepMembership(project.steps ?? []);
+  const captions = captionsValue(project);
   const doc = new Document({
     version: 1,
     name: project.name,
@@ -259,10 +298,12 @@ export function serializeProject(project: Project): string {
       size: canvasSizeValue(project),
       background: project.background,
       ...(project.pattern && { pattern: patternValue(project.pattern) }),
+      ...(captions && { captions }),
       length: round2(project.duration),
     },
     ...(project.sounds?.length ? { sounds: project.sounds.map(clipValue) } : {}),
-    items: project.items.map(sceneItemValue),
+    items: project.items.map((item) => sceneItemValue(item, controlled.has(item.id))),
+    ...(project.steps?.length ? { steps: project.steps.map(stepValue) } : {}),
   });
   flowLeafArrays(doc.contents);
   return doc.toString(STRINGIFY_OPTIONS);

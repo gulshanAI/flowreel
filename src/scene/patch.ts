@@ -1,22 +1,25 @@
 import { isMap, isNode, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from 'yaml';
-import type { Item, Pattern, Project, SoundClip } from '../model/types';
+import type { Item, Pattern, Project, SoundClip, Step } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readMoveValue, readScene } from './read';
 import { KIND_KEY } from '../model/sound';
 import { resolveScene, sceneIds, sceneMove } from './resolve';
-import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern } from './compare';
+import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions } from './compare';
+import { stepMembership } from '../engine/steps';
 import { ID_PATTERN } from '../model/ids';
 import {
   animText,
   canvasSizeValue,
+  captionsValue,
+  changeValue,
   centerOf,
   colorValue,
   flowLeafArrays,
@@ -32,6 +35,7 @@ import {
   serializeProject,
   sizeValue,
   STRINGIFY_OPTIONS,
+  stepValue,
   timeText,
 } from './serialize';
 
@@ -68,20 +72,40 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
   if (current.problems.length) return serializeProject(project);
   const ids = sceneIds(current.scene);
   const sameIds = (have: string[], want: string[]) => have.length === want.length && want.every((id, i) => id === have[i]);
-  if (!sameIds(ids.items, project.items.map((item) => item.id)) || !sameIds(ids.sounds, (project.sounds ?? []).map((clip) => clip.id))) {
-    // Either list changing frees ids the other's id-less entries would take, so pin both before anything moves.
+  const wantSteps = project.steps ?? [];
+  if (
+    !sameIds(ids.items, project.items.map((item) => item.id)) ||
+    !sameIds(ids.sounds, (project.sounds ?? []).map((clip) => clip.id)) ||
+    !sameIds(ids.steps, wantSteps.map((step) => step.id))
+  ) {
+    // Any list changing frees ids the others' id-less entries would take, so pin all before anything moves.
     pinIds(doc, 'items', ids.items);
     pinIds(doc, 'sounds', ids.sounds);
+    pinIds(doc, 'steps', ids.steps);
   }
+  const controlled = stepMembership(wantSteps);
   let touched = restructure(doc, ids.items, project);
   touched = restructureSounds(doc, ids.sounds, project) || touched;
+  touched = restructureSteps(doc, ids.steps, project) || touched;
+  touched = pruneSteps(doc, project) || touched;
+  // An item steps now control is timed by them: its own time keys go.
+  const itemNodes = doc.get('items', true);
+  if (isSeq(itemNodes)) {
+    project.items.forEach((item, i) => {
+      const node = (itemNodes.items as YAMLMap[])[i];
+      if (controlled.has(item.id) && isMap(node) && TIMING_KEYS.some((key) => node.has(key))) {
+        TIMING_KEYS.forEach((key) => node.delete(key));
+        touched = true;
+      }
+    });
+  }
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const read = readScene(doc.toJS());
     if (read.problems.length) break;
     const { project: have, problems } = resolveScene(read.scene, measure);
     const haveSounds = have.sounds ?? [];
     const wantSounds = project.sounds ?? [];
-    if (problems.length || have.items.length !== project.items.length || haveSounds.length !== wantSounds.length) break;
+    if (problems.length || have.items.length !== project.items.length || haveSounds.length !== wantSounds.length || (have.steps ?? []).length !== wantSteps.length) break;
     let changed = false;
     if (!sameCanvas(have, project)) {
       patchCanvas(doc, have, project);
@@ -92,9 +116,24 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
     for (const [i, want] of project.items.entries()) {
       const got = have.items[i];
       if (got.id !== want.id || got.type !== want.type) return serializeProject(project);
-      if (!sameItem(got, want)) {
-        patchItem(doc, nodes[i], got, want);
+      // Steps time the items they control, so their own start and end never make the code differ.
+      const isControlled = controlled.has(want.id);
+      const wanted = isControlled ? { ...want, start: got.start, end: got.end } : want;
+      if (!sameItem(got, wanted)) {
+        patchItem(doc, nodes[i], got, wanted, isControlled);
         changed = true;
+      }
+    }
+    if (!sameSteps(have.steps, project.steps)) {
+      const stepSeq = doc.get('steps', true);
+      const stepNodes = isSeq(stepSeq) ? (stepSeq.items as YAMLMap[]) : [];
+      for (const [i, want] of wantSteps.entries()) {
+        const got = have.steps![i];
+        if (got.id !== want.id) return serializeProject(project);
+        if (!sameSteps([got], [want])) {
+          patchStep(doc, stepNodes[i], got, want);
+          changed = true;
+        }
       }
     }
     const soundSeq = doc.get('sounds', true);
@@ -247,6 +286,65 @@ function restructureSounds(doc: Document, ids: string[], project: Project): bool
   return true;
 }
 
+/** Adds, removes and reorders step nodes to match the project; drops `steps:` with the last one. Returns whether anything moved. */
+function restructureSteps(doc: Document, ids: string[], project: Project): boolean {
+  const wanted = (project.steps ?? []).map((step) => step.id);
+  if (wanted.length === ids.length && wanted.every((id, i) => id === ids[i])) return false;
+  if (!wanted.length) {
+    doc.delete('steps');
+    return true;
+  }
+  let seq: unknown = doc.get('steps', true);
+  if (!isSeq(seq)) {
+    seq = doc.createNode([]);
+    if (doc.has('steps')) doc.set('steps', seq);
+    else (doc.contents as YAMLMap).items.push(doc.createPair('steps', seq));
+  }
+  const list = seq as YAMLSeq;
+  const nodes = list.items as YAMLMap[];
+  nodes.forEach((node, i) => {
+    if (!node.has('id')) node.items.unshift(doc.createPair('id', ids[i]));
+  });
+  const byId = new Map(ids.map((id, i) => [id, nodes[i]]));
+  list.items = project.steps!.map((step) => byId.get(step.id) ?? stepNode(doc, step));
+  list.flow = false;
+  return true;
+}
+
+/**
+ * Drops what a step's code names that the project's step no longer has (a change, or an item added or removed),
+ * so the code reads again before the differences are patched.
+ */
+function pruneSteps(doc: Document, project: Project): boolean {
+  const seq = doc.get('steps', true);
+  if (!isSeq(seq)) return false;
+  let touched = false;
+  (project.steps ?? []).forEach((want, i) => {
+    const node = seq.items[i];
+    if (!isMap(node)) return;
+    const moves = node.get('move', true);
+    if (isMap(moves)) {
+      for (const pair of [...moves.items]) {
+        if (isScalar(pair.key) && !(String(pair.key.value) in want.move)) {
+          moves.delete(pair.key.value);
+          touched = true;
+        }
+      }
+      if (!moves.items.length) node.delete('move');
+    }
+    for (const key of ['add', 'remove'] as const) {
+      const written = node.get(key);
+      const ids = Array.isArray(written) ? written : typeof written === 'string' ? [written] : [];
+      if (ids.some((id) => !want[key].includes(String(id)))) {
+        if (want[key].length) setValue(doc, node, key, want[key]);
+        else node.delete(key);
+        touched = true;
+      }
+    }
+  });
+  return touched;
+}
+
 /** Adds a top-level key just before `before` (or at the end when there is no `before`). */
 function insertBefore(doc: Document, key: string, value: unknown, before: string): void {
   const map = doc.contents as YAMLMap;
@@ -260,6 +358,39 @@ function clipNode(doc: Document, clip: SoundClip) {
   const node = doc.createNode(clipValue(clip));
   flowLeafArrays(node);
   return node;
+}
+
+function stepNode(doc: Document, step: Step) {
+  const node = doc.createNode(stepValue(step));
+  flowLeafArrays(node);
+  return node;
+}
+
+/** Edits a step key by key, and its changes id by id, so comments on what didn't change stay. */
+function patchStep(doc: Document, node: YAMLMap, have: Step, want: Step): void {
+  const before = stepValue(have);
+  const after = stepValue(want);
+  patchKeys((key, value) => setValue(doc, node, key, value), (keys) => keys.forEach((key) => node.delete(key)), STEP_KEYS.filter((key) => key !== 'move'), before, after);
+  const wantIds = Object.keys(want.move);
+  if (!wantIds.length) {
+    node.delete('move');
+    return;
+  }
+  const moves = node.get('move', true);
+  if (!isMap(moves)) {
+    setValue(doc, node, 'move', after.move);
+    return;
+  }
+  for (const pair of [...moves.items]) {
+    if (isScalar(pair.key) && !wantIds.includes(String(pair.key.value))) moves.delete(pair.key.value);
+  }
+  for (const id of wantIds) {
+    const next = changeValue(want.move[id]);
+    const previous = have.move[id];
+    if (!previous || JSON.stringify(changeValue(previous)) !== JSON.stringify(next) || !moves.has(id)) setValue(doc, moves, id, next);
+  }
+  const rank = (key: unknown) => wantIds.indexOf(String(isScalar(key) ? key.value : key));
+  moves.items.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
 function itemNode(doc: Document, item: Item) {
@@ -279,6 +410,11 @@ function patchCanvas(doc: Document, have: Project, want: Project): void {
   if (have.width !== want.width || have.height !== want.height) setValue(doc, map, 'size', canvasSizeValue(want));
   if (have.background !== want.background) setValue(doc, map, 'background', want.background);
   if (!samePattern(have.pattern, want.pattern)) patchPattern(doc, map, have.pattern, want.pattern);
+  if (!sameCaptions(have, want)) {
+    const captions = captionsValue(want);
+    if (captions) setValue(doc, map, 'captions', captions);
+    else map.delete('captions');
+  }
   if (!near(have.duration, want.duration, 0.005)) setValue(doc, map, 'length', round2(want.duration));
 }
 
@@ -350,7 +486,7 @@ function patchMoves(doc: Document, node: YAMLMap, want: Item): void {
   }) as typeof seq.items;
 }
 
-function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
+function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, controlled = false): void {
   const set: Setter = (key, value) => setValue(doc, node, key, value);
   const remove: Remover = (keys) => keys.forEach((key) => node.delete(key));
   const kind = TYPE_KIND[want.type];
@@ -372,7 +508,8 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item): void {
   if (!sameItemSounds(have.sounds, want.sounds)) patchKeys(set, remove, ITEM_SOUND_KEYS, itemSoundValues(have), itemSoundValues(want));
   if (!sameMoves(have.moves, want.moves)) patchMoves(doc, node, want);
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
-  if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
+  if (controlled) remove(TIMING_KEYS);
+  else if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);
     set('time', timeText(want));
   }

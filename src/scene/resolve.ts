@@ -1,6 +1,20 @@
-import type { Anim, AnimType, Item, Move, Pattern, Project, SoundClip, TextProps } from '../model/types';
+import type { Anim, AnimType, Item, Move, Pattern, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
-import { COMMON_ANIMS, DEFAULT_MOVE_EASING, DEFAULT_MOVE_LENGTH, defaultProject, inAnimsFor, PALETTE } from '../model/defaults';
+import {
+  COMMON_ANIMS,
+  DEFAULT_MOVE_EASING,
+  DEFAULT_MOVE_LENGTH,
+  DEFAULT_STEP_HOLD,
+  DEFAULT_STEP_TRANSITION,
+  defaultCaptions,
+  defaultProject,
+  DURATION_MAX,
+  DURATION_MIN,
+  inAnimsFor,
+  PALETTE,
+} from '../model/defaults';
+import { clamp, round2 } from '../model/math';
+import { stepSpans } from '../engine/steps';
 import { fitTextBox, type MeasureText } from '../model/textFit';
 import { idBase, uniqueId } from '../model/ids';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
@@ -16,19 +30,22 @@ import {
   type Path,
   type Problem,
   type SceneAnim,
+  type SceneChange,
   type SceneClip,
   type SceneDoc,
   type SceneItem,
   type SceneMove,
   type ScenePattern,
+  type SceneStep,
 } from './format';
 import { didYouMean } from './suggest';
 import { newPattern, withMotion } from '../model/pattern';
 import { ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip } from '../model/sound';
 
-/** Ids for a scene's items and sounds: their own, or `${base}${n}` in order (items first) for those without one. */
-export function sceneIds(scene: { items: readonly SceneItem[]; sounds: readonly SceneClip[] }): { items: string[]; sounds: string[] } {
-  const taken = new Set([...scene.items, ...scene.sounds].flatMap((x) => (x.id ? [x.id] : [])));
+/** Ids for a scene's items, sounds and steps: their own, or `${base}${n}` in order (items, sounds, then steps) for those without one. */
+export function sceneIds(scene: { items: readonly SceneItem[]; sounds: readonly SceneClip[]; steps?: readonly SceneStep[] }): { items: string[]; sounds: string[]; steps: string[] } {
+  const steps = scene.steps ?? [];
+  const taken = new Set([...scene.items, ...scene.sounds, ...steps].flatMap((x) => (x.id ? [x.id] : [])));
   const next = (base: string) => {
     const id = uniqueId(base, taken);
     taken.add(id);
@@ -37,11 +54,24 @@ export function sceneIds(scene: { items: readonly SceneItem[]; sounds: readonly 
   return {
     items: scene.items.map((item) => item.id ?? next(idBase(KIND_TYPE[item.kind], item.icon))),
     sounds: scene.sounds.map((clip) => clip.id ?? next(KIND_KEY[clip.kind])),
+    steps: steps.map((step) => step.id ?? next('step')),
   };
 }
 
 /** Ids for scene items alone. */
 export const assignIds = (items: readonly SceneItem[]): string[] => sceneIds({ items, sounds: [] }).items;
+
+/** A step change from scene code: a move's targets, without its time and easing. */
+function sceneChange(c: SceneChange): StepChange {
+  const out: StepChange = {};
+  if (c.to) out.to = c.to;
+  if (c.along) out.along = { line: c.along.line, reverse: c.along.reverse, turn: c.turn ?? false };
+  if (c.scale !== undefined) out.scale = c.scale;
+  if (c.rotate !== undefined) out.rotation = c.rotate;
+  if (c.opacity !== undefined) out.opacity = c.opacity;
+  for (const key of ['fill', 'border', 'color'] as const) if (c[key] !== undefined) out[key] = c[key];
+  return out;
+}
 
 /** A move from scene code: no end = the default length, default easing, no turning. */
 export function sceneMove(m: SceneMove): Move {
@@ -164,6 +194,13 @@ export function resolvePattern(s: ScenePattern | null | undefined): Pattern | un
   return pattern;
 }
 
+/** The video length the steps add up to: the last one's start plus its hold, kept within the limits. */
+function stepsLength(steps: readonly SceneStep[]): number {
+  let next = 0;
+  for (const step of steps) next = (step.time ?? next) + (step.hold ?? DEFAULT_STEP_HOLD);
+  return Math.round(clamp(next, DURATION_MIN, DURATION_MAX));
+}
+
 /**
  * Turns checked scene code into a project: ids, defaults, placement helpers (in dependency order),
  * relative timing and connections. Problems carry paths; the project is best effort when there are any.
@@ -172,7 +209,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
   const problems: Problem[] = [];
   const fail = (path: Path, message: string) => problems.push({ path, message });
   const fallback = defaultProject();
-  const length = scene.canvas.length ?? DEFAULT_LENGTH;
+  const length = scene.canvas.length ?? (scene.steps.length ? stepsLength(scene.steps) : DEFAULT_LENGTH);
   const project: Project = {
     name: scene.name ?? fallback.name,
     width: normalizeCanvasSide(scene.canvas.width, fallback.width),
@@ -183,7 +220,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
   };
   const pattern = resolvePattern(scene.canvas.pattern);
   if (pattern) project.pattern = pattern;
-  const { items: ids, sounds: soundIds } = sceneIds(scene);
+  const { items: ids, sounds: soundIds, steps: stepIds } = sceneIds(scene);
   const index = new Map(ids.map((id, i) => [id, i]));
   const findRef = (ref: string, path: Path): number | undefined => {
     const i = index.get(ref);
@@ -303,6 +340,54 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     return normalizeClip(clip, length);
   });
   if (sounds.length) project.sounds = sounds;
+
+  if (scene.canvas.captions) project.captions = { ...defaultCaptions(project), ...scene.canvas.captions };
+
+  // Steps: the items they name exist, lines are lines, and ids are their own.
+  const soundIdSet = new Set(soundIds);
+  scene.steps.forEach((s, k) => {
+    if (s.id !== undefined && itemIds.has(s.id)) fail(['steps', k, 'id'], `id "${s.id}" is already used by an item`);
+    else if (s.id !== undefined && soundIdSet.has(s.id)) fail(['steps', k, 'id'], `id "${s.id}" is already used by a sound`);
+    for (const id of s.add) findRef(id, ['steps', k, 'add']);
+    for (const id of s.remove) findRef(id, ['steps', k, 'remove']);
+    for (const [id, c] of Object.entries(s.move)) {
+      const path = ['steps', k, 'move', id];
+      findRef(id, path);
+      if (!c.along) continue;
+      const j = findRef(c.along.line, [...path, 'along']);
+      if (j !== undefined && !isLineKind(scene.items[j])) fail([...path, 'along'], `"${c.along.line}" is a ${scene.items[j].kind}; along takes a line or arrow`);
+    }
+  });
+  if (scene.steps.length) {
+    project.steps = scene.steps.map((s, k): Step => {
+      const move: Record<string, StepChange> = {};
+      for (const [id, c] of Object.entries(s.move)) move[id] = sceneChange(c);
+      return {
+        id: stepIds[k],
+        say: s.say ?? '',
+        hold: s.hold ?? DEFAULT_STEP_HOLD,
+        ...(s.time !== undefined && { time: s.time }),
+        transition: s.transition ?? DEFAULT_STEP_TRANSITION,
+        easing: s.ease ?? DEFAULT_MOVE_EASING,
+        add: s.add,
+        remove: s.remove,
+        move,
+      };
+    });
+    // A step change can't overlap a move the item makes itself.
+    const spans = stepSpans(project.steps, project.duration);
+    project.steps.forEach((step, k) => {
+      for (const id of Object.keys(step.move)) {
+        const own = items[index.get(id) ?? -1]?.moves ?? [];
+        const from = spans[k].start;
+        const to = from + step.transition;
+        const hit = own.find((m) => from < m.end && m.start < to);
+        if (hit) {
+          fail(['steps', k, 'move', id], `this change (${round2(from)}s - ${round2(to)}s) overlaps a move of "${id}" (${round2(hit.start)}s - ${round2(hit.end)}s)`);
+        }
+      }
+    });
+  }
 
   project.items = items;
   return { project, problems };

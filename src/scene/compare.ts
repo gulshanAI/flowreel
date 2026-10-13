@@ -1,4 +1,5 @@
-import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, TextProps } from '../model/types';
+import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
+import { defaultCaptions } from '../model/defaults';
 import { sameLevel } from '../model/meter';
 import { ITEM_SOUND_MOMENTS, sameSource } from '../model/sound';
 import { patternFields } from './patternFields';
@@ -149,6 +150,40 @@ export function sameMoves(a?: Move[], b?: Move[]): boolean {
   return x.length === y.length && x.every((m, i) => sameMove(m, y[i]));
 }
 
+export function sameStep(a: Step, b: Step): boolean {
+  const ids = [...new Set([...Object.keys(a.move), ...Object.keys(b.move)])];
+  const asMove = (c?: StepChange): Move | undefined => c && { ...c, start: 0, end: 1, easing: 'linear' };
+  return (
+    a.id === b.id &&
+    a.say === b.say &&
+    near(a.hold, b.hold, 0.005) &&
+    (a.time === undefined ? b.time === undefined : b.time !== undefined && near(a.time, b.time, 0.005)) &&
+    near(a.transition, b.transition, 0.005) &&
+    a.easing === b.easing &&
+    JSON.stringify(a.add) === JSON.stringify(b.add) &&
+    JSON.stringify(a.remove) === JSON.stringify(b.remove) &&
+    JSON.stringify(Object.keys(a.move)) === JSON.stringify(Object.keys(b.move)) &&
+    ids.every((id) => {
+      const x = asMove(a.move[id]);
+      const y = asMove(b.move[id]);
+      return !x || !y ? !x && !y : sameMove(x, y);
+    })
+  );
+}
+
+export const sameSteps = (a?: Step[], b?: Step[]): boolean => {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((s, i) => sameStep(s, y[i]));
+};
+
+/** Caption styles compare as scene code would write them: an unset style is the defaults. */
+export function sameCaptions(a: Project, b: Project): boolean {
+  const x = a.captions ?? defaultCaptions(a);
+  const y = b.captions ?? defaultCaptions(b);
+  return near(x.at[0], y.at[0], 0.005) && near(x.at[1], y.at[1], 0.005) && near(x.fontSize, y.fontSize, 0.005) && x.color === y.color && x.pill === y.pill;
+}
+
 export function sameItem(a: Item, b: Item): boolean {
   return (
     a.id === b.id &&
@@ -185,10 +220,11 @@ export function sameCanvas(a: Project, b: Project): boolean {
     a.height === b.height &&
     a.background === b.background &&
     samePattern(a.pattern, b.pattern) &&
+    sameCaptions(a, b) &&
     near(a.duration, b.duration, 0.005)
   );
 }
 
 export function sameProject(a: Project, b: Project): boolean {
-  return sameCanvas(a, b) && sameClips(a.sounds, b.sounds) && a.items.length === b.items.length && a.items.every((item, i) => sameItem(item, b.items[i]));
+  return sameCanvas(a, b) && sameClips(a.sounds, b.sounds) && sameSteps(a.steps, b.steps) && a.items.length === b.items.length && a.items.every((item, i) => sameItem(item, b.items[i]));
 }
