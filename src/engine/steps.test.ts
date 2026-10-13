@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Step } from '../model/types';
-import { CAPTION_PREFIX, isCaption, newStep, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
+import { createItem } from '../model/createItem';
+import { defaultProject } from '../model/defaults';
+import type { Item, Project, Step } from '../model/types';
+import { phaseDurations } from './resolveItem';
+import { CAPTION_PREFIX, effectiveProject, isCaption, newStep, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
 
 export const step = (id: string, over: Partial<Step> = {}): Step => ({ ...newStep(id), ...over });
 
@@ -56,5 +59,87 @@ describe('captions ids', () => {
     expect(CAPTION_PREFIX).toBe('#');
     expect(isCaption('#step2')).toBe(true);
     expect(isCaption('step2')).toBe(false);
+  });
+});
+
+const box = (id: string, x = 100, y = 100): Item => ({
+  ...createItem('rect', { center: { x, y }, time: 0, projectDuration: 20, existing: [] }),
+  id,
+  name: id,
+  start: 0,
+  end: 20,
+});
+const arrow = (id: string, from: string, to: string): Item => ({
+  ...createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 20, existing: [] }),
+  id,
+  name: id,
+  start: 0,
+  end: 20,
+  link: { from: { item: from }, to: { item: to }, route: 'straight', dash: false, heads: 'end' },
+});
+const project = (items: Item[], steps: Step[], duration = 20): Project => ({ ...defaultProject(), duration, items, steps });
+const find = (p: Project, id: string) => effectiveProject(p).items.find((item) => item.id === id)!;
+
+describe('effectiveProject', () => {
+  it('returns the very same project when there are no steps', () => {
+    const p = { ...defaultProject(), items: [box('a')] };
+    expect(effectiveProject(p)).toBe(p);
+    const empty = { ...p, steps: [] };
+    expect(effectiveProject(empty)).toBe(empty);
+  });
+
+  it('times items by the steps that add and remove them (leaving with their out animation)', () => {
+    const p = project([box('a'), box('b'), box('free')], [step('s1', { add: ['a'] }), step('s2', { add: ['b'] }), step('s3', { remove: ['a'] })]);
+    const a = find(p, 'a');
+    expect([a.start, a.end]).toEqual([0, 6 + phaseDurations(p.items[0]).outDur]);
+    expect([find(p, 'b').start, find(p, 'b').end]).toEqual([3, 20]);
+    expect(find(p, 'free')).toBe(p.items[2]);
+  });
+
+  it("turns step changes into moves, sorted with the item's own", () => {
+    const own = { start: 0.5, end: 1, easing: 'linear' as const, scale: 2 };
+    const p = project([{ ...box('a'), moves: [own] }], [step('s1', { add: ['a'] }), step('s2', { move: { a: { to: [500, 500] } }, transition: 1, easing: 'spring' })]);
+    expect(find(p, 'a').moves).toEqual([own, { start: 3, end: 4, easing: 'spring', to: [500, 500] }]);
+  });
+
+  it('shows a line no step mentions while both its controlled ends are on screen', () => {
+    const p = project([box('a'), box('b'), arrow('l', 'a', 'b')], [step('s1', { add: ['a'] }), step('s2', { add: ['b'] }), step('s3', { remove: ['a'] })]);
+    expect([find(p, 'l').start, find(p, 'l').end]).toEqual([3, find(p, 'a').end]);
+  });
+
+  it('hides a line whose controlled ends are never on screen together', () => {
+    const p = project([box('a'), box('b'), arrow('l', 'a', 'b')], [step('s1', { add: ['a'] }), step('s2', { remove: ['a'] }), step('s3', { add: ['b'] })]);
+    const l = find(p, 'l');
+    expect(l.end).toBe(l.start);
+  });
+
+  it('leaves a line alone when a step mentions it, or when it has no controlled ends', () => {
+    const p = project([box('a'), box('b'), box('c'), arrow('l', 'a', 'b'), arrow('m', 'c', 'c')], [step('s1', { add: ['a', 'b'] }), step('s2', { add: ['l'] })]);
+    expect(find(p, 'l').start).toBe(3);
+    expect(find(p, 'm')).toBe(p.items[4]);
+  });
+
+  it('adds a caption per step that says something, above every other item', () => {
+    const p = project([box('a')], [step('s1', { say: 'One server', add: ['a'] }), step('s2'), step('s3', { say: 'Three' })]);
+    const items = effectiveProject(p).items;
+    const captions = items.filter((item) => isCaption(item.id));
+    expect(captions.map((c) => [c.id, c.text!.content, c.start, c.end])).toEqual([
+      ['#s1', 'One server', 0, 3],
+      ['#s3', 'Three', 6, 20],
+    ]);
+    expect(items.at(-1)!.id).toBe('#s3');
+    const [first] = captions;
+    expect([first.x + first.width / 2, first.y + first.height / 2]).toEqual([540, 1720]);
+    expect(first.animIn).toEqual({ type: 'fade', duration: 0.3, easing: 'easeOut' });
+  });
+
+  it('styles captions from the project', () => {
+    const p = { ...project([], [step('s1', { say: 'Hi' })]), captions: { at: [300, 400] as [number, number], fontSize: 60, color: '#ff0000', pill: true } };
+    expect(find(p, '#s1').text).toMatchObject({ fontSize: 60, color: '#ff0000', pill: { enabled: true } });
+  });
+
+  it('is memoised per project object', () => {
+    const p = project([box('a')], [step('s1', { add: ['a'] })]);
+    expect(effectiveProject(p)).toBe(effectiveProject(p));
   });
 });
