@@ -2,7 +2,7 @@
 
 Browser editor for short motion-graphic videos that explain technical concepts.
 Place shapes, text and icons on a canvas, give each an in/out animation and a time
-range on the timeline, add voiceover, music and sound effects, preview, and export an MP4, all in the browser.
+range on the timeline, move items along arrows or to new places, add voiceover, music and sound effects, preview, and export an MP4, all in the browser.
 
 ## Run
 
@@ -49,6 +49,13 @@ follows. Edit the canvas and only the matching values in the code change; commen
 - Background patterns: `grid`, `dots`, `lines`, `plus`, `isometric`, `hexagons` or `rings` behind every item,
   with an optional edge `fade` and a `motion` (`drift`, `breathe`, `wave`, `sweep`). Click **Pattern** in the
   top bar (or the empty canvas) to pick one, or write `pattern: dots` under `canvas:`.
+
+## Moves
+
+Any box, circle, text, icon or meter can move: to a new place, or along a line or arrow (a request hopping from
+service to service), growing, turning, fading or changing colour on the way. Arrows attached to a moving item
+follow it. Drag an item at the playhead to make a move, fine-tune it in Properties → Moves, or write
+`moves:` in scene code (see `docs/scene-format.md`). Moves show as blocks on the item's timeline bar.
 
 ## Phones and tablets
 

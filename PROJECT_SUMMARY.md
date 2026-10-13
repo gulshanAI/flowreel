@@ -1,6 +1,6 @@
 # Flowreel: Project Summary
 
-Last updated: 2026-10-11
+Last updated: 2026-10-13
 Everything is on `main` at https://github.com/gulshanAI/flowreel. Every push to `main` deploys the test stage
 (§18). Flowreel started as the "Motion Graphic Editor" POC; §1–§17 describe how it was built, step by step.
 
@@ -798,3 +798,33 @@ The full guide, kept up to date with the code, is [`docs/sound.md`](docs/sound.m
 - The schema doesn't check sound names or cap volume, fade and length, though the editor does.
 - Some built-in sound descriptions are generic, and loops were not auditioned for seamless joins.
 - Opening a project file asks first, and tells you when its scene code has problems (the project then isn't replaced).
+
+## 25. Moves (added 2026-10-13)
+
+Items that move over time. Design: `docs/superpowers/specs/2026-10-13-moves-design.md`; plan: `docs/superpowers/plans/`.
+
+### Decisions
+
+- **Uses:** a packet travelling along arrows hop by hop; rearranging a diagram (a box slides aside, its arrows follow); emphasis (grow, turn, fade, change colour); flying in from or out to far away.
+- **Making moves:** drag an item at the playhead on the canvas, then fine-tune in Properties → Moves. Scene code can write them too.
+- **What a move changes:** position, size (scale), rotation, opacity and colour.
+- **Arriving at the end of an arrow:** the item stays there until its next move or until it leaves with its normal out animation.
+- **Turning:** a travelling item stays upright by default; `turn: true` makes it face its direction.
+- **Model:** a list of moves per item (not per-property keyframes, not project-wide steps). Steps / Magic Move come later and will generate moves.
+- Moves are for boxes, circles, text, icons and meters, never lines and arrows.
+
+### What was built
+
+- Model and engine: move types and defaults, a spring easing, colour blending, and `src/engine/move.ts` (an item's pose at any time, riding lines, the playhead rule).
+- Drawing: arrows follow moving items and re-route frame by frame; flow dots keep time on a stretching arrow; moves fade and recolour as they draw; export preloads each icon colour and uses the same drawing.
+- Scene code: `moves:` (`to`, `along`, `back`, `turn`, `scale`, `rotate`, `opacity`, `fill`, `border`, `color`, `ease`) reads with errors at the value, and writes back changing only the moves that changed, keeping comments. The guide, JSON schema, skill and AI prompt describe them.
+- Editing: dragging, resizing or rotating at the playhead creates or edits a move, with the route shown (`src/canvas/moveEdit.ts`); moves show as draggable, stretchable blocks on the timeline; Properties → Moves (`src/panels/MovesSection.tsx`). The store keeps moves tidy, turns rides on removed arrows into moves, and saves them.
+
+### Files
+
+`src/engine/move.ts`, `src/engine/easing.ts`, `src/model/{types,defaults,color}.ts`, `src/render/{describe,flow,paths}.ts`, `src/scene/{read,serialize,patch,resolve,format,compare}.ts`, `src/store/{editorStore,persistence}.ts`, `src/canvas/moveEdit.ts`, `src/timeline/{Timeline.tsx,moveBlocks.ts}`, `src/panels/MovesSection.tsx`, `src/export/exportMp4.ts`, `e2e/moves.e2e.mjs`.
+
+### Verification
+
+- **Unit tests:** 817 passing (59 files).
+- **End to end:** 11 runs in Chrome. The new `e2e/moves.e2e.mjs` checks: a packet is on the arrow mid-move and rests at its end; a box slides away, turns blue, and its arrow follows with nothing left at the old place; dragging at the playhead writes `- time: 4.9 - 5.5` with `to:` and undo removes it; the exported MP4 (h264, 180 frames) shows the packet on the arrow at 1.5 s.
