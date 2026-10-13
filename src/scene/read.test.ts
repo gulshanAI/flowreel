@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readScene } from './read';
+import { readMoveValue, readScene } from './read';
 import { sceneToProject } from './index';
 
 const read = (value: unknown) => readScene(value);
@@ -407,5 +407,49 @@ items:
 
   it('a loop that failed to read gives one problem, not two', () => {
     expect(messages('items:\n  - box: a\n    loop: wobble\n    loopSound: ding\n')).toHaveLength(1);
+  });
+});
+
+describe('moves', () => {
+  const read = (moves: unknown, kind: Record<string, unknown> = { box: 'a' }) => readScene({ items: [{ ...kind, moves }] });
+  const messages = (moves: unknown, kind?: Record<string, unknown>) => read(moves, kind).problems.map((p) => `${p.path.join('.')}: ${p.message}`);
+
+  it('reads every key', () => {
+    const { scene, problems } = read([
+      { time: '1 - 2', to: [10, 20], ease: 'spring', scale: 1.5, rotate: 30, opacity: 0.5, fill: '#fff', border: 'none', color: '#000000' },
+      { time: 3, along: 'req1 back', turn: true },
+    ]);
+    expect(problems).toEqual([]);
+    expect(scene.items[0].moves).toEqual([
+      { time: { start: 1, end: 2 }, to: [10, 20], ease: 'spring', scale: 1.5, rotate: 30, opacity: 0.5, fill: '#ffffff', border: 'transparent', color: '#000000' },
+      { time: { start: 3 }, along: { line: 'req1', reverse: true }, turn: true },
+    ]);
+  });
+
+  it('explains each mistake at the value', () => {
+    expect(messages('fast')).toEqual(['items.0.moves: moves must be a list (each move starts with "- ")']);
+    expect(messages([{ to: [1, 2] }])).toEqual(['items.0.moves.0: a move needs a time, like "time: 2 - 3"']);
+    expect(messages([{ time: 1 }])).toEqual(['items.0.moves.0: a move needs at least one of: to, along, scale, rotate, opacity, fill, border, color']);
+    expect(messages([{ time: 1, to: [1, 2], along: 'l' }])).toEqual(['items.0.moves.0.along: use either "to" or "along", not both']);
+    expect(messages([{ time: 1, to: [1, 2], turn: true }])).toEqual(['items.0.moves.0.turn: turn only works with along']);
+    expect(messages([{ time: 1, along: 'l', turn: true, rotate: 4 }])).toEqual(["items.0.moves.0.rotate: rotate doesn't work with turn: true (turning follows the path)"]);
+    expect(messages([{ time: 1, along: 'l sideways' }])[0]).toMatch(/^items\.0\.moves\.0\.along: along is a line or arrow id/);
+    expect(messages([{ time: 1, fill: '#fff' }], { icon: 'mail' })).toEqual(["items.0.moves.0.fill: fill doesn't apply to icon moves"]);
+    expect(messages([{ time: 1, scale: 50 }])).toEqual(['items.0.moves.0.scale: must be between 0.05 and 20']);
+    expect(messages([{ time: 1, spin: 2, scale: 2 }])[0]).toMatch(/^items\.0\.moves\.0\.spin: unknown key "spin"/);
+    expect(messages([{ time: '1 - 3.5', scale: 2 }, { time: '3 - 4', scale: 1 }])).toEqual([
+      'items.0.moves.1.time: this move starts at 3s, before the previous one ends at 3.5s',
+    ]);
+    expect(messages([{ time: 1, scale: 2 }], { arrow: 'a -> b' })).toEqual(["items.0.moves: lines and arrows don't move; move the items they connect"]);
+  });
+
+  it('counts a move without an end as 0.6 s long when checking overlaps', () => {
+    expect(messages([{ time: 1, scale: 2 }, { time: 1.5, scale: 1 }])).toEqual(['items.0.moves.1.time: this move starts at 1.5s, before the previous one ends at 1.6s']);
+    expect(messages([{ time: 1, scale: 2 }, { time: 1.6, scale: 1 }])).toEqual([]);
+  });
+
+  it('reads one move on its own for the patcher', () => {
+    expect(readMoveValue({ time: '2 - 3', along: 'l' }, 'icon')).toEqual({ time: { start: 2, end: 3 }, along: { line: 'l', reverse: false } });
+    expect(readMoveValue({ time: 2 }, 'icon')).toBeUndefined();
   });
 });

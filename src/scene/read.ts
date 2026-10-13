@@ -1,5 +1,6 @@
 import type { Easing, FontWeight, LinkEnd } from '../model/types';
-import { CANVAS_MAX, CANVAS_MIN, DURATION_MAX, DURATION_MIN } from '../model/defaults';
+import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, MAX_MOVES, MOVE_SCALE } from '../model/defaults';
+import { moveColorKeys } from '../engine/move';
 import { ID_PATTERN } from '../model/ids';
 import type { Point } from '../model/lineGeometry';
 import { iconName, suggestIcons } from '../icons/lucide';
@@ -17,7 +18,10 @@ import {
   ITEM_SOUND_KEYS,
   KEY_KIND,
   KEYS_FOR,
+  KIND_TYPE,
   KINDS,
+  MOVE_CHANGE_KEYS,
+  MOVE_KEYS,
   LOOP_KEYS,
   MUSIC_ONLY_KEYS,
   PATTERN_KEYS,
@@ -33,6 +37,7 @@ import {
   type SceneClip,
   type SceneDoc,
   type SceneItem,
+  type SceneMove,
   type ScenePattern,
 } from './format';
 import type { GlowWindow, Loop, LoopType, SoundSource } from '../model/types';
@@ -535,7 +540,7 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (kinds.length > 1) return r.fail([...path, kinds[1]], `an item can't be both "${kinds[0]}" and "${kinds[1]}"`);
   const kind = kinds[0];
   const at = (key: string): Path => [...path, key];
-  r.keys(raw, KEYS_FOR[kind], path, `${kind} items`, ALL_ITEM_KEYS);
+  r.keys(raw, kind === 'line' || kind === 'arrow' ? [...KEYS_FOR[kind], 'moves'] : KEYS_FOR[kind], path, `${kind} items`, ALL_ITEM_KEYS);
 
   const item: SceneItem = { kind };
   readKindValue(r, raw[kind], at(kind), item);
@@ -610,6 +615,7 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (KEYS_FOR[kind].includes('loop')) readLoop(r, raw, at, item);
   if (raw.percent !== undefined) item.percent = r.bool(raw.percent, at('percent'));
   readGlow(r, raw, at, item);
+  readMoves(r, raw, at, item);
   readItemSounds(r, raw, at, item);
   return item;
 }
@@ -703,4 +709,79 @@ function readGlow(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneIte
   if (raw.glowStrength !== undefined) item.glowStrength = r.number(raw.glowStrength, at('glowStrength'), 0.1, 5);
   if (raw.breathe !== undefined) item.breathe = r.bool(raw.breathe, at('breathe'));
   if (raw.focus !== undefined) item.focus = r.bool(raw.focus, at('focus'));
+}
+
+const MOVE_ALONG = new RegExp(`^\\s*(${ID})(?:\\s+(back))?\\s*$`);
+
+function readMove(r: Reader, value: unknown, path: Path, kind: Kind): SceneMove | undefined {
+  if (!isObj(value)) return r.fail(path, 'each move must be a mapping, like "- time: 2 - 3" with "to: [600, 900]"');
+  r.keys(value, MOVE_KEYS, path, 'a move');
+  const at = (key: string): Path => [...path, key];
+  if (value.time === undefined) return r.fail(path, 'a move needs a time, like "time: 2 - 3"');
+  const time = r.time(value.time, at('time'));
+  if (!time) return undefined;
+  if (!MOVE_CHANGE_KEYS.some((key) => value[key] !== undefined)) return r.fail(path, `a move needs at least one of: ${MOVE_CHANGE_KEYS.join(', ')}`);
+  const move: SceneMove = { time };
+  if (value.to !== undefined && value.along !== undefined) r.fail(at('along'), 'use either "to" or "along", not both');
+  else if (value.to !== undefined) move.to = r.point(value.to, at('to'));
+  else if (value.along !== undefined) {
+    const match = typeof value.along === 'string' ? MOVE_ALONG.exec(value.along) : null;
+    if (match) move.along = { line: match[1], reverse: match[2] === 'back' };
+    else r.fail(at('along'), `along is a line or arrow id, optionally followed by back (like "req1 back"), got ${show(value.along)}`);
+  }
+  if (value.turn !== undefined) {
+    if (value.along === undefined) r.fail(at('turn'), 'turn only works with along');
+    else move.turn = r.bool(value.turn, at('turn'));
+  }
+  if (value.rotate !== undefined) {
+    if (value.turn === true) r.fail(at('rotate'), "rotate doesn't work with turn: true (turning follows the path)");
+    else move.rotate = r.number(value.rotate, at('rotate'));
+  }
+  if (value.scale !== undefined) move.scale = r.number(value.scale, at('scale'), MOVE_SCALE[0], MOVE_SCALE[1]);
+  if (value.opacity !== undefined) move.opacity = r.number(value.opacity, at('opacity'), 0, 1);
+  const colors = moveColorKeys(KIND_TYPE[kind]);
+  for (const key of ['fill', 'border', 'color'] as const) {
+    if (value[key] === undefined) continue;
+    if (!colors.includes(key)) r.fail(at(key), `${key} doesn't apply to ${kind} moves`);
+    else move[key] = r.color(value[key], at(key));
+  }
+  if (value.ease !== undefined) move.ease = r.oneOf(value.ease, EASING_NAMES, at('ease'), 'easing');
+  return move;
+}
+
+/** One move read on its own, without reporting problems: undefined when it has any. */
+export function readMoveValue(value: unknown, kind: Kind): SceneMove | undefined {
+  const r = new Reader();
+  const move = readMove(r, value, [], kind);
+  return r.problems.length ? undefined : move;
+}
+
+const moveEnd = (m: SceneMove) => m.time.end ?? m.time.start + DEFAULT_MOVE_LENGTH;
+
+function readMoves(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneItem): void {
+  const value = raw.moves;
+  if (value === undefined) return;
+  if (item.kind === 'line' || item.kind === 'arrow') {
+    r.fail(at('moves'), "lines and arrows don't move; move the items they connect");
+    return;
+  }
+  if (!Array.isArray(value)) {
+    r.fail(at('moves'), 'moves must be a list (each move starts with "- ")');
+    return;
+  }
+  if (value.length > MAX_MOVES) {
+    r.fail(at('moves'), `an item takes up to ${MAX_MOVES} moves, got ${value.length}`);
+    return;
+  }
+  const read = value.map((m, i) => ({ move: readMove(r, m, [...at('moves'), i], item.kind), index: i }));
+  const ok = read.filter((x): x is { move: SceneMove; index: number } => x.move !== undefined);
+  const sorted = [...ok].sort((a, b) => a.move.time.start - b.move.time.start);
+  for (let k = 1; k < sorted.length; k++) {
+    const before = sorted[k - 1].move;
+    const after = sorted[k].move;
+    if (after.time.start < moveEnd(before) - 1e-9) {
+      r.fail([...at('moves'), sorted[k].index, 'time'], `this move starts at ${round2(after.time.start)}s, before the previous one ends at ${round2(moveEnd(before))}s`);
+    }
+  }
+  item.moves = ok.map((x) => x.move);
 }

@@ -98,6 +98,8 @@ export interface SceneItem {
   glowStrength?: number;
   breathe?: boolean;
   focus?: boolean;
+  /** Placed items: changes over time. */
+  moves?: SceneMove[];
   at?: Point;
   place?: { dir: Placement; ref: string; gap: number };
   size?: [number, number];
@@ -175,11 +177,30 @@ export interface Problem {
 }
 
 const COMMON = ['id', 'name', 'time', 'after', 'with', 'delay', 'duration', 'in', 'out', 'opacity', 'sound', 'soundOut'];
-const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate'];
+const PLACED = ['at', ...PLACEMENTS, 'gap', 'rotate', 'moves'];
 const LABEL = ['color', 'fontSize', 'fontWeight', 'align'];
 const FLOW = ['flow', 'flowSpeed', 'flowColor'];
 export const LOOP_KEYS = ['loop', 'every', 'repeat', 'start', 'on', 'strength', 'loopColor'] as const;
 const LOOPING = [...LOOP_KEYS, 'loopSound'];
+/** A move as written: its time (no end = the default length) and what it changes. */
+export interface SceneMove {
+  time: { start: number; end?: number };
+  to?: Point;
+  along?: { line: string; reverse: boolean };
+  turn?: boolean;
+  scale?: number;
+  rotate?: number;
+  opacity?: number;
+  fill?: string;
+  border?: string;
+  color?: string;
+  ease?: Easing;
+}
+
+export const MOVE_KEYS = ['time', 'to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color', 'ease'] as const;
+/** A move changes at least one of these. */
+export const MOVE_CHANGE_KEYS = ['to', 'along', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
+
 export const GLOW_KEYS = ['glow', 'glowColor', 'glowStrength', 'breathe', 'focus'] as const;
 export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
