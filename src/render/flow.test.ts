@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flowArrivals, flowDots } from './flow';
+import { pathLength } from './paths';
 import type { Flow, Point } from '../model/types';
 
 const line: Point[] = [
@@ -86,19 +87,36 @@ describe('flowDots', () => {
   });
 
   it('reports when dots reach the end, matching where flowDots draws them', () => {
-    const arrivals = flowArrivals(line, flow(8), 'a:8', 6, 30);
+    const arrivals = flowArrivals(pathLength(line), flow(8), 'a:8', 6, 30);
     expect(arrivals[0]).toBeCloseTo(10);
     for (const a of arrivals.slice(0, 5)) {
       const just = flowDots(line, flow(8), a - 0.001, 'a:8', 6).map((d) => d.point[0]);
       expect(Math.max(...just)).toBeGreaterThan(999);
     }
     expect(arrivals.every((a) => a <= 30)).toBe(true);
-    expect(flowArrivals([[0, 0]], flow(8), 'a', 6, 30)).toEqual([]);
+    expect(flowArrivals(0, flow(8), 'a', 6, 30)).toEqual([]);
   });
 
   it('stays fast on a long, dense flow', () => {
     const begin = performance.now();
     for (let frame = 0; frame < 30; frame++) flowDots(line, flow(50, 2000), 120 - frame / 30, 'busy', 6);
     expect(performance.now() - begin).toBeLessThan(200);
+  });
+});
+
+describe('reference length', () => {
+  const flow = { dots: 4, speed: 100, color: '#fff' };
+  const path: Point[] = [[0, 0], [400, 0]];
+
+  it('changes nothing when the path keeps its length', () => {
+    expect(flowDots(path, flow, 3, 's', 4, 400)).toEqual(flowDots(path, flow, 3, 's', 4));
+  });
+
+  it('keeps dots on schedule on a stretched path: same share of the path, same arrivals', () => {
+    const stretched: Point[] = [[0, 0], [800, 0]];
+    const short = flowDots(path, flow, 3, 's', 4);
+    const long = flowDots(stretched, flow, 3, 's', 4, 400);
+    expect(long.map((d) => d.point[0])).toEqual(short.map((d) => d.point[0] * 2));
+    expect(flowArrivals(400, flow, 's', 4, 10)).toEqual(flowArrivals(pathLength(path), flow, 's', 4, 10));
   });
 });

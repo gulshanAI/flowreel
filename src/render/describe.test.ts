@@ -19,6 +19,7 @@ const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   arrivals: () => [],
   spanOf: () => undefined,
   focus: () => NO_FOCUS,
+  path: () => undefined,
   ...over,
 });
 const make = (type: ItemType, over: Partial<Item> = {}): Item => ({
@@ -440,5 +441,82 @@ describe('frameAt with glows', () => {
     expect(frameAt(project.items[1], 5, c).opacity).toBe(1);
     expect(backdropOpacity(c, 3)).toBeCloseTo(0.3);
     expect(backdropOpacity(c, 5)).toBe(1);
+  });
+});
+
+describe('moving items', () => {
+  const box = (id: string, x: number, y: number, over: Partial<Item> = {}): Item => ({
+    ...createItem('rect', { center: { x, y }, time: 0, projectDuration: 10, existing: [] }),
+    id,
+    start: 0,
+    end: 10,
+    width: 200,
+    height: 100,
+    x: x - 100,
+    y: y - 50,
+    ...over,
+  });
+  const arrow = (id: string, from: string, to: string): Item => ({
+    ...createItem('arrow', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] }),
+    id,
+    start: 0,
+    end: 10,
+    link: { from: { item: from, side: 'right' }, to: { item: to, side: 'left' }, route: 'straight', dash: false, heads: 'end' },
+  });
+  const project = (items: Item[]) => ({ ...defaultProject(), items });
+
+  it('gives bounds where its moves put it at t, scaled about its centre', () => {
+    const b = box('b', 600, 300, { moves: [{ start: 1, end: 2, easing: 'linear', to: [600, 700], scale: 2 }] });
+    const ctx = drawContext(project([b]), noIcons);
+    expect(ctx.bounds('b')).toMatchObject({ x: 500, y: 250, width: 200, height: 100 });
+    expect(ctx.bounds('b', 0.5)).toMatchObject({ x: 500, y: 250 });
+    expect(ctx.bounds('b', 3)).toMatchObject({ x: 400, y: 600, width: 400, height: 200 });
+  });
+
+  it('routes attached arrows to where the item is at t', () => {
+    const a = box('a', 200, 300);
+    const b = box('b', 600, 300, { moves: [{ start: 1, end: 2, easing: 'linear', to: [600, 700] }] });
+    const link = arrow('l', 'a', 'b');
+    const ctx = drawContext(project([a, b, link]), noIcons);
+    // Arrows stop END_GAP (10 px) short of the side they point at.
+    expect(linkPath(link, ctx, 0).at(-1)).toEqual([490, 300]);
+    expect(linkPath(link, ctx, 3).at(-1)).toEqual([490, 700]);
+  });
+
+  it('puts an item riding a line on its path, and frameAt draws it there', () => {
+    const a = box('a', 200, 300);
+    const b = box('b', 600, 300);
+    const link = arrow('l', 'a', 'b');
+    const packet = box('p', 0, 0, { width: 40, height: 40, x: -20, y: -20, moves: [{ start: 1, end: 2, easing: 'linear', along: { line: 'l', reverse: false, turn: false } }] });
+    const ctx = drawContext(project([a, b, link, packet]), noIcons);
+    // The arrow runs from (310, 300) to (490, 300); halfway is (400, 300). The packet rests at (0, 0).
+    const r = frameAt(packet, 1.5, ctx);
+    expect([r.dx, r.dy]).toEqual([400, 300]);
+    expect(r.pose?.center).toEqual([400, 300]);
+  });
+
+  it("doesn't let a packet riding a line push that line's elbow around", () => {
+    const a = box('a', 200, 300);
+    const b = box('b', 600, 700);
+    const link = { ...arrow('l', 'a', 'b'), link: { ...arrow('l', 'a', 'b').link!, route: 'elbow' as const } };
+    const packet = box('p', 400, 500, { width: 120, height: 120, x: 340, y: 440, moves: [{ start: 5, end: 6, easing: 'linear', along: { line: 'l', reverse: false, turn: false } }] });
+    const without = linkPath(link, drawContext(project([a, b, link]), noIcons), 1);
+    expect(linkPath(link, drawContext(project([a, b, link, packet]), noIcons), 1)).toEqual(without);
+  });
+
+  it('refuses a line attached to the moving item itself', () => {
+    const a = box('a', 200, 300, { moves: [{ start: 0, end: 1, easing: 'linear', along: { line: 'l', reverse: false, turn: false } }] });
+    const b = box('b', 600, 300);
+    const ctx = drawContext(project([a, b, arrow('l', 'a', 'b')]), noIcons);
+    expect(frameAt(a, 0.5, ctx).pose?.center).toEqual([200, 300]);
+  });
+
+  it('survives a cycle: two items riding lines attached to each other', () => {
+    const a = box('a', 200, 300, { moves: [{ start: 0, end: 1, easing: 'linear', along: { line: 'l2', reverse: false, turn: false } }] });
+    const b = box('b', 600, 300, { moves: [{ start: 0, end: 1, easing: 'linear', along: { line: 'l1', reverse: false, turn: false } }] });
+    const c = box('c', 400, 900);
+    const ctx = drawContext(project([a, b, c, arrow('l1', 'a', 'c'), arrow('l2', 'b', 'c')]), noIcons);
+    const r = frameAt(a, 0.5, ctx);
+    expect(Number.isFinite(r.dx) && Number.isFinite(r.dy)).toBe(true);
   });
 });

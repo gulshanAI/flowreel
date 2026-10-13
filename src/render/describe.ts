@@ -9,7 +9,9 @@ import { flowArrivals, flowDots } from './flow';
 import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
 import { boundsOf, type Bounds, type Box } from './geometry';
-import { flatten, partialPath, pathBox, pointAlong } from './paths';
+import { flatten, partialPath, pathBox, pathLength, pointAlong } from './paths';
+import { applyMoves, poseAt, type MoveLookup } from '../engine/move';
+import { linksTo } from '../model/links';
 import { routePath, type RouteEnd } from './routing';
 
 export type NodeKind = 'Rect' | 'Ellipse' | 'Line' | 'Arrow' | 'Text' | 'Image';
@@ -55,32 +57,55 @@ export type IconLookup = (
   size: number,
 ) => CanvasImageSource | undefined;
 
-/** Rest-pose bounds of other items, for lines and arrows attached to them. */
-export type BoundsLookup = (id: string) => Bounds | undefined;
-
-/** What drawing needs besides the item itself (including when other items start and dots arrive, for loops, and the spotlight, for glows). */
-export interface DrawContext extends LoopTiming, GlowTiming {
+/** What drawing needs besides the item itself (including when other items start and dots arrive, for loops, the spotlight, for glows, and lines' paths, for moves). */
+export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
   icon: IconLookup;
-  bounds: BoundsLookup;
+  /** An item's box at rest, or at time `t` where its moves put it (scaled about its moved centre; rotation ignored). */
+  bounds: (id: string, t?: number) => Bounds | undefined;
   /** Items that elbow lines route around. */
   obstacles: Box[];
-  /** The items on screen at some point between `start` and `end`; a line only routes around those. */
-  during?: (start: number, end: number) => Box[];
+  /** The items on screen at some point between `start` and `end` (at rest, or where their moves put them at `t`); a line only routes around those. */
+  during?: (start: number, end: number, t?: number) => Box[];
+  /** The length a flowing line's dots keep to: its path when they start. */
+  flowLength?: (line: Item) => number;
   /** Canvas colour, behind line labels. */
   background: string;
 }
 
 export function drawContext(project: Project, icon: IconLookup): DrawContext {
+  const byId = new Map(project.items.map((item) => [item.id, item]));
   const bounds = new Map<string, Bounds>();
   const spans = new Map<string, { start: number; end: number }>();
-  const timed: { box: Bounds; start: number; end: number }[] = [];
+  const timed: { id: string; box: Bounds; start: number; end: number }[] = [];
   for (const item of project.items) {
     spans.set(item.id, { start: item.start, end: item.end });
     if (item.link) continue;
     const box = boundsOf(item);
     bounds.set(item.id, box);
-    timed.push({ box, start: item.start, end: item.end });
+    // Items that ride lines aren't obstacles: a line would swerve around its own packets.
+    if (!item.moves?.some((m) => m.along)) timed.push({ id: item.id, box, start: item.start, end: item.end });
   }
+  // Paths at the moments moves finish are asked for again and again (where finished along-moves rest): kept. Others aren't.
+  const moveEnds = new Set(project.items.flatMap((item) => (item.moves ?? []).map((m) => m.end)));
+  const paths = new Map<string, Point[] | undefined>();
+  const flowLengths = new Map<string, number>();
+  // Items whose pose is being worked out: asking again means a cycle (A rides a line attached to B, which rides one attached to A).
+  const posing = new Set<string>();
+  const boundsAt = (id: string, t?: number): Bounds | undefined => {
+    const box = bounds.get(id);
+    const item = byId.get(id);
+    if (!box || t === undefined || !item?.moves?.length || posing.has(id)) return box;
+    posing.add(id);
+    try {
+      const pose = poseAt(item, t, ctx);
+      if (!pose) return box;
+      const width = box.width * pose.scale;
+      const height = box.height * pose.scale;
+      return { x: pose.center[0] - width / 2, y: pose.center[1] - height / 2, width, height, round: box.round };
+    } finally {
+      posing.delete(id);
+    }
+  };
   const arrivals = new Map<string, number[]>();
   // The spotlight, worked out once per time and only when some glow has one.
   const focusing = project.items.filter((item) => item.glow?.focus);
@@ -88,12 +113,31 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
   let focusNow: Focus = NO_FOCUS;
   const ctx: DrawContext = {
     icon,
-    bounds: (id) => bounds.get(id),
-    obstacles: [...bounds.values()],
-    during: (start, end) => timed.filter((o) => o.start < end && start < o.end).map((o) => o.box),
+    bounds: boundsAt,
+    obstacles: timed.map((o) => o.box),
+    during: (start, end, t) =>
+      timed.filter((o) => o.start < end && start < o.end).map((o) => (t === undefined ? o.box : (boundsAt(o.id, t) ?? o.box))),
     background: project.background,
     startOf: (id) => spans.get(id)?.start,
     spanOf: (id) => spans.get(id),
+    path: (lineId, t, mover) => {
+      const line = byId.get(lineId);
+      if (!line?.link || linksTo(line, mover)) return undefined;
+      const key = `${lineId}@${t}`;
+      if (paths.has(key)) return paths.get(key);
+      const path = linkPath(line, ctx, t);
+      const result = path.length >= 2 ? path : undefined;
+      if (moveEnds.has(t)) paths.set(key, result);
+      return result;
+    },
+    flowLength: (line) => {
+      let length = flowLengths.get(line.id);
+      if (length === undefined) {
+        length = pathLength(linkPath(line, ctx, line.start + phaseDurations(line).inDur));
+        flowLengths.set(line.id, length);
+      }
+      return length;
+    },
     focus: (t) => {
       if (!focusing.length) return NO_FOCUS;
       if (t !== focusTime) {
@@ -112,7 +156,7 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
           const to = line.link?.to;
           if (!flow || !to || !('item' in to) || to.item !== id) continue;
           const begin = line.start + phaseDurations(line).inDur;
-          for (const a of flowArrivals(linkPath(line, ctx), flow, flowSeed(line), dotRadius(line), line.end - begin)) {
+          for (const a of flowArrivals(ctx.flowLength!(line), flow, flowSeed(line), dotRadius(line), line.end - begin)) {
             if (begin + a < line.end) list.push(begin + a);
           }
         }
@@ -125,9 +169,12 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
   return ctx;
 }
 
-/** How an item looks at time `t`: its in/out animation, its loop and its glow. The editor and the exporter both use it. */
-export const frameAt = (item: Item, t: number, ctx: DrawContext): Resolved =>
-  applyGlow(item, applyLoop(item, resolveItem(item, t), t, ctx), t, ctx);
+/** How an item looks at time `t`: its in/out animation, its moves, its loop and its glow. The editor and the exporter both use it. */
+export function frameAt(item: Item, t: number, ctx: DrawContext): Resolved {
+  const r = resolveItem(item, t);
+  const moved = r.visible && item.moves?.length ? applyMoves(item, r, poseAt(item, t, ctx)) : r;
+  return applyGlow(item, applyLoop(item, moved, t, ctx), t, ctx);
+}
 
 /** Opacity of the background pattern: dimmed like the items while a spotlight is on. */
 export const backdropOpacity = (ctx: DrawContext, t: number): number => 1 - FOCUS_DIM * ctx.focus(t).amount;
@@ -193,19 +240,19 @@ export function iconRenderSize(item: Pick<Item, 'width' | 'height'>): number {
   return Math.min(2048, Math.ceil(Math.max(item.width, item.height, 1) / 32) * 32);
 }
 
-/** The whole path of a line or arrow; empty when an attached item is missing or the ends overlap. */
-export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacles' | 'during'>): Point[] {
+/** The whole path of a line or arrow (at time `t`, with attached items where their moves put them); empty when an attached item is missing or the ends overlap. */
+export function linkPath(item: Item, ctx: Pick<DrawContext, 'bounds' | 'obstacles' | 'during'>, t?: number): Point[] {
   const link = item.link;
   if (!link) return [];
   const end = (e: LinkEnd): RouteEnd | undefined => {
     if ('point' in e) return { point: e.point };
-    const bounds = ctx.bounds(e.item);
+    const bounds = ctx.bounds(e.item, t);
     if (!bounds) return undefined;
     return e.side ? { bounds, side: e.side } : { bounds };
   };
   const from = end(link.from);
   const to = end(link.to);
-  const obstacles = ctx.during ? ctx.during(item.start, item.end) : ctx.obstacles;
+  const obstacles = ctx.during ? ctx.during(item.start, item.end, t) : ctx.obstacles;
   return from && to ? routePath({ from, to, route: link.route, obstacles }) : [];
 }
 
@@ -287,9 +334,9 @@ function labelNodes(item: Item, [x, y]: Point, background: string): NodeDesc[] {
 }
 
 /** Lines and arrows draw in canvas coordinates along their routed path. */
-function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
+function describeLink(item: Item, r: Resolved, ctx: DrawContext, t: number): ItemDesc {
   const link = item.link!;
-  const path = linkPath(item, ctx);
+  const path = linkPath(item, ctx, t);
   const box = pathBox(path);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -302,7 +349,7 @@ function describeLink(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
   const opacity = clamp(item.opacity * r.opacity, 0, 1);
   if (link.flow) {
     const radius = dotRadius(item);
-    for (const dot of flowDots(path, link.flow, settledTime(item, r), flowSeed(item), radius)) {
+    for (const dot of flowDots(path, link.flow, settledTime(item, r), flowSeed(item), radius, ctx.flowLength?.(item) ?? pathLength(path))) {
       children.push({
         kind: 'Ellipse',
         config: {
@@ -406,8 +453,8 @@ function meterNodes(item: Item, r: Resolved): NodeDesc[] {
   return nodes;
 }
 
-export function describeItem(item: Item, r: Resolved, ctx: DrawContext): ItemDesc {
-  if (item.link) return describeLink(item, r, ctx);
+export function describeItem(item: Item, r: Resolved, ctx: DrawContext, t = item.start + r.age): ItemDesc {
+  if (item.link) return describeLink(item, r, ctx, t);
   const { width: w, height: h } = item;
   const { fill, stroke, strokeWidth, cornerRadius } = item.style;
   const group: GroupDesc = {

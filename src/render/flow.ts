@@ -40,28 +40,27 @@ function* departures(length: number, flow: Flow, seed: string, radius: number): 
  * The dots of a flow `time` seconds after it started, along `path`: uneven but repeatable traffic.
  * Gaps between dots are exponential (clusters and lulls) around the mean that keeps about `flow.dots`
  * on the path, never shorter than it takes a dot to clear the one ahead, never longer than 3× the mean.
+ * `reference` is the length the schedule keeps to (the path's length when the dots started): a dot that
+ * has gone d pixels sits at d / reference of the path, so dots stay on time on a line that stretches.
  */
-export function flowDots(path: Point[], flow: Flow, time: number, seed: string, radius: number): FlowDot[] {
+export function flowDots(path: Point[], flow: Flow, time: number, seed: string, radius: number, reference = pathLength(path)): FlowDot[] {
   if (time < 0 || path.length < 2 || flow.dots <= 0 || flow.speed <= 0) return [];
-  const length = pathLength(path);
-  if (length < 1) return [];
-  const fade = Math.min(40, length * 0.15);
+  if (reference < 1 || pathLength(path) < 1) return [];
+  const fade = Math.min(40, reference * 0.15);
   const dots: FlowDot[] = [];
-  for (const left of departures(length, flow, seed, radius)) {
+  for (const left of departures(reference, flow, seed, radius)) {
     if (left > time) break;
     const distance = (time - left) * flow.speed;
-    if (distance > length) continue;
-    const opacity = clamp(distance / fade, 0, 1) * clamp((length - distance) / fade, 0, 1);
-    dots.push({ point: pointAlong(path, distance / length), opacity });
+    if (distance > reference) continue;
+    const opacity = clamp(distance / fade, 0, 1) * clamp((reference - distance) / fade, 0, 1);
+    dots.push({ point: pointAlong(path, distance / reference), opacity });
   }
   return dots;
 }
 
-/** When dots reach the end of `path` (seconds after the flow started), up to `until`. */
-export function flowArrivals(path: Point[], flow: Flow, seed: string, radius: number, until: number): number[] {
-  if (path.length < 2 || flow.dots <= 0 || flow.speed <= 0) return [];
-  const length = pathLength(path);
-  if (length < 1) return [];
+/** When dots reach the end of a path `length` long (seconds after the flow started), up to `until`. */
+export function flowArrivals(length: number, flow: Flow, seed: string, radius: number, until: number): number[] {
+  if (flow.dots <= 0 || flow.speed <= 0 || length < 1) return [];
   const travel = length / flow.speed;
   const out: number[] = [];
   for (const left of departures(length, flow, seed, radius)) {
