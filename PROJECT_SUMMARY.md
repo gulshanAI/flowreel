@@ -828,3 +828,24 @@ Items that move over time. Design: `docs/superpowers/specs/2026-10-13-moves-desi
 
 - **Unit tests:** 817 passing (59 files).
 - **End to end:** 11 runs in Chrome. The new `e2e/moves.e2e.mjs` checks: a packet is on the arrow mid-move and rests at its end; a box slides away, turns blue, and its arrow follows with nothing left at the old place; dragging at the playhead writes `- time: 4.9 - 5.5` with `to:` and undo removes it; the exported MP4 (h264, 180 frames) shows the packet on the arrow at 1.5 s.
+
+## 26. Steps (added 2026-10-13)
+
+A story told as steps (Magic Move): each step adds, removes and moves items, with a caption. Design: `docs/superpowers/specs/2026-10-13-steps-design.md`.
+
+### Decisions
+
+- A scene has a `steps:` list; each step has `say` (caption), `add`, `remove`, `move` (item to new position) and a hold.
+- Steps play in the editor and in the MP4 export; moved items glide to their new places.
+- Captions are drawn near the bottom of the canvas (540, 1720 in 9:16) by default.
+- Arrows not mentioned in a step join their step-controlled ends, so they appear, follow and leave with their items.
+- Editing: the timeline has a Steps lane (click jumps to the step's settled time, drag the edge to change the hold, add a step); dragging an item at a later step records `to` in that step's `move:`; Properties covers steps, items in steps and the caption style.
+
+### Files
+
+`e2e/steps.e2e.mjs` plus the step engine, scene read/serialize, canvas drawing, timeline Steps lane and Properties panels from the earlier tasks of this feature.
+
+### Verification
+
+- **Unit tests:** 899 passing (63 files).
+- **End to end:** 12 runs in Chrome. The new `e2e/steps.e2e.mjs` checks: caption, appearing, leaving and a joined arrow per step; captions differ between steps; dragging in step 3 writes `move:` with `a: [500, ...]` and undo removes it; the Steps lane jumps to `00:06.80`; the exported MP4 (h264, 270 frames) shows `b` at 4.5 s.

@@ -57,6 +57,13 @@ service to service), growing, turning, fading or changing colour on the way. Arr
 follow it. Drag an item at the playhead to make a move, fine-tune it in Properties → Moves, or write
 `moves:` in scene code (see `docs/scene-format.md`). Moves show as blocks on the item's timeline bar.
 
+## Steps
+
+Tell a story as steps. Each step adds, removes and moves items, and shows a caption. Write them as `steps:` in scene
+code, with the keys `say`, `add`, `remove`, `move` and `hold`, or build them on the timeline. Steps show in a Steps
+lane there: click one to jump to it, drag its edge to change its hold, or add a step. Drag an item while the playhead
+is in a step and the change is recorded in that step. See `docs/scene-format.md`.
+
 ## Phones and tablets
 
 The editor works by touch on phones and tablets.
