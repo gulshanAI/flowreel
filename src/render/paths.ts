@@ -1,5 +1,6 @@
 import type { Point } from '../model/types';
 import type { Box } from './geometry';
+import { clamp } from '../model/math';
 
 export const flatten = (points: Point[]): number[] => points.flatMap(([x, y]) => [x, y]);
 
@@ -35,6 +36,16 @@ export function partialPath(points: Point[], fraction: number): Point[] {
 export function pointAlong(points: Point[], fraction: number): Point {
   const part = partialPath(points, fraction);
   return part[part.length - 1] ?? points[0] ?? [0, 0];
+}
+
+/** The direction of travel in degrees (0 = right, 90 = down) at a fraction (0..1) along a path, over the nearest 2 px. */
+export function headingAlong(points: Point[], fraction: number): number {
+  const length = pathLength(points);
+  if (points.length < 2 || length === 0) return 0;
+  const step = Math.min(2, length / 2) / length;
+  const [ax, ay] = pointAlong(points, clamp(fraction - step, 0, 1));
+  const [bx, by] = pointAlong(points, clamp(fraction + step, 0, 1));
+  return (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
 }
 
 export function pathBox(points: Point[]): Box {

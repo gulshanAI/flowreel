@@ -1,6 +1,7 @@
 import type { AnimType, Item } from '../model/types';
 import { POP_FROM, SLIDE_OFFSET } from '../model/defaults';
 import { clamp } from '../model/math';
+import type { Pose } from './move';
 import { ease } from './easing';
 
 /** How an item looks at one moment, relative to its rest pose. */
@@ -24,6 +25,8 @@ export interface Resolved {
   rings: number[];
   /** How brightly the item glows (0–1). */
   glow: number;
+  /** Where the item's moves put it at this moment, and its opacity and colours; absent without moves. */
+  pose?: Pose;
 }
 
 export const HIDDEN: Resolved = { visible: false, dx: 0, dy: 0, scale: 1, opacity: 0, textProgress: 0, drawProgress: 0, age: 0, rotation: 0, rings: [], glow: 0 };
