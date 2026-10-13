@@ -387,6 +387,10 @@ describe('steps', () => {
     expect(project!.duration).toBe(7);
   });
 
+  it('ends the video when the last hold ends, to the hundredth', () => {
+    expect(scene([{ add: ['a'] }, { hold: 4.5 }]).project!.duration).toBe(7.5);
+  });
+
   it('keeps an explicit length', () => {
     expect(scene([{ add: ['a'] }], { length: 12 }).project!.duration).toBe(12);
   });

@@ -198,7 +198,7 @@ export function resolvePattern(s: ScenePattern | null | undefined): Pattern | un
 function stepsLength(steps: readonly SceneStep[]): number {
   let next = 0;
   for (const step of steps) next = (step.time ?? next) + (step.hold ?? DEFAULT_STEP_HOLD);
-  return Math.round(clamp(next, DURATION_MIN, DURATION_MAX));
+  return round2(clamp(next, DURATION_MIN, DURATION_MAX));
 }
 
 /**

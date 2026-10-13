@@ -325,7 +325,7 @@ function pruneSteps(doc: Document, project: Project): boolean {
     const moves = node.get('move', true);
     if (isMap(moves)) {
       for (const pair of [...moves.items]) {
-        if (isScalar(pair.key) && !(String(pair.key.value) in want.move)) {
+        if (isScalar(pair.key) && !Object.hasOwn(want.move, String(pair.key.value))) {
           moves.delete(pair.key.value);
           touched = true;
         }

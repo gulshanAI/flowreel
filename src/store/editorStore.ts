@@ -166,7 +166,12 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
       (set, get) => {
         /** Every project change from the editor also patches the scene code. */
         const commit = (next: Project, extra: Partial<EditorState> = {}) => {
-          const project = normalizeSteps(next);
+          let project = normalizeSteps(next);
+          // Steps never run past the video: it grows to fit them (and is never shortened).
+          const spans = stepSpans(project.steps ?? [], project.duration);
+          const last = (project.steps ?? [])[spans.length - 1];
+          const end = last ? spans[spans.length - 1].start + last.hold : 0;
+          if (end > project.duration) project = { ...project, duration: Math.min(DURATION_MAX, round2(end)) };
           const current = get();
           const sceneText = project === current.project ? current.sceneText : patchScene(current.sceneText, project);
           set({ ...extra, project, sceneText });

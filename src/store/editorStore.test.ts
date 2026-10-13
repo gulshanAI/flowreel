@@ -598,6 +598,18 @@ describe('steps in the store', () => {
     expect(store.getState().project.duration).toBe(12);
   });
 
+  it('lengthens the video when a step grows past its end, never shortens it', () => {
+    const store = fresh();
+    const first = store.getState().addStep();
+    store.getState().setTime(1);
+    const second = store.getState().addStep();
+    store.getState().updateStep(second, { hold: 9 });
+    expect(store.getState().project.duration).toBe(12);
+    store.getState().updateStep(second, { hold: 1 });
+    expect(store.getState().project.duration).toBe(12);
+    expect(first).toBe('step1');
+  });
+
   it('removing an item takes it out of every step', () => {
     const store = fresh();
     const a = store.getState().addItem('rect');
