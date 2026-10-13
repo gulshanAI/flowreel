@@ -1,0 +1,104 @@
+# Cache miss, then cache hit, with a sound on every moment that matters
+version: 1
+name: Cache sounds
+canvas:
+  size: 9:16
+  length: 14
+  pattern:
+    type: dots
+    fade: center
+defaults:
+  out: fade 0.4s
+sounds:
+  - music: music-calm          # a quiet bed under the whole video
+    volume: 20%
+  - sound: riser               # builds up to the cache hit at 7.2 s
+    at: 5.3
+  - sound: jingle-outro        # the sign-off
+    at: 12.4
+items:
+  - id: title
+    text: Why is the 2nd request fast?
+    fontSize: 60
+    at: [540, 200]
+    time: 0 - 14
+    in: slideUp
+    sound: whoosh              # when it starts to appear
+  - id: browser
+    box: Browser
+    size: [320, 130]
+    at: [540, 470]
+    time: 0.6 - 14
+    in: pop 0.5s back
+    sound: pop
+  - id: api
+    box: API server
+    size: [320, 130]
+    at: [540, 860]
+    time: 0.9 - 14
+    in: pop 0.5s back
+    sound: pop-2
+    loop: pulse 0.3s
+    on: arrivals
+    loopSound: tick 60%        # a soft tick for every request that arrives
+  - id: db
+    icon: database
+    size: 150
+    at: [260, 1250]
+    time: 1.2 - 14
+    in: pop 0.5s back
+    sound: pop-3
+  - arrow: browser -> api
+    label: GET /user/42
+    time: 1.6 - 14
+    in: draw 0.5s
+    flow: 2
+    sound: swoosh
+  - id: miss
+    text: 1st request, cache miss
+    pill: "#ef4444"
+    fontSize: 40
+    at: [540, 1560]
+    time: 2.2 - 6.8
+    in: typewriter 0.8s
+    sound: typing              # one key tick per letter as it types
+    soundOut: swoosh           # when it starts to leave
+  - id: slow
+    arrow: api -> db
+    label: slow, 120 ms
+    time: 3.2 - 6.8
+    in: draw 1.2s
+    sound: thud
+    glow: true
+    glowColor: "#ef4444"
+  - id: cache
+    circle: cache
+    size: 170
+    at: [820, 1250]
+    time: 7.2 - 14
+    in: pop 0.5s back
+    sound: success
+    glow: 7.5s - 10.4s
+    glowColor: "#22c55e"
+    breathe: true
+  - arrow: api -> cache
+    label: fast, 2 ms
+    time: 7.6 - 14
+    in: draw 0.4s
+    sound: zap
+  - id: hit
+    text: 2nd request, cache hit
+    pill: "#16a34a"
+    fontSize: 40
+    at: [540, 1560]
+    time: 8 - 14
+    in: typewriter 0.8s
+    sound: typing
+  - id: takeaway
+    text: Cache once, answer fast
+    fontSize: 52
+    pill: true
+    at: [540, 1720]
+    time: 10.5 - 14
+    in: pop 0.5s back
+    sound: chime
