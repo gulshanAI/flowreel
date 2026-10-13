@@ -1,0 +1,83 @@
+# How a web app grows: one server, then a load balancer and a second server, then a cache,
+# then a read replica, told as steps, each with its own caption
+version: 1
+name: Scaling with steps
+canvas:
+  size: 9:16
+  pattern:
+    type: dots
+    fade: center
+items:
+  - id: title
+    text: How a web app scales
+    fontSize: 58
+    at: [540, 200]
+  - id: users
+    icon: users
+    size: 150
+    at: [540, 470]
+  - id: server
+    box: Server
+    size: [320, 130]
+    at: [540, 900]
+  - id: lb
+    box: Load balancer
+    size: [380, 120]
+    at: [540, 760]
+  - id: server2
+    box: Server 2
+    size: [320, 130]
+    at: [780, 1080]
+  - id: db
+    icon: database
+    size: 140
+    at: [540, 1420]
+  - id: cache
+    circle: Cache
+    size: 170
+    at: [880, 1420]
+  - id: replica
+    icon: database
+    size: 120
+    color: "#38bdf8"
+    at: [220, 1420]
+  - id: toServer
+    arrow: users.bottom -> server.top
+  - id: toLb
+    arrow: users.bottom -> lb.top
+  - id: lbToServer
+    arrow: lb.bottom -> server.top
+  - id: lbToServer2
+    arrow: lb.bottom -> server2.top
+  - id: serverDb
+    arrow: server.bottom -> db.top
+  - id: server2Db
+    arrow: server2.bottom -> db.top
+  - id: serverCache
+    arrow: server.right -> cache.left
+    dash: true
+  - id: dbReplica
+    arrow: db.left -> replica.right
+    dash: true
+steps:
+  - say: Everyone talks to one server
+    add: [title, users, server, db, toServer]
+  - say: Too much traffic? Put a load balancer in front
+    hold: 3.5
+    add: [lb, server2]
+    remove: [toServer]
+    move:
+      server: [300, 1080]
+  - say: Busy reads? Cache the hot data
+    add: [cache]
+    move:
+      db: { scale: 1.1 }
+  - say: Copy the database to a read replica
+    add: [replica]
+    move:
+      db: { scale: 1 }
+      cache: { fill: "#14532d", border: "#22c55e" }
+  - say: That's the core of scaling out
+    hold: 2.5
+    move:
+      lb: { scale: 1.08, border: "#f5a524" }

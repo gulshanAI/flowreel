@@ -53,6 +53,26 @@
           "type": "number",
           "minimum": 1,
           "maximum": 120
+        },
+        "captions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/point"
+            },
+            "fontSize": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 400
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "pill": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -79,6 +99,13 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/item"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "$ref": "#/$defs/step"
       }
     }
   },
@@ -1574,6 +1601,140 @@
           ]
         }
       ]
+    },
+    "stepChange": {
+      "description": "What a step does to an item on screen: a place, or move keys without time and ease.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/point"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/point"
+            },
+            "along": {
+              "type": "string",
+              "pattern": "^\\s*[A-Za-z_][A-Za-z0-9_-]*(\\s+back)?\\s*$",
+              "description": "A line or arrow id; \"id back\" travels end to start."
+            },
+            "turn": {
+              "type": "boolean"
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 20
+            },
+            "rotate": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "fill": {
+              "$ref": "#/$defs/color"
+            },
+            "border": {
+              "$ref": "#/$defs/color"
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            }
+          },
+          "not": {
+            "required": [
+              "to",
+              "along"
+            ]
+          },
+          "dependentRequired": {
+            "turn": [
+              "along"
+            ]
+          }
+        }
+      ]
+    },
+    "step": {
+      "type": "object",
+      "description": "One beat of a story (see Steps in docs/scene-format.md).",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "say": {
+          "type": "string"
+        },
+        "hold": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.2
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+            }
+          ]
+        },
+        "time": {
+          "$ref": "#/$defs/seconds"
+        },
+        "transition": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.1
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*\\d*\\.?\\d+\\s*(s|ms)?\\s*$"
+            }
+          ]
+        },
+        "ease": {
+          "$ref": "#/$defs/easing"
+        },
+        "add": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          ]
+        },
+        "remove": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          ]
+        },
+        "move": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/stepChange"
+          }
+        }
+      }
     }
   }
 }

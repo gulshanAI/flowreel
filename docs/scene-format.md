@@ -438,6 +438,73 @@ grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, i
   little bounce.
 - Prefer a few clear moves to many small ones.
 
+## Steps
+
+Steps tell a story beat by beat. Each step says only what changes: which items appear (`add`), which go
+(`remove`), which move or restyle (`move`), and a caption (`say`). Flowreel times the steps one after another
+and plays the changes, so you don't give the items a `time:`.
+
+```yaml
+canvas:
+  size: 9:16
+  captions: { at: [540, 1720], fontSize: 40, color: "#f4f4f5", pill: false }   # optional
+items:
+  # No time: on these items, the steps time them.
+  - { id: client, icon: user, at: [540, 420] }
+  - { id: server, box: Server, at: [540, 900] }
+  - { id: req, arrow: "client.bottom -> server.top" }
+  - { id: lb, box: Load balancer, at: [540, 700] }
+  - { id: server2, box: Server 2, at: [800, 1100] }
+  - { id: cacheBox, circle: Cache, size: 170, at: [540, 1400] }
+  - { id: toCache, arrow: "server.bottom -> cacheBox.top" }
+steps:
+  - say: One server                 # the caption
+    add: [client, server, req]      # a list, or one id
+  - say: Add a load balancer
+    hold: 4                         # seconds (default 3)
+    add: [lb, server2]
+    move:
+      server: [300, 1200]           # a place, or a mapping of move keys:
+      lb: { scale: 1.1, fill: "#1e3a5f" }   # to, along, turn, scale, rotate, opacity, fill, border, color
+  - id: cache                       # optional id (default step1, step2, …)
+    say: Cache the hot reads
+    add: [cacheBox, toCache]
+    remove: [server2]
+    transition: 1                   # seconds the changes take (default 0.8)
+    ease: spring                    # default easeInOut
+    time: 12                        # optional: pin the start
+```
+
+| Key | Meaning |
+|---|---|
+| `say` | the caption shown while the step plays |
+| `add` | an item id or a list of ids that appear in this step |
+| `remove` | an item id or a list of ids that go away in this step |
+| `move` | a mapping from an item id to `[x, y]` (where it goes) or to move keys: `to`, `along`, `turn`, `scale`, `rotate`, `opacity`, `fill`, `border`, `color` (no `time`, no `ease`) |
+| `hold` | seconds the step lasts, 0.2 or more (default 3) |
+| `transition` | seconds the changes take, 0.1 or more (default 0.8) |
+| `ease` | how the changes move: `linear`, `easeIn`, `easeOut`, `easeInOut` (default), `back` or `spring` |
+| `time` | pin the start to a video time (not before the previous step starts) |
+| `id` | a name other things can refer to (default `step1`, `step2`, …); it can't repeat an item or sound id |
+
+The `captions` key under `canvas` styles the captions: `at` (where the middle of the caption goes; default the bottom middle),
+`fontSize` (default 40), `color` and `pill` (`true` puts it on a rounded background).
+
+- An item is added once, and removed once, in a later step.
+- `move` and `remove` only name items that are on screen at that step: added earlier or in the same step, and
+  not yet removed.
+- An item that steps add takes no `time`, `after`, `with`, `delay` or `duration`: the steps time it. Give it
+  an `at:` for where it first appears.
+- A line or arrow that no step mentions joins by itself once both its ends are on screen. Mention it in `add`
+  to bring it in earlier, or in `remove` to take it away.
+- Each step shows its `say` as a caption that fades in and out.
+- Without `canvas.length`, the video ends when the last step's `hold` ends; a longer `length` is kept, and a
+  shorter one grows to fit the steps.
+- `glow: step2` and `start: step2` follow a step: the glow lasts as long as the step, and the item starts
+  with it.
+- A step's change can't overlap the item's own `moves:`.
+- Use up to 60 steps.
+
 ## Sounds
 
 A scene can have a voiceover, music and sound effects. Sounds on the timeline go in a top-level `sounds:` list (after
@@ -577,31 +644,32 @@ items:
 
 ## Rules for writing good scenes
 
-1. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
+1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a `say:` caption, adding, removing and moving items. Give the items an `at:` (where they first appear) but no `time:`.
+2. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text that
    contains `: ` or ` #`.
-2. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
-3. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
-4. Tell the story in beats: chain items with `after:` so they appear one after another. In-animations
+3. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
+4. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
+5. Tell the story in beats: chain items with `after:` so they appear one after another. In-animations
    of 0.4–0.8 s feel right.
-5. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
+6. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
    inside the canvas with a 60 px margin (9:16 safe area: x 60–1020, y 120–1800).
-6. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
+7. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
    title.
-7. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end.
-8. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
+8. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end.
+9. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
    `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
-9. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
+10. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
    a short `label` saying what flows.
-10. Show traffic with `flow` on arrows (more dots = busier), and resources filling up with a `meter`;
+11. Show traffic with `flow` on arrows (more dots = busier), and resources filling up with a `meter`;
     use `warn: true` when it should read as pressure.
-11. Make items react: `loop: pulse` with `on: arrivals` on whatever receives flowing arrows, `shake`
+12. Make items react: `loop: pulse` with `on: arrivals` on whatever receives flowing arrows, `shake`
     with `start: <alert id>` for trouble, and `spin` for loading icons.
-12. Set the mood with a faint background `pattern` (opacity 0.05–0.2): `grid` or `dots` with
+13. Set the mood with a faint background `pattern` (opacity 0.05–0.2): `grid` or `dots` with
     `fade: center` keeps the middle clear for the story; `motion: drift` at a slow `speed` adds life
     without distracting.
-13. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
+14. Highlight what the narration is about: give each step a caption and `glow: <caption id>` on the
     component it explains. Save `focus: true` for the one moment that matters most.
-14. Use sound the way an editor would: one sound per moment that matters, picked from the **Choosing sounds**
+15. Use sound the way an editor would: one sound per moment that matters, picked from the **Choosing sounds**
     table (`whoosh` or `swoosh` for things flying in, `pop` for boxes appearing, `typing` on typewriter text,
     `riser` ending at a reveal, `ding` or `chime` for a result, `error` for a failure). Add one music track under
     the whole video, or one per act, at 20–35%. Never put a sound on every item, and use a file name only when the

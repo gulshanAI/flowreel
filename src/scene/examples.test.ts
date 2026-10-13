@@ -6,6 +6,7 @@ import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
 import soundGuide from '../../docs/sound.md?raw';
 import { sceneToProject } from './index';
+import { effectiveProject } from '../engine/steps';
 import { drawContext, frameAt, linkPath } from '../render/describe';
 import { getIconNode, ICON_NAMES } from '../icons/lucide';
 import { BUILTIN_NAMES } from '../audio/builtins';
@@ -55,6 +56,10 @@ describe('examples, guide and schema agree', () => {
     ['an empty glow list', { items: [{ box: 'a', glow: [] }] }],
     ['a glow strength above 5', { items: [{ box: 'a', glow: true, glowStrength: 9 }] }],
     ['a glow window that is neither a time nor an id', { items: [{ box: 'a', glow: 'soon!' }] }],
+    ['steps that are not a list', { steps: { add: 'a' } }],
+    ['a step with an unknown key', { steps: [{ wait: 2 }] }],
+    ['a step hold of 0', { items: [{ id: 'a', box: 'a' }], steps: [{ add: 'a', hold: 0 }] }],
+    ['a step change with a time', { items: [{ id: 'a', box: 'a' }], steps: [{ add: 'a' }, { move: { a: { time: 2, scale: 2 } } }] }],
     ['an unknown built-in sound', { sounds: [{ sound: 'whosh' }] }],
     ['a sound entry with two kinds', { sounds: [{ sound: 'ding', voice: 'a.webm' }] }],
     ['a sound entry with no kind', { sounds: [{ at: 2 }] }],
@@ -230,5 +235,22 @@ describe('examples, guide and schema agree', () => {
     const lb = Object.entries(examples).find(([path]) => path.endsWith('load-balancing.scene.yaml'))?.[1] ?? '';
     expect(sceneToProject(lb).project!.pattern).toMatchObject({ type: 'grid', motion: 'drift', fade: 'center' });
   });
-});
 
+  it('documents steps in the guide', () => {
+    const section = guide.split('## Steps')[1]?.split('\n## ')[0] ?? '';
+    for (const word of ['say', 'add', 'remove', 'move', 'hold', 'transition', 'ease', 'time', 'captions']) expect(section).toContain(`\`${word}\``);
+  });
+
+  it('tells a load-balancer story in steps in an example', () => {
+    const text = Object.entries(examples).find(([path]) => path.endsWith('load-balancer-steps.scene.yaml'))?.[1] ?? '';
+    const project = sceneToProject(text).project!;
+    expect(project.steps!.length).toBeGreaterThanOrEqual(4);
+    expect(project.steps!.every((s) => s.say)).toBe(true);
+    expect(project.steps!.some((s) => Object.keys(s.move).length)).toBe(true);
+    expect(project.steps!.some((s) => s.remove.length)).toBe(true);
+    // An arrow no step mentions joins by itself.
+    const shown = effectiveProject(project);
+    const mentioned = new Set(project.steps!.flatMap((s) => [...s.add, ...s.remove, ...Object.keys(s.move)]));
+    expect(shown.items.some((item) => item.link && !mentioned.has(item.id) && item.start > 0)).toBe(true);
+  });
+});
