@@ -1,0 +1,592 @@
+# Stack vs Heap in JavaScript: values drop into the stack, objects land in the heap,
+# references are arrows, a function frame is pushed and popped, and the garbage collector
+# swallows the object nobody points to any more.
+version: 1
+name: Stack vs Heap
+canvas:
+  size: 9:16
+  length: 26
+  pattern:
+    type: grid
+    motion: drift
+    fade: center
+defaults:
+  out: fade 0.4s
+sounds:
+  - music: music-tech
+    volume: 22%
+  - sound: thud
+    at: 2.7
+    volume: 60%
+  - sound: thud
+    at: 4.6
+    volume: 60%
+  - sound: impact
+    at: 6.7
+  - sound: thud
+    at: 6.75
+    volume: 60%
+  - sound: thud
+    at: 9.2
+    volume: 60%
+  - sound: ding
+    at: 9.9
+  - sound: notify
+    at: 11.75
+  - sound: thud-2
+    at: 14.2
+  - sound: swoosh
+    at: 16.3
+  - sound: glitch
+    at: 17.6
+  - sound: error
+    at: 18
+    volume: 70%
+  - sound: punch
+    at: 20.2
+  - sound: success
+    at: 20.4
+  - sound: chime
+    at: 21.4
+items:
+  # ── Title: "Stack" flies in from the left, "Heap" from the right ──────────────
+  - id: tStack
+    text: Stack
+    fontSize: 88
+    fontWeight: bold
+    color: "#38bdf8"
+    at: [-240, 150]
+    time: 0
+    in: none
+    sound: whoosh 70%
+    moves:
+      - time: 0.1 - 0.8
+        to: [330, 150]
+        ease: spring
+  - id: tVs
+    text: vs
+    fontSize: 48
+    color: "#71717a"
+    at: [540, 158]
+    time: 0.5
+    in: pop 0.3s back
+  - id: tHeap
+    text: Heap
+    fontSize: 88
+    fontWeight: bold
+    color: "#a78bfa"
+    at: [1320, 150]
+    time: 0
+    in: none
+    moves:
+      - time: 0.2 - 0.9
+        to: [740, 150]
+        ease: spring
+  - id: subtitle
+    text: where JavaScript keeps your values
+    fontSize: 34
+    color: "#a1a1aa"
+    at: [540, 238]
+    time: 0.7
+
+  # ── The code, typed out, with an execution bar that steps line by line ──────
+  - id: panel
+    box: ""
+    size: [960, 340]
+    at: [540, 470]
+    fill: "#111114"
+    border: "#2c2c31"
+    radius: 20
+    time: 0.5
+  - id: execBar
+    box: ""
+    size: [900, 40]
+    at: [540, 357]
+    fill: "#f5a524"
+    opacity: 0.16
+    radius: 8
+    time: 1.6 - 22
+    moves:
+      - time: 3.6 - 3.9
+        to: [540, 398]
+      - time: 5.4 - 5.7
+        to: [540, 439]
+      - time: 8.2 - 8.5
+        to: [540, 480]
+      - time: 10.6 - 10.9
+        to: [540, 521]
+      - time: 13.2 - 13.5
+        to: [540, 561]
+      - time: 17.2 - 17.5
+        to: [540, 602]
+  - id: execArrow
+    icon: chevron-right
+    size: 34
+    color: "#f5a524"
+    thickness: 3
+    at: [84, 357]
+    time: 1.6 - 22
+    moves:
+      - time: 3.6 - 3.9
+        to: [84, 398]
+      - time: 5.4 - 5.7
+        to: [84, 439]
+      - time: 8.2 - 8.5
+        to: [84, 480]
+      - time: 10.6 - 10.9
+        to: [84, 521]
+      - time: 13.2 - 13.5
+        to: [84, 561]
+      - time: 17.2 - 17.5
+        to: [84, 602]
+  - id: lineNumbers
+    text: |-
+      1
+      2
+      3
+      4
+      5
+      6
+      7
+    fontSize: 34
+    color: "#52525b"
+    align: right
+    at: [128, 480]
+    time: 0.6
+  - id: code
+    text: |-
+      let age = 25;
+      let name = "Ada";
+      let user = { name: "Ada" };
+      let copy = user;
+      copy.name = "Grace";
+      greet(user);
+      user = null; copy = null;
+    fontSize: 34
+    fontWeight: medium
+    color: "#e4e4e7"
+    align: left
+    at: [415, 480]
+    time: 0.6
+    in: typewriter 1s
+    sound: typing 60%
+
+  # ── The two memory areas ─────────────────────────────────────────────────────
+  - id: stackLabel
+    text: STACK
+    fontSize: 40
+    fontWeight: bold
+    color: "#38bdf8"
+    at: [250, 728]
+    time: 1
+  - id: stackHint
+    text: small · fast · ordered
+    fontSize: 26
+    color: "#71717a"
+    at: [250, 772]
+    time: 1.1
+  - id: stackArea
+    box: ""
+    size: [380, 720]
+    at: [250, 1170]
+    fill: "#0a1620"
+    border: "#38bdf8"
+    borderWidth: 2
+    radius: 18
+    time: 1
+    in: fade 0.6s
+  - id: heapLabel
+    text: HEAP
+    fontSize: 40
+    fontWeight: bold
+    color: "#a78bfa"
+    at: [770, 728]
+    time: 1.1
+  - id: heapHint
+    text: big · flexible · cleaned up
+    fontSize: 26
+    color: "#71717a"
+    at: [770, 772]
+    time: 1.2
+  - id: heapArea
+    box: ""
+    size: [500, 720]
+    at: [770, 1170]
+    fill: "#120d1c"
+    border: "#a78bfa"
+    borderWidth: 2
+    radius: 18
+    time: 1.1
+    in: fade 0.6s
+  - id: heapMeter
+    meter: Heap used
+    size: [440, 66]
+    at: [770, 1468]
+    color: "#a78bfa"
+    fill: "#1c1530"
+    border: "#3b2a5c"
+    fontSize: 24
+    time: 1.2
+    level: [5s 0%, 5.4s 32%, 10.2s 32%, 10.6s 44%, 18.6s 44%, 19.1s 6%]
+
+  # ── References: arrows from the stack to the heap ────────────────────────────
+  - id: ref1
+    arrow: slotUser.right -> objAda.left
+    route: curve
+    color: "#f5a524"
+    thickness: 3
+    dash: true
+    flow: 2
+    flowColor: "#fbbf24"
+    time: 7 - 17.9
+    in: draw 0.5s
+    out: fade 0.3s
+    glow: [9.9s - 10.6s, 12.2s - 13s]
+    glowColor: "#f5a524"
+  - id: ref2
+    arrow: slotCopy.right -> objAda.left
+    route: curve
+    color: "#f5a524"
+    thickness: 3
+    dash: true
+    flow: 2
+    flowColor: "#fbbf24"
+    time: 9.5 - 17.9
+    in: draw 0.5s
+    out: fade 0.3s
+    glow: 9.9s - 10.6s
+    glowColor: "#f5a524"
+  - id: ref3
+    arrow: frame.right -> objGrace.left
+    route: curve
+    color: "#7dd3fc"
+    thickness: 3
+    dash: true
+    flow: 2
+    flowColor: "#7dd3fc"
+    time: 14.4 - 16.6
+    in: draw 0.4s
+    out: fade 0.3s
+
+  # ── Line 1 and 2: primitives lift off the code and drop into the stack ──────
+  - id: slotAge
+    box: "age: 25"
+    size: [340, 84]
+    at: [415, 357]
+    fill: "#0c2333"
+    border: "#38bdf8"
+    radius: 12
+    color: "#e0f2fe"
+    fontSize: 30
+    time: 2
+    in: fade 0.2s
+    sound: whoosh 50%
+    moves:
+      - time: 2 - 2.7        # falls like a weight…
+        to: [250, 1468]
+        ease: easeIn
+      - time: 2.7 - 2.82      # …squashes as it lands…
+        scale: 1.08
+        ease: easeOut
+      - time: 2.82 - 3.0      # …and settles
+        scale: 1
+        ease: easeOut
+  - id: slotName
+    box: 'name: "Ada"'
+    size: [340, 84]
+    at: [415, 398]
+    fill: "#0c2333"
+    border: "#38bdf8"
+    radius: 12
+    color: "#e0f2fe"
+    fontSize: 30
+    time: 3.9
+    in: fade 0.2s
+    sound: whoosh 50%
+    moves:
+      - time: 3.9 - 4.6        # falls like a weight…
+        to: [250, 1372]
+        ease: easeIn
+      - time: 4.6 - 4.72      # …squashes as it lands…
+        scale: 1.08
+        ease: easeOut
+      - time: 4.72 - 4.9      # …and settles
+        scale: 1
+        ease: easeOut
+
+  # ── Line 3: the object spins into the heap; the stack keeps its address ─────
+  - id: objAda
+    box: '{ name: "Ada" }'
+    size: [300, 110]
+    at: [415, 439]
+    rotate: -14
+    fill: "#1e1033"
+    border: "#a78bfa"
+    borderWidth: 3
+    radius: 16
+    color: "#ede9fe"
+    fontSize: 30
+    time: 5.7 - 12
+    in: fade 0.2s
+    out: fade 0.25s
+    sound: whoosh 60%
+    glow: 9.9s - 10.6s
+    glowColor: "#a78bfa"
+    moves:
+      - time: 5.7 - 6.7
+        to: [790, 1000]
+        rotate: 0
+        ease: spring
+  - id: address
+    text: "0x1A"
+    fontSize: 24
+    fontWeight: semibold
+    color: "#a78bfa"
+    at: [790, 922]
+    time: 6.7 - 18.3
+    out: fade 0.3s
+  - id: slotUser
+    box: "user: 0x1A"
+    size: [340, 84]
+    at: [415, 439]
+    fill: "#0c2333"
+    border: "#38bdf8"
+    radius: 12
+    color: "#e0f2fe"
+    fontSize: 30
+    time: 6 - 17.9
+    in: fade 0.2s
+    out: fade 0.3s
+    glow: 12.2s - 13s
+    glowColor: "#f5a524"
+    moves:
+      - time: 6 - 6.7        # falls like a weight…
+        to: [250, 1276]
+        ease: easeIn
+      - time: 6.7 - 6.82      # …squashes as it lands…
+        scale: 1.08
+        ease: easeOut
+      - time: 6.82 - 7.0      # …and settles
+        scale: 1
+        ease: easeOut
+
+  # ── Line 4: copy = user copies the address, not the object ──────────────────
+  - id: slotCopy
+    box: "copy: 0x1A"
+    size: [340, 84]
+    at: [415, 480]
+    fill: "#0c2333"
+    border: "#38bdf8"
+    radius: 12
+    color: "#e0f2fe"
+    fontSize: 30
+    time: 8.5 - 17.9
+    in: fade 0.2s
+    out: fade 0.3s
+    sound: whoosh 50%
+    moves:
+      - time: 8.5 - 9.2        # falls like a weight…
+        to: [250, 1180]
+        ease: easeIn
+      - time: 9.2 - 9.32      # …squashes as it lands…
+        scale: 1.08
+        ease: easeOut
+      - time: 9.32 - 9.5      # …and settles
+        scale: 1
+        ease: easeOut
+
+  # ── Line 5: "Grace" flies into the shared object ────────────────────────────
+  - id: chipGrace
+    text: '"Grace"'
+    fontSize: 32
+    fontWeight: semibold
+    color: "#ffffff"
+    pill: "#7c3aed"
+    at: [480, 521]               # right on top of "Grace" in line 5
+    time: 10.9 - 12
+    in: pop 0.3s back
+    out: none
+    sound: swoosh 70%
+    moves:
+      - time: 10.95 - 11.25      # lifts off the code…
+        to: [500, 486]
+        scale: 1.15
+        ease: easeOut
+      - time: 11.25 - 11.75      # …and dives into the shared object
+        to: [790, 1000]
+        scale: 0.5
+        ease: easeInOut
+      - time: 11.75 - 11.9
+        opacity: 0
+  - id: objGrace
+    box: '{ name: "Grace" }'
+    size: [300, 110]
+    at: [790, 1000]
+    fill: "#1e1033"
+    border: "#a78bfa"
+    borderWidth: 3
+    radius: 16
+    color: "#ede9fe"
+    fontSize: 30
+    time: 11.75 - 20.3
+    in: pop 0.4s back
+    out: none
+    glow: step6                # spotlight while the caption explains garbage collection
+    glowColor: "#ef4444"
+    focus: true
+    loop: shake
+    start: 6s
+    every: 0.6s
+    repeat: 2
+    moves:
+      - time: 11.9 - 12.2        # it just changed: a quick swell
+        scale: 1.12
+        ease: easeOut
+      - time: 12.4 - 12.8
+        scale: 1
+      - time: 18 - 18.5          # unreachable: it greys out and turns red
+        opacity: 0.55
+        fill: "#2a0f14"
+        border: "#ef4444"
+      - time: 19.6 - 20.2        # swallowed by the garbage collector
+        to: [900, 1320]
+        scale: 0.12
+        opacity: 0
+        ease: easeIn
+
+  # ── Line 6: a function call pushes a frame, returning pops it ───────────────
+  - id: frame
+    box: "greet()  ·  u: 0x1A"
+    size: [340, 120]
+    at: [415, 561]
+    fill: "#082f49"
+    border: "#7dd3fc"
+    borderWidth: 3
+    radius: 14
+    color: "#e0f2fe"
+    fontSize: 28
+    time: 13.5 - 17
+    in: pop 0.3s back
+    out: none
+    sound: whoosh 60%
+    glow: 14.5s - 16.3s
+    glowColor: "#38bdf8"
+    breathe: true
+    moves:
+      - time: 13.6 - 14.2        # falls like a weight…
+        to: [250, 1066]
+        ease: easeIn
+      - time: 14.2 - 14.32      # …squashes as it lands…
+        scale: 1.08
+        ease: easeOut
+      - time: 14.32 - 14.5      # …and settles
+        scale: 1
+        ease: easeOut
+      - time: 16.3 - 16.9        # return: the frame pops off the top
+        to: [250, 680]
+        scale: 0.8
+        opacity: 0
+        ease: easeIn
+
+  # ── Line 7: the references become null ──────────────────────────────────────
+  - id: userNull
+    box: "user: null"
+    size: [340, 84]
+    at: [250, 1276]
+    fill: "#18181b"
+    border: "#52525b"
+    radius: 12
+    color: "#a1a1aa"
+    fontSize: 30
+    time: 17.6
+    in: fade 0.3s
+  - id: copyNull
+    box: "copy: null"
+    size: [340, 84]
+    at: [250, 1180]
+    fill: "#18181b"
+    border: "#52525b"
+    radius: 12
+    color: "#a1a1aa"
+    fontSize: 30
+    time: 17.6
+    in: fade 0.3s
+  - id: gc
+    icon: trash-2
+    size: 120
+    color: "#22c55e"
+    thickness: 2
+    at: [1260, 1320]           # waits off the canvas
+    time: 18.6 - 21.2
+    in: none
+    out: none
+    glow: step6
+    glowColor: "#22c55e"
+    focus: true
+    loop: shake
+    start: 1.6s
+    repeat: 1
+    moves:
+      - time: 18.8 - 19.4
+        to: [900, 1320]
+        ease: back
+      - time: 20.6 - 21.1
+        to: [1260, 1320]
+        ease: easeIn
+
+  # ── Captions ─────────────────────────────────────────────────────────────────
+  - id: step1
+    text: Primitives are copied straight onto the stack
+    fontSize: 36
+    at: [540, 1700]
+    time: 2 - 5.3
+  - id: step2
+    text: "Objects go to the heap.\nThe stack only keeps their address."
+    fontSize: 36
+    at: [540, 1710]
+    time: 5.6 - 8.1
+  - id: step3
+    text: "copy = user copies the address,\nnot the object"
+    fontSize: 36
+    at: [540, 1710]
+    time: 8.4 - 10.5
+  - id: step4
+    text: "Change it through copy…\nand user sees it too"
+    fontSize: 36
+    at: [540, 1710]
+    time: 10.8 - 13.1
+  - id: step5
+    text: "Calling a function pushes a frame.\nReturning pops it: last in, first out."
+    fontSize: 36
+    at: [540, 1710]
+    time: 13.4 - 17.1
+  - id: step6
+    text: "No arrows left: the object is unreachable,\nso the garbage collector cleans it up"
+    fontSize: 36
+    at: [540, 1710]
+    time: 17.4 - 21
+
+  # ── The takeaway ─────────────────────────────────────────────────────────────
+  - id: stackSum
+    text: "fast · fixed size\nvalues & addresses\nlast in, first out"
+    fontSize: 28
+    color: "#7dd3fc"
+    at: [250, 1640]
+    time: 21.3
+    in: slideUp
+  - id: heapSum
+    text: "big · flexible\nobjects, by reference\ncleaned by the GC"
+    fontSize: 28
+    color: "#c4b5fd"
+    at: [770, 1640]
+    time: 21.5
+    in: slideUp
+  - id: kicker
+    text: Stack remembers where. Heap remembers what.
+    fontSize: 38
+    fontWeight: bold
+    pill: true
+    at: [540, 1815]
+    time: 22.2
+    in: pop 0.5s back
+    sound: jingle-outro 70%
