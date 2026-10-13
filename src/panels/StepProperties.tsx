@@ -3,13 +3,12 @@ import { defaultCaptions, EASING_LABELS, EASINGS, MIN_MOVE_LENGTH, MIN_STEP_HOLD
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
-import { changeSummary, withoutChange, withoutTime } from './stepEdits';
+import { changeSummary, pinnedTime, startOf, withoutChange, withoutTime } from './stepEdits';
 
 const EASING_OPTIONS = EASINGS.map((value) => ({ value, label: EASING_LABELS[value] }));
 
 export function StepProperties({ step }: { step: Step }) {
   const project = useEditor((s) => s.project);
-  const time = useEditor((s) => s.time);
   const { updateStep, setSteps, removeStep, moveStep } = useEditor.getState();
   const gesture = useEditGesture();
   const steps = project.steps ?? [];
@@ -56,11 +55,11 @@ export function StepProperties({ step }: { step: Step }) {
           <input
             type="checkbox"
             checked={step.time !== undefined}
-            onChange={(e) => (e.target.checked ? updateStep(step.id, { time }) : replace(withoutTime(step)))}
+            onChange={(e) => (e.target.checked ? updateStep(step.id, { time: startOf(steps, project.duration, step.id) }) : replace(withoutTime(step)))}
           />
           Pin start time
         </label>
-        {step.time !== undefined && <NumberField label="Start" value={step.time} min={0} step={0.1} suffix="s" onChange={(t) => updateStep(step.id, { time: t })} />}
+        {step.time !== undefined && <NumberField label="Start" value={step.time} min={0} step={0.1} suffix="s" onChange={(t) => updateStep(step.id, { time: pinnedTime(steps, project.duration, step.id, t) })} />}
       </Section>
       {idRows('Adds', 'add')}
       {idRows('Removes', 'remove')}

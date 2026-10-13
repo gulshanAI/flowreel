@@ -1,5 +1,7 @@
 import type { Step, StepChange } from '../model/types';
 import { changeValue } from '../scene/serialize';
+import { stepSpans } from '../engine/steps';
+import { round2 } from '../model/math';
 
 /** What a step changes about an item, in words: "place (x, y)" or the keys, e.g. "scale 1.1, fill". */
 export function changeSummary(change: StepChange): string {
@@ -28,4 +30,17 @@ export function withoutTime(step: Step): Step {
 export function withoutChange(step: Step, id: string): Step {
   const { [id]: _gone, ...move } = step.move;
   return { ...step, move };
+}
+
+/** When the step `id` starts now: where pinning it keeps it. */
+export function startOf(steps: readonly Step[], duration: number, id: string): number {
+  return round2(stepSpans(steps, duration).find((span) => span.id === id)?.start ?? 0);
+}
+
+/** A pinned start for the step `id`: no earlier than the previous step's start (0 for the first), in hundredths. */
+export function pinnedTime(steps: readonly Step[], duration: number, id: string, t: number): number {
+  const spans = stepSpans(steps, duration);
+  const k = spans.findIndex((span) => span.id === id);
+  const lowest = k > 0 ? spans[k - 1].start : 0;
+  return round2(Math.max(lowest, t));
 }

@@ -10,6 +10,7 @@ import { ridersOf } from '../engine/move';
 import { LOOP_TYPES, newLoop } from '../engine/loop';
 import { GLOW_FADE, MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine/glow';
 import { drawContext, linkPath } from '../render/describe';
+import { joinedLines, stepMembership } from '../engine/steps';
 import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
@@ -217,16 +218,33 @@ function ItemProperties({ item }: { item: Item }) {
 
       <SoundSection item={item} update={update} />
 
-      <Section title="Timing">
-        <div className="grid2">
-          <NumberField label="Start" value={item.start} step={0.1} min={0} suffix="s" onChange={(start) => update({ start })} />
-          <NumberField label="End" value={item.end} step={0.1} min={0} suffix="s" onChange={(end) => update({ end })} />
-        </div>
-      </Section>
+      <TimingSection item={item} update={update} />
 
       <AnimSection title="Animation in" anim={item.animIn} types={inAnimsFor(item.type)} onChange={(animIn) => update({ animIn })} />
       <AnimSection title="Animation out" anim={item.animOut} types={COMMON_ANIMS} onChange={(animOut) => update({ animOut })} />
     </>
+  );
+}
+
+/** Start and end, or why they don't apply: steps time the item, or it's a line that shows while its ends are on screen. */
+function TimingSection({ item, update }: { item: Item; update: (patch: Partial<Item>) => void }) {
+  const project = useEditor((s) => s.project);
+  const hint = stepMembership(project.steps ?? []).has(item.id)
+    ? 'Timed by steps'
+    : joinedLines(project).has(item.id)
+      ? 'Shows while both of its ends are on screen'
+      : undefined;
+  return (
+    <Section title="Timing">
+      {hint ? (
+        <p className="hint">{hint}</p>
+      ) : (
+        <div className="grid2">
+          <NumberField label="Start" value={item.start} step={0.1} min={0} suffix="s" onChange={(start) => update({ start })} />
+          <NumberField label="End" value={item.end} step={0.1} min={0} suffix="s" onChange={(end) => update({ end })} />
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -519,6 +537,7 @@ function LoopSection({ item, update }: { item: Item; update: (patch: Partial<Ite
   const startOptions = [
     { value: '', label: 'When it appears' },
     ...project.items.filter((other) => other.id !== item.id).map((other) => ({ value: other.id, label: `When ${other.name} appears` })),
+    ...(project.steps ?? []).map((step, k) => ({ value: step.id, label: `When step ${k + 1} starts` })),
   ];
   // A new type brings its own length and spacing; the rest of the settings carry over.
   const setType = (type: LoopType | '') => {
@@ -582,6 +601,7 @@ function GlowSection({ item, update }: { item: Item; update: (patch: Partial<Ite
   const whenOptions = [
     { value: '', label: 'Time' },
     ...project.items.filter((other) => other.id !== item.id).map((other) => ({ value: other.id, label: `While ${other.name} is on screen` })),
+    ...(project.steps ?? []).map((step, k) => ({ value: step.id, label: `While step ${k + 1}${step.say ? ` · ${step.say}` : ''} is on` })),
   ];
   return (
     <Section

@@ -325,7 +325,11 @@ export function EditorStage() {
   }, [gesture, ctx, project.items, time]);
 
   const selectedPath = useMemo(() => (selected?.link && !gesture ? linkPath(selected, ctx, time) : []), [selected, ctx, gesture, time]);
-  const route = useMemo(() => (selected && !selected.link && selected.moves?.length && !gesture ? motionPath(selected, ctx, time) : undefined), [selected, ctx, time, gesture]);
+  // Step-aware, so a step's changes show their route too.
+  const route = useMemo(
+    () => (shownSelected && !shownSelected.link && shownSelected.moves?.length && !gesture ? motionPath(shownSelected, ctx, time) : undefined),
+    [shownSelected, ctx, time, gesture],
+  );
   // Touch has no hover: the selected item, if on screen now, shows its dots instead.
   const hovered = hoverId ? project.items.find((item) => item.id === hoverId && !item.link) : undefined;
   const touchDots = touch && selected && !selected.link && shownSelected && resolveItem(shownSelected, time).visible ? selected : undefined;

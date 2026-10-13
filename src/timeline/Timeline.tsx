@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import type { Item } from '../model/types';
+import type { Item, Move } from '../model/types';
 import { MIN_ITEM_LENGTH } from '../model/defaults';
 import { clamp } from '../model/math';
 import { phaseDurations } from '../engine/resolveItem';
@@ -16,7 +16,7 @@ import { barShift, dragBlock, type BlockMode } from './moveBlocks';
 import { SoundLabels, SoundTracks } from './SoundRows';
 import { soundMarks } from './soundTimeline';
 import { drawContext } from '../render/describe';
-import { effectiveProject, stepMembership } from '../engine/steps';
+import { effectiveProject, joinedLines, stepMembership, stepSpans } from '../engine/steps';
 import { holdAfterDrag, stepBlocks } from './stepLane';
 
 const NO_MARKS: number[] = [];
@@ -39,10 +39,16 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
   const shownById = useMemo(() => new Map(effectiveProject(project).items.map((item) => [item.id, item])), [project]);
   const spanOf = useMemo(() => {
     const spans = new Map([...shownById].map(([id, item]) => [id, { start: item.start, end: item.end }]));
+    // Glows can follow a step, too.
+    for (const s of stepSpans(project.steps ?? [], project.duration)) spans.set(s.id, { start: s.start, end: s.end });
     return (id: string) => spans.get(id);
-  }, [shownById]);
+  }, [shownById, project.steps, project.duration]);
 
   const controlled = useMemo(() => new Set(stepMembership(project.steps ?? []).keys()), [project.steps]);
+  const joined = useMemo(() => joinedLines(project), [project]);
+  /** Why a bar can't be dragged: steps time its item, or it's a line that shows while its ends are on screen. */
+  const lockOf = (item: Item): string | undefined =>
+    controlled.has(item.id) ? `${item.name} — timed by steps` : joined.has(item.id) ? `${item.name} — joins with its ends` : undefined;
   const blocks = useMemo(() => stepBlocks(project), [project]);
 
   const marksOf = useMemo(() => {
@@ -224,7 +230,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={shownById.get(item.id) ?? item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} locked={controlled.has(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
+              <TrackBar item={shownById.get(item.id) ?? item} moves={item.moves} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} locked={lockOf(item)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
@@ -237,20 +243,23 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
 }
 
 interface TrackBarProps {
+  /** The item as it plays (steps can time it). */
   item: Item;
+  /** The item's own moves: the blocks drawn on its bar (step changes show in the Steps lane). */
+  moves: Move[] | undefined;
   pps: number;
   selected: boolean;
   /** When other items are on screen, for glows that follow them. */
   spanOf: GlowTiming['spanOf'];
   /** When this item's sounds play, as video times. */
   marks: number[];
-  /** Steps decide when this item is on screen, so its bar can't be dragged. */
-  locked: boolean;
+  /** Why steps decide when this item is on screen (its bar can't be dragged then); undefined when they don't. */
+  locked: string | undefined;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, mode: BarMode) => void;
   onMovePointerDown: (event: ReactPointerEvent<HTMLElement>, item: Item, index: number, mode: BlockMode) => void;
 }
 
-function TrackBar({ item, pps, selected, spanOf, marks, locked, onPointerDown, onMovePointerDown }: TrackBarProps) {
+function TrackBar({ item, moves, pps, selected, spanOf, marks, locked, onPointerDown, onMovePointerDown }: TrackBarProps) {
   const press = (event: ReactPointerEvent<HTMLElement>, mode: BarMode) => {
     if (locked) return; // the row's scrub takes over
     onPointerDown(event, item, mode);
@@ -265,7 +274,7 @@ function TrackBar({ item, pps, selected, spanOf, marks, locked, onPointerDown, o
       className={`tl-bar${selected ? ' selected' : ''}${locked ? ' locked' : ''}`}
       style={{ left: item.start * pps, width: Math.max(2, (item.end - item.start) * pps) }}
       onPointerDown={(event) => press(event, 'move')}
-      title={locked ? `${item.name} — timed by steps` : `${item.name}: ${item.start.toFixed(2)}s – ${item.end.toFixed(2)}s`}
+      title={locked ?? `${item.name}: ${item.start.toFixed(2)}s – ${item.end.toFixed(2)}s`}
     >
       <div className="tl-bar-in" style={{ width: inDur * pps }} />
       <div className="tl-bar-out" style={{ width: outDur * pps }} />
@@ -277,7 +286,7 @@ function TrackBar({ item, pps, selected, spanOf, marks, locked, onPointerDown, o
             style={{ left: (span.start - item.start) * pps, width: (span.end - span.start) * pps, background: item.glow!.color }}
           />
         ))}
-      {item.moves?.map((m, i) => (
+      {moves?.map((m, i) => (
         <div
           key={i}
           className="tl-bar-move"
