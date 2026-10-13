@@ -29,3 +29,19 @@ describe('ease', () => {
     expect(peak).toBeGreaterThan(1);
   });
 });
+
+describe('spring', () => {
+  it('starts at 0 and lands exactly on 1', () => {
+    expect(ease('spring', 0)).toBe(0);
+    expect(ease('spring', 1)).toBe(1);
+  });
+
+  it('overshoots by about a fifth early on, then settles', () => {
+    const values = Array.from({ length: 101 }, (_, i) => ease('spring', i / 100));
+    const peak = Math.max(...values);
+    expect(peak).toBeGreaterThan(1.15);
+    expect(peak).toBeLessThan(1.25);
+    expect(values.indexOf(peak)).toBeLessThan(35);
+    expect(Math.abs(ease('spring', 0.9) - 1)).toBeLessThan(0.02);
+  });
+});

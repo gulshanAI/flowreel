@@ -4,6 +4,12 @@ export const SLIDE_OFFSET = 60;
 export const POP_FROM = 0.6;
 export const MIN_ITEM_LENGTH = 0.1;
 export const DEFAULT_ITEM_LENGTH = 3;
+/** Moves: the length a new move gets, the shortest one, how many an item takes, and the scale range. */
+export const DEFAULT_MOVE_LENGTH = 0.6;
+export const MIN_MOVE_LENGTH = 0.1;
+export const MAX_MOVES = 50;
+export const MOVE_SCALE: readonly [number, number] = [0.05, 20];
+export const DEFAULT_MOVE_EASING: Easing = 'easeInOut';
 export const CANVAS_MIN = 200;
 export const CANVAS_MAX = 3840;
 export const DURATION_MIN = 1;
@@ -38,7 +44,7 @@ export const COMMON_ANIMS: AnimType[] = [
   'pop',
 ];
 
-export const EASINGS: Easing[] = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'back'];
+export const EASINGS: Easing[] = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'back', 'spring'];
 
 export const ANIM_LABELS: Record<AnimType, string> = {
   none: 'None',
@@ -58,6 +64,7 @@ export const EASING_LABELS: Record<Easing, string> = {
   easeOut: 'Ease out',
   easeInOut: 'Ease in-out',
   back: 'Back (overshoot)',
+  spring: 'Spring',
 };
 
 export function inAnimsFor(type: ItemType): AnimType[] {

@@ -11,7 +11,7 @@ export type AnimType =
   | 'typewriter'
   | 'draw';
 
-export type Easing = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'back';
+export type Easing = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'back' | 'spring';
 
 export type Point = [number, number];
 export type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -113,6 +113,35 @@ export interface Glow {
   focus: boolean;
 }
 
+/** Travelling along a line or arrow: start to end, or end to start with `reverse`; `turn` faces the way it goes. */
+export interface MoveAlong {
+  line: string;
+  reverse: boolean;
+  turn: boolean;
+}
+
+/**
+ * A change over time: where the item goes (`to` its new centre, or `along` a line) and what it becomes.
+ * Every target holds after the move until a later move changes it. Times are video time.
+ */
+export interface Move {
+  start: number;
+  end: number;
+  easing: Easing;
+  to?: Point;
+  along?: MoveAlong;
+  /** 1 = the item's own size. */
+  scale?: number;
+  /** Degrees, absolute (like the item's rotation). */
+  rotation?: number;
+  /** 0–1, in place of the item's own opacity. */
+  opacity?: number;
+  /** Colours with the meaning their style keys have for the item's kind (see moveColorKeys). */
+  fill?: string;
+  border?: string;
+  color?: string;
+}
+
 export type SoundKind = 'voice' | 'music' | 'effect';
 /** A file in My sounds, by its name ("intro-take-2.webm"), or a built-in sound ("whoosh"). */
 export type SoundSource = { file: string } | { builtin: string };
@@ -170,6 +199,8 @@ export interface Item {
   loop?: Loop;
   /** Any item: a highlight during chosen moments. */
   glow?: Glow;
+  /** Placed items: changes over time, sorted by start, never overlapping. */
+  moves?: Move[];
   /** Sounds on its moments; `loop` only while it has a loop. */
   sounds?: Partial<Record<ItemSoundMoment, ItemSound>>;
   /** Lines and arrows: their ends and look (their box fields are unused). */

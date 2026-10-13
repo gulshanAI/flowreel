@@ -42,7 +42,7 @@ export const ANIM_TYPES: readonly AnimType[] = [
   'typewriter',
   'draw',
 ];
-export const EASING_NAMES: readonly Easing[] = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'back'];
+export const EASING_NAMES: readonly Easing[] = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'back', 'spring'];
 export const DEFAULT_ANIM_DURATION = 0.5;
 export const DEFAULT_EASING: Easing = 'easeOut';
 
