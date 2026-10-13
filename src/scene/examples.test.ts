@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import schema from '../../public/scene.schema.json';
 import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
+import soundGuide from '../../docs/sound.md?raw';
 import { sceneToProject } from './index';
 import { drawContext, frameAt } from '../render/describe';
 import { getIconNode, ICON_NAMES } from '../icons/lucide';
@@ -127,6 +128,12 @@ describe('examples, guide and schema agree', () => {
   it('SKILL.md lists exactly the built-in sound names', () => {
     const section = skill.slice(skill.indexOf('## Sound names'), skill.indexOf('## Icon names'));
     const listed = [...section.matchAll(/`([a-z][a-z0-9-]*)` \(/g)].map((match) => match[1]);
+    expect([...listed].sort()).toEqual([...BUILTIN_NAMES].sort());
+  });
+
+  it('docs/sound.md lists exactly the built-in sound names (npm run sync:skill writes its table)', () => {
+    const table = soundGuide.slice(soundGuide.indexOf('<!-- sound-names:start -->'), soundGuide.indexOf('<!-- sound-names:end -->'));
+    const listed = [...table.matchAll(/^\| `([a-z][a-z0-9-]*)` \|/gm)].map((match) => match[1]);
     expect([...listed].sort()).toEqual([...BUILTIN_NAMES].sort());
   });
 

@@ -737,6 +737,8 @@ Every pattern also has colour, opacity, spacing, size and an edge `fade`: keep t
 
 ## 24. Sound (added 2026-10-12)
 
+The full guide, kept up to date with the code, is [`docs/sound.md`](docs/sound.md).
+
 - **What it is:** voiceover, music and sound effects. You hear them while you preview, and the exported MP4 carries them as an
   AAC track. Everything stays in the browser.
 - **Decisions with the user:**

@@ -82,6 +82,8 @@ Click **AI** in the top bar (or **Use with AI** in the Code tab). The drawer wal
 - The exported MP4 carries the sound as AAC. **More > Save project file** saves a `.flowreel` file with the scene and its
   sound files; **Open project file** loads it anywhere.
 - In scene code: `sounds:` and the item keys `sound`, `soundOut` and `loopSound` (see `docs/scene-format.md`).
+- Full guide, from using sound to how it works and how to add built-in sounds: [`docs/sound.md`](docs/sound.md). An example
+  with a sound on every moment: `examples/cache-sounds.scene.yaml`.
 
 ## Credits
 
