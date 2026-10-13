@@ -18,6 +18,8 @@ import { IconPicker } from './IconPicker';
 import { BackgroundSection } from './BackgroundSection';
 import { ClipProperties } from './ClipProperties';
 import { SoundSection } from './SoundSection';
+import { StepsSection } from './StepsSection';
+import { CaptionStyleSection, StepProperties } from './StepProperties';
 
 const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: 400, label: 'Regular' },
@@ -36,16 +38,20 @@ const ALIGNS: { value: TextProps['align']; label: string }[] = [
 export function PropertiesPanel({ phone = false }: { phone?: boolean }) {
   const item = useEditor((s) => s.project.items.find((i) => i.id === s.selectedId) ?? null);
   const clip = useEditor((s) => s.project.sounds?.find((c) => c.id === s.selectedId) ?? null);
+  const step = useEditor((s) => s.project.steps?.find((st) => st.id === s.selectedId) ?? null);
   return (
     <div className="props">
       {item ? (
         <ItemProperties key={item.id} item={item} />
       ) : clip ? (
         <ClipProperties key={clip.id} clip={clip} />
+      ) : step ? (
+        <StepProperties key={step.id} step={step} />
       ) : (
         <>
           {phone && <CanvasSection />}
           <BackgroundSection />
+          <CaptionStyleSection />
           <div className="empty-state">
             <p>Select an item on the canvas or in the timeline to edit it.</p>
             <p className="hint">
@@ -205,6 +211,7 @@ function ItemProperties({ item }: { item: Item }) {
 
       {!isLine && <LoopSection item={item} update={update} />}
       {!isLine && <MovesSection item={item} update={update} />}
+      <StepsSection item={item} />
 
       <GlowSection item={item} update={update} />
 
