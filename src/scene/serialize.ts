@@ -196,7 +196,6 @@ function linkValues(item: Item, link: Link): Record<string, unknown> {
   return value;
 }
 
-/** One item as scene code: explicit id, kind, geometry and timing, and only the style that isn't default. */
 /** A move as scene code: its time, where it goes, and only the targets it sets (ease only when it isn't easeInOut). */
 export function moveValue(move: Move): Record<string, unknown> {
   const value: Record<string, unknown> = { time: `${round2(move.start)} - ${round2(move.end)}` };
@@ -218,6 +217,7 @@ export function moveValue(move: Move): Record<string, unknown> {
 /** An item's moves key, when it has any. */
 export const moveValues = (item: Item): { moves?: Record<string, unknown>[] } => (item.moves?.length ? { moves: item.moves.map(moveValue) } : {});
 
+/** One item as scene code: explicit id, kind, geometry and timing, and only the style that isn't default. */
 export function sceneItemValue(item: Item): Record<string, unknown> {
   const kind = TYPE_KIND[item.type];
   const d = defaultsFor(item.type);

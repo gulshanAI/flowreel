@@ -101,8 +101,7 @@ function MoveRow({ item, move, index, moves, lines, lookup, duration, onChange, 
     if (next === 'stay') onChange(rest);
     else if (next === 'place') onChange({ ...rest, to: roundPoint(poseAt(item, move.end, lookup)?.center ?? restCenter(item)) });
     else if (lines.length) {
-      const { rotation: _rotation, ...still } = rest;
-      onChange({ ...still, along: { line: lines[0].id, reverse: false, turn: false } });
+      onChange({ ...rest, along: { line: lines[0].id, reverse: false, turn: false } });
     }
   };
   /** A target with an on/off box; the last thing a move changes can't be turned off. */

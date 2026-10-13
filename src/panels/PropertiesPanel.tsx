@@ -6,6 +6,7 @@ import { defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultRoute, endCenter, newFlow, withEnd } from '../model/links';
 import { levelText, parseLevel, smoothLevel, toSmooth, toSteps } from '../model/meter';
 import { settledLength } from '../engine/resolveItem';
+import { ridersOf } from '../engine/move';
 import { LOOP_TYPES, newLoop } from '../engine/loop';
 import { GLOW_FADE, MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine/glow';
 import { drawContext, linkPath } from '../render/describe';
@@ -321,7 +322,8 @@ function ArrowSection({ item, update }: { item: Item; update: (patch: Partial<It
   const link = item.link!;
   const project = useEditor((s) => s.project);
   const path = useMemo(() => linkPath(item, drawContext(project, () => undefined)), [item, project]);
-  const targets = project.items.filter((other) => other.id !== item.id && !other.link);
+  const riders = ridersOf(project.items, item.id);
+  const targets = project.items.filter((other) => other.id !== item.id && !other.link && !riders.has(other.id));
   const itemOptions = [{ value: '', label: 'Free point' }, ...targets.map((other) => ({ value: other.id, label: other.name }))];
   const setLink = (patch: Partial<Link>) => update({ link: { ...link, ...patch } });
 

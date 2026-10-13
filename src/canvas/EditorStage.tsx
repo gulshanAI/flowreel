@@ -18,7 +18,7 @@ import { round2 } from '../model/math';
 import { sourceFromName } from '../model/sound';
 import { NodeView } from './NodeView';
 import { dragEdit, motionPath, transformEdit } from './moveEdit';
-import { editTarget } from '../engine/move';
+import { editTarget, ridersOf } from '../engine/move';
 import { acceptBox } from './boundBox';
 import { FIT_VIEW, isFit, pinchView, viewTransform, type Pinch, type View } from './viewMath';
 import { Icon } from '../ui/Icon';
@@ -55,8 +55,9 @@ function relink(link: Link, which: 'from' | 'to', end: LinkEnd): Link {
   return { ...next, route };
 }
 
-function anchorsFor(item: Item): string[] {
-  if (item.type === 'text' || item.type === 'icon') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+/** `scaling`: the gesture edits a move, whose scale is uniform about the centre, so only corners make sense. */
+function anchorsFor(item: Item, scaling: boolean): string[] {
+  if (scaling || item.type === 'text' || item.type === 'icon') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
   return ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 }
 
@@ -107,6 +108,8 @@ export function EditorStage() {
   const groupRefs = useRef(new Map<string, Konva.Group>());
   const transformerRef = useRef<Konva.Transformer>(null);
   const selected = project.items.find((item) => item.id === selectedId) ?? null;
+  /** The transform handles edit a move (not the item itself): corners only, uniform about the centre. */
+  const editingMove = !!selected && !selected.link && editTarget(selected, time).kind !== 'item';
 
   // Gesture handlers run outside React's render; they read the latest values from here.
   const live = useRef({ project, time, scale, originX, originY, sizes, view, size, ctx });
@@ -130,17 +133,17 @@ export function EditorStage() {
   };
 
   /** The topmost visible item (not a line) under a canvas point, with a small margin around it. */
-  const itemAt = (point: Point, exclude?: string): Item | undefined => {
+  const itemAt = (point: Point, exclude?: string | ReadonlySet<string>): Item | undefined => {
     const { project: p, time: t, scale: s, sizes: z } = live.current;
     for (let i = p.items.length - 1; i >= 0; i--) {
       const item = p.items[i];
-      if (item.link || item.id === exclude || !resolveItem(item, t).visible) continue;
+      if (item.link || (typeof exclude === 'string' ? item.id === exclude : exclude?.has(item.id)) || !resolveItem(item, t).visible) continue;
       if (contains(inflate(boxAt(item), (z.dotOffset + z.dot + 4) / s), point)) return item;
     }
     return undefined;
   };
 
-  const targetAt = (point: Point, exclude?: string): Target | undefined => {
+  const targetAt = (point: Point, exclude?: string | ReadonlySet<string>): Target | undefined => {
     const item = itemAt(point, exclude);
     if (!item) return undefined;
     const bounds = boxAt(item);
@@ -175,12 +178,15 @@ export function EditorStage() {
     setHoverId(null);
     const startX = event.clientX;
     const startY = event.clientY;
-    let exclude: string | undefined;
+    let exclude: string | ReadonlySet<string> | undefined;
     if (start.kind === 'connect') exclude = start.from.item;
     else {
       const link = live.current.project.items.find((item) => item.id === start.linkId)?.link;
       const other = link && (start.end === 'from' ? link.to : link.from);
-      exclude = other && 'item' in other ? other.item : undefined;
+      // The other end's item, and the items that travel along this line (a line can't attach to its own riders).
+      const skip = ridersOf(live.current.project.items, start.linkId);
+      if (other && 'item' in other) skip.add(other.item);
+      exclude = skip;
     }
     let current = start;
     setGesture(current);
@@ -453,9 +459,9 @@ export function EditorStage() {
                           // react-konva only re-applies props that changed; scale props didn't, so reset by hand.
                           node.scaleX(resolved.scale);
                           node.scaleY(resolved.scale);
-                          if (edit.refused) {
+                          if (edit.refused || !Object.keys(edit.patch).length) {
                             node.setAttrs({ x: group.x, y: group.y, rotation: group.rotation });
-                            showNote(edit.refused);
+                            if (edit.refused) showNote(edit.refused);
                             return;
                           }
                           updateItem(item.id, edit.patch);
@@ -565,8 +571,9 @@ export function EditorStage() {
             </Group>
             <Transformer
               ref={transformerRef}
-              enabledAnchors={selected ? anchorsFor(selected) : []}
-              keepRatio={selected?.type === 'text' || selected?.type === 'icon' || (!!selected && !selected.link && editTarget(selected, time).kind !== 'item')}
+              enabledAnchors={selected ? anchorsFor(selected, editingMove) : []}
+              keepRatio={selected?.type === 'text' || selected?.type === 'icon' || editingMove}
+              centeredScaling={editingMove}
               flipEnabled={false}
               rotateAnchorOffset={sizes.rotate}
               anchorSize={sizes.anchor}

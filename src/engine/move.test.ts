@@ -12,6 +12,7 @@ import {
   offsetMoves,
   poseAt,
   posedItem,
+  ridersOf,
   shiftMoves,
   slotAt,
   type MoveLookup,
@@ -189,5 +190,16 @@ describe('normalizeMoves, shiftMoves, offsetMoves', () => {
   it('shifts times and places', () => {
     expect(shiftMoves([move(1, 2)], 0.5)).toEqual([move(1.5, 2.5)]);
     expect(offsetMoves([move(1, 2, { to: [10, 20] }), move(3, 4, { scale: 2 })], 24, 24)).toEqual([move(1, 2, { to: [34, 44] }), move(3, 4, { scale: 2 })]);
+  });
+});
+
+describe('ridersOf', () => {
+  it('lists the items that travel along the line', () => {
+    const along = (line: string): Move => ({ start: 1, end: 2, easing: 'linear', along: { line, reverse: false, turn: false } });
+    const a = make({ id: 'a', moves: [along('l')] });
+    const b = make({ id: 'b', moves: [along('m')] });
+    const c = make({ id: 'c' });
+    expect([...ridersOf([a, b, c], 'l')]).toEqual(['a']);
+    expect(ridersOf([a, b, c], 'x').size).toBe(0);
   });
 });

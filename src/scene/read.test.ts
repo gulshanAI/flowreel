@@ -414,6 +414,11 @@ describe('moves', () => {
   const read = (moves: unknown, kind: Record<string, unknown> = { box: 'a' }) => readScene({ items: [{ ...kind, moves }] });
   const messages = (moves: unknown, kind?: Record<string, unknown>) => read(moves, kind).problems.map((p) => `${p.path.join('.')}: ${p.message}`);
 
+  it('rejects a move shorter than the least a move lasts', () => {
+    expect(messages([{ time: '1 - 1.05', to: [1, 2] }])).toEqual(['items.0.moves.0.time: a move lasts at least 0.1s']);
+    expect(messages([{ time: '1 - 1.1', to: [1, 2] }])).toEqual([]);
+  });
+
   it('reads every key', () => {
     const { scene, problems } = read([
       { time: '1 - 2', to: [10, 20], ease: 'spring', scale: 1.5, rotate: 30, opacity: 0.5, fill: '#fff', border: 'none', color: '#000000' },

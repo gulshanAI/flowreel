@@ -74,6 +74,14 @@ describe('transformEdit', () => {
     expect(edit).toEqual({ patch: { moves: [move(1, 2, { scale: 3, rotation: 20 })] }, jumpTo: 2 });
   });
 
+  it('leaves where the move goes alone when resizing in the middle of it', () => {
+    const item = make({ moves: [move(1, 2, { to: [800, 500] })] });
+    const r = look(item, 1.5);
+    const [x, y] = node(item, r);
+    const edit = transformEdit(item, r, 1.5, { x: x + 50, y: y + 25, scaleX: 2, scaleY: 2, rotation: r.rotation }, name);
+    expect(edit.patch.moves).toEqual([move(1, 2, { to: [800, 500], scale: 2 })]);
+  });
+
   it('refuses to rotate an item that turns along its line', () => {
     const item = make({ moves: [move(1, 3, { along: { line: 'l', reverse: false, turn: true } })] });
     const r = look(item, 2);

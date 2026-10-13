@@ -1,5 +1,5 @@
 import type { Easing, FontWeight, LinkEnd } from '../model/types';
-import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, MAX_MOVES, MOVE_SCALE } from '../model/defaults';
+import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, MAX_MOVES, MIN_MOVE_LENGTH, MOVE_SCALE } from '../model/defaults';
 import { moveColorKeys } from '../engine/move';
 import { ID_PATTERN } from '../model/ids';
 import type { Point } from '../model/lineGeometry';
@@ -720,6 +720,7 @@ function readMove(r: Reader, value: unknown, path: Path, kind: Kind): SceneMove 
   if (value.time === undefined) return r.fail(path, 'a move needs a time, like "time: 2 - 3"');
   const time = r.time(value.time, at('time'));
   if (!time) return undefined;
+  if (time.end !== undefined && time.end - time.start < MIN_MOVE_LENGTH - 1e-9) return r.fail(at('time'), `a move lasts at least ${MIN_MOVE_LENGTH}s`);
   if (!MOVE_CHANGE_KEYS.some((key) => value[key] !== undefined)) return r.fail(path, `a move needs at least one of: ${MOVE_CHANGE_KEYS.join(', ')}`);
   const move: SceneMove = { time };
   if (value.to !== undefined && value.along !== undefined) r.fail(at('along'), 'use either "to" or "along", not both');

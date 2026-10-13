@@ -102,6 +102,13 @@ describe('describeItem icons', () => {
   it('rounds the render size up to 32 px buckets', () => {
     expect(iconRenderSize({ width: 100, height: 60 })).toBe(128);
   });
+
+  it('renders big enough for the largest move scale, never below 1x, capped at 2048', () => {
+    const move = (scale: number) => ({ start: 1, end: 2, easing: 'linear' as const, scale });
+    expect(iconRenderSize({ width: 100, height: 60, moves: [move(2)] })).toBe(224);
+    expect(iconRenderSize({ width: 100, height: 60, moves: [move(0.5)] })).toBe(128);
+    expect(iconRenderSize({ width: 1500, height: 60, moves: [move(3)] })).toBe(2048);
+  });
 });
 
 describe('describeItem lines and arrows', () => {
@@ -333,6 +340,33 @@ describe('frameAt and the loop timing in drawContext', () => {
     expect(frameAt(server, arrivals[0] + 0.25, ctx).scale).toBeCloseTo(1.1);
     expect(ctx.startOf('user')).toBe(0);
     expect(ctx.startOf('nope')).toBeUndefined();
+  });
+
+  it('still shows flow dots and arrivals when the line\'s ends overlapped as its dots started', () => {
+    const project = defaultProject();
+    const a = make('rect', { id: 'a', x: 0, y: 0, width: 100, height: 50, start: 0, end: 30 });
+    const b = make('rect', {
+      id: 'b',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+      start: 0,
+      end: 30,
+      loop: { ...newLoop('pulse'), on: 'arrivals' },
+      moves: [{ start: 1, end: 2, easing: 'linear', to: [600, 25] }],
+    });
+    const req = make('arrow', {
+      id: 'req',
+      start: 0,
+      end: 30,
+      animIn: instant,
+      link: { from: { item: 'a' }, to: { item: 'b' }, route: 'straight', dash: false, heads: 'end', flow: { dots: 3, speed: 100, color: '#f5a524' } },
+    });
+    project.items = [a, b, req];
+    const c = drawContext(project, () => undefined);
+    expect(describeItem(req, { ...REST, age: 5 }, c).children.some((n) => n.kind === 'Ellipse')).toBe(true);
+    expect(c.arrivals('b').length).toBeGreaterThan(0);
   });
 
   it('works out arrivals quickly for busy scenes', () => {

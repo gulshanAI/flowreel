@@ -41,7 +41,7 @@ export function dragEdit(item: Item, r: Resolved, t: number, nodeX: number, node
   return withMove(item, target, { to: movedCenter(item, r, nodeX, nodeY) });
 }
 
-/** A resize or rotation at playhead `t`: on a move it sets scale, rotation and (unless it travels a line) where it goes. */
+/** A resize or rotation at playhead `t`: on a move it sets scale and rotation (only a drag sets where it goes). */
 export function transformEdit(item: Item, r: Resolved, t: number, node: NodeTransform, lineName: (id: string) => string): CanvasEdit {
   const target = editTarget(item, t);
   if (target.kind === 'item') return { patch: transformPatch(item, r, node) };
@@ -55,10 +55,6 @@ export function transformEdit(item: Item, r: Resolved, t: number, node: NodeTran
   if (Math.abs(rotation - pose.rotation) > 0.01) {
     if (along?.turn) return { patch: {}, refused: `This move turns along ${lineName(along.line)}. Change it in Moves.` };
     change.rotation = rotation;
-  }
-  if (!along) {
-    const to = movedCenter(item, r, node.x, node.y);
-    if (Math.hypot(to[0] - pose.center[0], to[1] - pose.center[1]) > 0.5) change.to = to;
   }
   return Object.keys(change).length ? withMove(item, target, change) : { patch: {} };
 }

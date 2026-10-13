@@ -133,7 +133,12 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
     flowLength: (line) => {
       let length = flowLengths.get(line.id);
       if (length === undefined) {
-        length = pathLength(linkPath(line, ctx, line.start + phaseDurations(line).inDur));
+        // The path's length when the dots start; if the ends overlapped then (under 1 px), the first length of 1 px or more
+        // sampled every 0.1 s up to the line's end, or 0 if there never is one.
+        const begin = line.start + phaseDurations(line).inDur;
+        length = pathLength(linkPath(line, ctx, begin));
+        for (let i = 1; length < 1 && begin + i * 0.1 <= line.end + 1e-9; i++) length = pathLength(linkPath(line, ctx, begin + i * 0.1));
+        if (length < 1) length = 0;
         flowLengths.set(line.id, length);
       }
       return length;
@@ -236,8 +241,10 @@ const LABEL_PAD_X = 10;
 const LABEL_PAD_Y = 4;
 
 /** Icons are rasterized in 32 px steps so resizing doesn't re-render them on every pixel. */
-export function iconRenderSize(item: Pick<Item, 'width' | 'height'>): number {
-  return Math.min(2048, Math.ceil(Math.max(item.width, item.height, 1) / 32) * 32);
+export function iconRenderSize(item: Pick<Item, 'width' | 'height' | 'moves'>): number {
+  // A move can draw the icon larger than it is: raster for the biggest scale so it stays crisp.
+  const scale = Math.max(1, ...(item.moves ?? []).map((m) => m.scale ?? 1));
+  return Math.min(2048, Math.ceil((Math.max(item.width, item.height, 1) * scale) / 32) * 32);
 }
 
 /** The whole path of a line or arrow (at time `t`, with attached items where their moves put them); empty when an attached item is missing or the ends overlap. */

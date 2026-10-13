@@ -15,6 +15,13 @@ export function moveColorKeys(type: ItemType): MoveColorKey[] {
   return [];
 }
 
+/** The ids of items that have a move along line `lineId`: they can't be attached to that line. */
+export function ridersOf(items: Item[], lineId: string): Set<string> {
+  const riders = new Set<string>();
+  for (const item of items) if (item.moves?.some((m) => m.along?.line === lineId)) riders.add(item.id);
+  return riders;
+}
+
 /** What moves change, as absolute values at one moment. */
 export interface Pose {
   center: Point;
