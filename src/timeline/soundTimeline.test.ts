@@ -3,6 +3,7 @@ import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newClip } from '../model/sound';
 import { newLoop } from '../engine/loop';
+import { effectiveProject, newStep } from '../engine/steps';
 import { dragClip, shownLength, soundMarks, voiceEnd } from './soundTimeline';
 
 const effect = (patch = {}) => ({ ...newClip('sound1', 'effect', { builtin: 'whoosh' }, 2), ...patch });
@@ -62,5 +63,13 @@ describe('sound marks on item bars', () => {
       sounds: { in: { source: { builtin: 'whoosh' }, volume: 1 }, out: { source: { builtin: 'ding' }, volume: 1 }, loop: { source: { builtin: 'ding' }, volume: 1 } },
     };
     expect(soundMarks(item, { startOf: () => undefined, arrivals: () => [] })).toEqual([1, 1.5, 2.7, 3.9, 4.5]);
+  });
+
+  it('of an item the steps time start at its step time', () => {
+    const item = { ...createItem('rect', { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [] }), id: 'a', start: 0, end: 10, sounds: { in: { source: { builtin: 'whoosh' }, volume: 1 } } };
+    const p = { ...defaultProject(), duration: 10, items: [item], steps: [{ ...newStep('s1'), add: [] }, { ...newStep('s2'), add: ['a'] }] };
+    const shown = effectiveProject(p).items[0];
+    expect(soundMarks(shown, { startOf: () => undefined, arrivals: () => [] })[0]).toBe(3);
+    expect(soundMarks(item, { startOf: () => undefined, arrivals: () => [] })[0]).toBe(0);
   });
 });

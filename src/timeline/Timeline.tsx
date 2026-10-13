@@ -43,9 +43,9 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
 
   const marksOf = useMemo(() => {
     const timing = drawContext(project, () => undefined);
-    const marks = new Map(project.items.filter((item) => item.sounds).map((item) => [item.id, soundMarks(item, timing)]));
+    const marks = new Map([...shownById.values()].filter((item) => item.sounds).map((item) => [item.id, soundMarks(item, timing)]));
     return (id: string) => marks.get(id) ?? NO_MARKS;
-  }, [project]);
+  }, [project, shownById]);
 
   const duration = project.duration;
   const timeAt = useCallback(
