@@ -1,4 +1,4 @@
-import type { AnimType, Easing, FontWeight, GlowWindow, Heads, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
+import type { AnimType, CaptionStyle, Easing, FontWeight, GlowWindow, Heads, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -162,10 +162,11 @@ export const SOUND_KEY_MOMENT: Record<ItemSoundKey, ItemSoundMoment> = { sound: 
 
 export interface SceneDoc {
   name?: string;
-  canvas: { width: number; height: number; background?: string; pattern?: ScenePattern | null; length?: number };
+  canvas: { width: number; height: number; background?: string; pattern?: ScenePattern | null; length?: number; captions?: Partial<CaptionStyle> };
   defaults: { in?: SceneAnim; out?: SceneAnim };
   sounds: SceneClip[];
   items: SceneItem[];
+  steps: SceneStep[];
 }
 
 /** Where a problem is: keys and list indexes from the top of the scene. */
@@ -196,6 +197,25 @@ export interface SceneMove {
   color?: string;
   ease?: Easing;
 }
+
+/** A step change as written: a move's keys, without its time and easing (the step sets those). */
+export type SceneChange = Omit<SceneMove, 'time' | 'ease'>;
+
+/** A step as written: its keys, and what it adds, removes and changes. */
+export interface SceneStep {
+  id?: string;
+  say?: string;
+  hold?: number;
+  time?: number;
+  transition?: number;
+  ease?: Easing;
+  add: string[];
+  remove: string[];
+  move: Record<string, SceneChange>;
+}
+
+export const STEP_KEYS = ['id', 'say', 'hold', 'time', 'transition', 'ease', 'add', 'remove', 'move'] as const;
+export const CAPTION_KEYS = ['at', 'fontSize', 'color', 'pill'] as const;
 
 export const MOVE_KEYS = ['time', 'to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color', 'ease'] as const;
 /** A move changes at least one of these. */

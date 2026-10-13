@@ -1,11 +1,13 @@
 import type { Easing, FontWeight, LinkEnd } from '../model/types';
-import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, MAX_MOVES, MIN_MOVE_LENGTH, MOVE_SCALE } from '../model/defaults';
+import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, DEFAULT_STEP_HOLD, MAX_MOVES, MAX_STEPS, MIN_MOVE_LENGTH, MIN_STEP_HOLD, MOVE_SCALE } from '../model/defaults';
 import { moveColorKeys } from '../engine/move';
 import { ID_PATTERN } from '../model/ids';
 import type { Point } from '../model/lineGeometry';
 import { iconName, suggestIcons } from '../icons/lucide';
 import {
   ALL_ITEM_KEYS,
+  CAPTION_KEYS,
+  STEP_KEYS,
   ANIM_TYPES,
   CANVAS_PRESETS,
   DEFAULT_GAP,
@@ -37,10 +39,12 @@ import {
   type SceneClip,
   type SceneDoc,
   type SceneItem,
+  type SceneChange,
   type SceneMove,
+  type SceneStep,
   type ScenePattern,
 } from './format';
-import type { GlowWindow, Loop, LoopType, SoundSource } from '../model/types';
+import type { CaptionStyle, GlowWindow, Loop, LoopType, SoundSource } from '../model/types';
 import { FADE_MAX, FILE_NAME, isFileName, MIN_CLIP_LENGTH, VOLUME_MAX } from '../model/sound';
 import { BUILTIN_NAMES, builtinSound } from '../audio/builtins';
 import { didYouMean } from './suggest';
@@ -67,9 +71,9 @@ const isObj = (value: unknown): value is Obj => !!value && typeof value === 'obj
 const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringify(value));
 
-const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'sounds', 'items'];
+const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'sounds', 'items', 'steps'];
 const PERCENT = /^\s*(\d*\.?\d+)\s*%\s*$/;
-const CANVAS_KEYS = ['size', 'background', 'pattern', 'length'];
+const CANVAS_KEYS = ['size', 'background', 'pattern', 'length', 'captions'];
 const ID = '[A-Za-z_][A-Za-z0-9_-]*';
 const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
 const DURATION = /^(\d*\.?\d+)(s|ms)?$/;
@@ -340,7 +344,7 @@ class Reader {
 /** Checks a scene read from YAML/JSON. Every problem carries the path of the value it is about. */
 export function readScene(value: unknown): { scene: SceneDoc; problems: Problem[] } {
   const r = new Reader();
-  const scene: SceneDoc = { canvas: { width: 1080, height: 1920 }, defaults: {}, sounds: [], items: [] };
+  const scene: SceneDoc = { canvas: { width: 1080, height: 1920 }, defaults: {}, sounds: [], items: [], steps: [] };
   if (!isObj(value)) {
     r.fail(
       [],
@@ -372,6 +376,7 @@ export function readScene(value: unknown): { scene: SceneDoc; problems: Problem[
       });
     }
   }
+  if (value.steps !== undefined && value.steps !== null) readSteps(r, value.steps, scene, value.items);
   return { scene, problems: r.problems };
 }
 
@@ -388,6 +393,23 @@ function readCanvas(r: Reader, value: unknown, scene: SceneDoc): void {
   if (value.background !== undefined) scene.canvas.background = r.color(value.background, ['canvas', 'background']);
   if (value.pattern !== undefined) scene.canvas.pattern = readPattern(r, value.pattern, ['canvas', 'pattern']);
   if (value.length !== undefined) scene.canvas.length = r.number(value.length, ['canvas', 'length'], DURATION_MIN, DURATION_MAX);
+  if (value.captions !== undefined) readCaptions(r, value.captions, scene);
+}
+
+function readCaptions(r: Reader, value: unknown, scene: SceneDoc): void {
+  const path: Path = ['canvas', 'captions'];
+  if (!isObj(value)) {
+    r.fail(path, 'captions must be a mapping, like "fontSize: 40"');
+    return;
+  }
+  r.keys(value, CAPTION_KEYS, path, 'captions');
+  const at = (key: string): Path => [...path, key];
+  const captions: Partial<CaptionStyle> = {};
+  if (value.at !== undefined) captions.at = r.point(value.at, at('at'));
+  if (value.fontSize !== undefined) captions.fontSize = r.number(value.fontSize, at('fontSize'), 8, 400);
+  if (value.color !== undefined) captions.color = r.color(value.color, at('color'));
+  if (value.pill !== undefined) captions.pill = r.bool(value.pill, at('pill'));
+  scene.canvas.captions = captions;
 }
 
 /** `dots`, `none`, or a mapping with a type and the settings that type and its motion use. */
@@ -723,31 +745,37 @@ function readMove(r: Reader, value: unknown, path: Path, kind: Kind): SceneMove 
   if (time.end !== undefined && time.end - time.start < MIN_MOVE_LENGTH - 1e-9) return r.fail(at('time'), `a move lasts at least ${MIN_MOVE_LENGTH}s`);
   if (!MOVE_CHANGE_KEYS.some((key) => value[key] !== undefined)) return r.fail(path, `a move needs at least one of: ${MOVE_CHANGE_KEYS.join(', ')}`);
   const move: SceneMove = { time };
+  readChange(r, value, path, kind, move);
+  if (value.ease !== undefined) move.ease = r.oneOf(value.ease, EASING_NAMES, at('ease'), 'easing');
+  return move;
+}
+
+/** The change keys a move and a step change share (to, along, turn, rotate, scale, opacity, colours). */
+function readChange(r: Reader, value: Obj, path: Path, kind: Kind | undefined, into: SceneChange): void {
+  const at = (key: string): Path => [...path, key];
   if (value.to !== undefined && value.along !== undefined) r.fail(at('along'), 'use either "to" or "along", not both');
-  else if (value.to !== undefined) move.to = r.point(value.to, at('to'));
+  else if (value.to !== undefined) into.to = r.point(value.to, at('to'));
   else if (value.along !== undefined) {
     const match = typeof value.along === 'string' ? MOVE_ALONG.exec(value.along) : null;
-    if (match) move.along = { line: match[1], reverse: match[2] === 'back' };
+    if (match) into.along = { line: match[1], reverse: match[2] === 'back' };
     else r.fail(at('along'), `along is a line or arrow id, optionally followed by back (like "req1 back"), got ${show(value.along)}`);
   }
   if (value.turn !== undefined) {
     if (value.along === undefined) r.fail(at('turn'), 'turn only works with along');
-    else move.turn = r.bool(value.turn, at('turn'));
+    else into.turn = r.bool(value.turn, at('turn'));
   }
   if (value.rotate !== undefined) {
     if (value.turn === true) r.fail(at('rotate'), "rotate doesn't work with turn: true (turning follows the path)");
-    else move.rotate = r.number(value.rotate, at('rotate'));
+    else into.rotate = r.number(value.rotate, at('rotate'));
   }
-  if (value.scale !== undefined) move.scale = r.number(value.scale, at('scale'), MOVE_SCALE[0], MOVE_SCALE[1]);
-  if (value.opacity !== undefined) move.opacity = r.number(value.opacity, at('opacity'), 0, 1);
-  const colors = moveColorKeys(KIND_TYPE[kind]);
+  if (value.scale !== undefined) into.scale = r.number(value.scale, at('scale'), MOVE_SCALE[0], MOVE_SCALE[1]);
+  if (value.opacity !== undefined) into.opacity = r.number(value.opacity, at('opacity'), 0, 1);
+  const colors = kind ? moveColorKeys(KIND_TYPE[kind]) : (['fill', 'border', 'color'] as const);
   for (const key of ['fill', 'border', 'color'] as const) {
     if (value[key] === undefined) continue;
     if (!colors.includes(key)) r.fail(at(key), `${key} doesn't apply to ${kind} moves`);
-    else move[key] = r.color(value[key], at(key));
+    else into[key] = r.color(value[key], at(key));
   }
-  if (value.ease !== undefined) move.ease = r.oneOf(value.ease, EASING_NAMES, at('ease'), 'easing');
-  return move;
 }
 
 /** One move read on its own, without reporting problems: undefined when it has any. */
@@ -785,4 +813,131 @@ function readMoves(r: Reader, raw: Obj, at: (key: string) => Path, item: SceneIt
     }
   }
   item.moves = ok.map((x) => x.move);
+}
+
+const SECONDS_MIN = (min: number) => `must be at least ${min}s`;
+
+/** One id or a list of ids. Errors for a bad id point at it; the caller reports the rest at the key. */
+function idList(r: Reader, value: unknown, path: Path): string[] {
+  const list = Array.isArray(value) ? value : [value];
+  return list.flatMap((id, i) => {
+    const ref = r.ref(id, Array.isArray(value) ? [...path, i] : path);
+    return ref === undefined ? [] : [ref];
+  });
+}
+
+const STEP_CHANGE_KEYS = ['to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
+
+/** A step change: a place `[x, y]`, or a mapping of move keys without time and ease. */
+function readStepChange(r: Reader, value: unknown, path: Path, kind?: Kind): SceneChange | undefined {
+  if (Array.isArray(value)) {
+    const to = r.point(value, path);
+    return to && { to };
+  }
+  if (!isObj(value)) return r.fail(path, `expected a place like [300, 1200] or a mapping of move keys, got ${show(value)}`);
+  for (const key of ['time', 'ease']) {
+    if (value[key] !== undefined) r.fail([...path, key], `"${key}" doesn't apply to a step change (the step times it)`);
+  }
+  const { time: _time, ease: _ease, ...rest } = value;
+  r.keys(rest, STEP_CHANGE_KEYS, path, 'a step change');
+  if (!MOVE_CHANGE_KEYS.some((key) => value[key] !== undefined)) return r.fail(path, `a change needs at least one of: ${MOVE_CHANGE_KEYS.join(', ')}`);
+  const change: SceneChange = {};
+  readChange(r, value, path, kind, change);
+  return change;
+}
+
+function readSteps(r: Reader, value: unknown, scene: SceneDoc, rawItems: unknown): void {
+  if (!Array.isArray(value)) {
+    r.fail(['steps'], 'steps must be a list (each step starts with "- ")');
+    return;
+  }
+  if (value.length > MAX_STEPS) {
+    r.fail(['steps'], `a scene takes up to ${MAX_STEPS} steps, got ${value.length}`);
+    return;
+  }
+  const kindOf = new Map(scene.items.flatMap((item) => (item.id ? [[item.id, item.kind] as const] : [])));
+  const addedAt = new Map<string, number>();
+  const removedAt = new Map<string, number>();
+  const stepIds = new Map<string, number>();
+  let previousStart = -Infinity;
+  let next = 0;
+  const onScreen = (id: string, k: number) => addedAt.has(id) && addedAt.get(id)! <= k && !(removedAt.has(id) && removedAt.get(id)! <= k);
+  const notOnScreen = (id: string, k: number) => `"${id}" isn't on screen at step ${k + 1} (add it in an earlier step)`;
+  value.forEach((raw, k) => {
+    const path: Path = ['steps', k];
+    const at = (key: string): Path => [...path, key];
+    if (!isObj(raw)) {
+      r.fail(path, 'each step must be a mapping, like "- say: One server" with "add: [client, server]"');
+      return;
+    }
+    r.keys(raw, STEP_KEYS, path, 'a step');
+    const step: SceneStep = { add: [], remove: [], move: {} };
+    if (raw.id !== undefined) {
+      step.id = r.ref(raw.id, at('id'));
+      if (step.id !== undefined) {
+        const first = stepIds.get(step.id);
+        if (first !== undefined) r.fail(at('id'), `id "${step.id}" is already used by step ${first + 1}`);
+        else stepIds.set(step.id, k);
+      }
+    }
+    if (raw.say !== undefined) step.say = r.text(raw.say, at('say'));
+    const seconds = (key: 'hold' | 'transition' | 'time', min: number) => {
+      const s = r.seconds(raw[key], at(key));
+      if (s !== undefined && s < min) return r.fail(at(key), SECONDS_MIN(min));
+      return s;
+    };
+    if (raw.hold !== undefined) step.hold = seconds('hold', MIN_STEP_HOLD);
+    if (raw.transition !== undefined) step.transition = seconds('transition', MIN_MOVE_LENGTH);
+    if (raw.time !== undefined) step.time = seconds('time', 0);
+    if (raw.ease !== undefined) step.ease = r.oneOf(raw.ease, EASING_NAMES, at('ease'), 'easing');
+    const start = step.time ?? next;
+    if (step.time !== undefined && step.time < previousStart) {
+      r.fail(at('time'), `this step can't start before step ${k} (at ${round2(previousStart)}s)`);
+    }
+    previousStart = start;
+    next = start + (step.hold ?? DEFAULT_STEP_HOLD);
+    if (raw.add !== undefined) {
+      for (const id of idList(r, raw.add, at('add'))) {
+        if (addedAt.has(id)) r.fail(at('add'), `"${id}" is already added at step ${addedAt.get(id)! + 1}`);
+        else {
+          addedAt.set(id, k);
+          step.add.push(id);
+        }
+      }
+    }
+    if (raw.move !== undefined) {
+      if (!isObj(raw.move)) r.fail(at('move'), 'move is a mapping from item ids to a place [x, y] or to move keys');
+      else {
+        for (const [id, change] of Object.entries(raw.move)) {
+          const cpath = [...at('move'), id];
+          if (!onScreen(id, k)) {
+            r.fail(cpath, notOnScreen(id, k));
+            continue;
+          }
+          const read = readStepChange(r, change, cpath, kindOf.get(id));
+          if (read) step.move[id] = read;
+        }
+      }
+    }
+    if (raw.remove !== undefined) {
+      for (const id of idList(r, raw.remove, at('remove'))) {
+        if (!onScreen(id, k) || addedAt.get(id) === k) r.fail(at('remove'), notOnScreen(id, k));
+        else {
+          removedAt.set(id, k);
+          step.remove.push(id);
+          if (id in step.move) r.fail([...at('move'), id], `"${id}" leaves at this step, so it can't change`);
+        }
+      }
+    }
+    scene.steps.push(step);
+  });
+  // Items steps add take their timing from them.
+  if (Array.isArray(rawItems)) {
+    rawItems.forEach((raw, i) => {
+      if (!isObj(raw) || typeof raw.id !== 'string' || !addedAt.has(raw.id)) return;
+      for (const key of ['time', 'after', 'with', 'delay', 'duration']) {
+        if (raw[key] !== undefined) r.fail(['items', i, key], `steps time this item (step ${addedAt.get(raw.id)! + 1} adds it); remove ${key}`);
+      }
+    });
+  }
 }

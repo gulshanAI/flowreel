@@ -458,3 +458,53 @@ describe('moves', () => {
     expect(readMoveValue({ time: 2 }, 'icon')).toBeUndefined();
   });
 });
+
+describe('steps', () => {
+  const items = [{ id: 'a', box: 'a' }, { id: 'b', box: 'b' }, { id: 'i', icon: 'mail' }, { id: 'l', arrow: 'a -> b' }];
+  const readSteps = (steps: unknown, extra: Record<string, unknown> = {}) => readScene({ items, steps, ...extra });
+  const stepMessages = (steps: unknown, extra?: Record<string, unknown>) => readSteps(steps, extra).problems.map((p) => `${p.path.join('.')}: ${p.message}`);
+
+  it('reads every key', () => {
+    const { scene, problems } = readSteps([
+      { id: 'one', say: 'One server', add: 'a', hold: 4, transition: 1, ease: 'spring', time: 0.5 },
+      { add: ['b', 'i'], move: { a: [300, 1200], b: { scale: 1.1, fill: '#fff' } }, remove: [] },
+      { remove: 'b', move: { i: { along: 'l back', turn: true } } },
+    ]);
+    expect(problems).toEqual([]);
+    expect(scene.steps).toEqual([
+      { id: 'one', say: 'One server', add: ['a'], remove: [], move: {}, hold: 4, transition: 1, ease: 'spring', time: 0.5 },
+      { add: ['b', 'i'], remove: [], move: { a: { to: [300, 1200] }, b: { scale: 1.1, fill: '#ffffff' } } },
+      { add: [], remove: ['b'], move: { i: { along: { line: 'l', reverse: true }, turn: true } } },
+    ]);
+  });
+
+  it('reads canvas captions', () => {
+    const { scene, problems } = readScene({ canvas: { captions: { at: [540, 1700], fontSize: 44, color: '#fff', pill: true } } });
+    expect(problems).toEqual([]);
+    expect(scene.canvas.captions).toEqual({ at: [540, 1700], fontSize: 44, color: '#ffffff', pill: true });
+  });
+
+  it('explains each mistake at the value', () => {
+    expect(stepMessages('go')).toEqual(['steps: steps must be a list (each step starts with "- ")']);
+    expect(stepMessages([{ add: ['a'] }, { add: 'a' }])).toEqual(['steps.1.add: "a" is already added at step 1']);
+    expect(stepMessages([{ remove: 'a' }])).toEqual(['steps.0.remove: "a" isn\'t on screen at step 1 (add it in an earlier step)']);
+    expect(stepMessages([{ add: 'a', remove: 'a' }])).toEqual(['steps.0.remove: "a" isn\'t on screen at step 1 (add it in an earlier step)']);
+    expect(stepMessages([{ add: 'a' }, { remove: 'a' }, { remove: 'a' }])).toEqual(['steps.2.remove: "a" isn\'t on screen at step 3 (add it in an earlier step)']);
+    expect(stepMessages([{ move: { a: [1, 2] } }])).toEqual(['steps.0.move.a: "a" isn\'t on screen at step 1 (add it in an earlier step)']);
+    expect(stepMessages([{ add: 'i' }, { move: { i: { fill: '#fff' } } }])).toEqual(["steps.1.move.i.fill: fill doesn't apply to icon moves"]);
+    expect(stepMessages([{ add: 'a' }, { move: { a: { time: 2, scale: 2 } } }])).toEqual(['steps.1.move.a.time: "time" doesn\'t apply to a step change (the step times it)']);
+    expect(stepMessages([{ hold: 0.1 }])).toEqual(['steps.0.hold: must be at least 0.2s']);
+    expect(stepMessages([{ time: 5 }, { time: 2 }])).toEqual(["steps.1.time: this step can't start before step 1 (at 5s)"]);
+    expect(stepMessages([{ id: 'x' }, { id: 'x' }])).toEqual(['steps.1.id: id "x" is already used by step 1']);
+    expect(stepMessages([{ wait: 2 }])[0]).toMatch(/^steps\.0\.wait: unknown key "wait"/);
+  });
+
+  it('refuses a change on an item that leaves in the same step', () => {
+    expect(stepMessages([{ add: 'a' }, { move: { a: [1, 2] }, remove: 'a' }])).toEqual(['steps.1.move.a: "a" leaves at this step, so it can\'t change']);
+  });
+
+  it('refuses timing on items steps add', () => {
+    const { problems } = readScene({ items: [{ id: 'a', box: 'a', time: '1 - 3' }], steps: [{ add: 'a' }] });
+    expect(problems.map((p) => `${p.path.join('.')}: ${p.message}`)).toEqual(['items.0.time: steps time this item (step 1 adds it); remove time']);
+  });
+});
