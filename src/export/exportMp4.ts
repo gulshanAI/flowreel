@@ -10,6 +10,7 @@ import { getIconImage, loadIconImage } from '../icons/iconImages';
 import { drawSceneOnLayer } from './drawScene';
 import { frameCount } from './frameSchedule';
 import { NoAacError, UnsupportedExportError, exportProblem } from './support';
+import { effectiveProject } from '../engine/steps';
 
 const AAC = { numberOfChannels: 2, sampleRate: 48000 };
 
@@ -38,7 +39,7 @@ export interface ExportOptions {
 
 /** Every icon raster the export draws: each icon in its own colour and in each colour its moves change to. */
 export function iconsToPreload(project: Project): { name: string; color: string; strokeWidth: number; size: number }[] {
-  return project.items
+  return effectiveProject(project).items
     .filter((item) => item.type === 'icon' && item.icon)
     .flatMap((item) =>
       [item.style.stroke, ...(item.moves ?? []).flatMap((m) => (m.color ? [m.color] : []))].map((color) => ({

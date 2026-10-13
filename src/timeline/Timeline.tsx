@@ -16,6 +16,7 @@ import { barShift, dragBlock, type BlockMode } from './moveBlocks';
 import { SoundLabels, SoundTracks } from './SoundRows';
 import { soundMarks } from './soundTimeline';
 import { drawContext } from '../render/describe';
+import { effectiveProject } from '../engine/steps';
 
 const NO_MARKS: number[] = [];
 type BarMode = 'move' | 'start' | 'end';
@@ -34,10 +35,11 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
   const { width } = useElementSize(tracksRef);
   const pps = width > 0 ? width / project.duration : 0;
   const rows = [...project.items].reverse(); // top row = topmost layer
+  const shownById = useMemo(() => new Map(effectiveProject(project).items.map((item) => [item.id, item])), [project]);
   const spanOf = useMemo(() => {
-    const spans = new Map(project.items.map((item) => [item.id, { start: item.start, end: item.end }]));
+    const spans = new Map([...shownById].map(([id, item]) => [id, { start: item.start, end: item.end }]));
     return (id: string) => spans.get(id);
-  }, [project.items]);
+  }, [shownById]);
 
   const marksOf = useMemo(() => {
     const timing = drawContext(project, () => undefined);
@@ -179,7 +181,7 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
           </div>
           {rows.map((item) => (
             <div key={item.id} className={`tl-row${item.id === selectedId ? ' selected' : ''}`} onPointerDown={startRowScrub}>
-              <TrackBar item={item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
+              <TrackBar item={shownById.get(item.id) ?? item} pps={pps} selected={item.id === selectedId} spanOf={spanOf} marks={marksOf(item.id)} onPointerDown={startBarDrag} onMovePointerDown={startMoveDrag} />
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}

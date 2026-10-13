@@ -2,6 +2,7 @@ import Konva from 'konva';
 import type { Project } from '../model/types';
 import { backdropOpacity, describeItem, drawContext, frameAt, type IconLookup, type NodeDesc, type NodeKind } from '../render/describe';
 import { patternShapeConfig } from '../render/pattern';
+import { effectiveProject } from '../engine/steps';
 
 const CONSTRUCTORS = {
   Rect: Konva.Rect,
@@ -20,7 +21,7 @@ export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number
   layer.destroyChildren();
   layer.add(new Konva.Rect({ x: 0, y: 0, width: project.width, height: project.height, fill: project.background }));
   if (project.pattern) layer.add(new Konva.Shape(patternShapeConfig(project, t, backdropOpacity(ctx, t))));
-  for (const item of project.items) {
+  for (const item of effectiveProject(project).items) {
     const resolved = frameAt(item, t, ctx);
     if (!resolved.visible) continue;
     const { group: look, children, behind, isolate } = describeItem(item, resolved, ctx);

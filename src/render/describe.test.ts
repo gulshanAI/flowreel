@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backdropOpacity, describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
 import { newLoop } from '../engine/loop';
+import { newStep } from '../engine/steps';
 import { newGlow, NO_FOCUS } from '../engine/glow';
 import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
@@ -587,5 +588,16 @@ describe('describeItem with a pose', () => {
     expect(children.map((c) => c.kind)).toEqual(['Image', 'Image']);
     expect(children[1].config.opacity).toBeCloseTo(0.25);
     expect(asked.slice(-2)).toEqual(['#ffffff', '#ef4444']);
+  });
+});
+
+describe('steps', () => {
+  it('draw context poses, spans and starts come from the steps', () => {
+    const a = { ...make('rect'), id: 'a', start: 0, end: 20 };
+    const p = { ...defaultProject(), duration: 20, items: [a], steps: [{ ...newStep('s1'), add: ['a'] }, { ...newStep('s2'), move: { a: { to: [900, 900] as [number, number] } } }] };
+    const ctx = drawContext(p, noIcons);
+    expect(ctx.spanOf('s2')).toEqual({ start: 3, end: 20 });
+    expect(ctx.startOf('s2')).toBe(3);
+    expect(ctx.bounds('a', 10)).toMatchObject({ x: 900 - a.width / 2, y: 900 - a.height / 2 });
   });
 });

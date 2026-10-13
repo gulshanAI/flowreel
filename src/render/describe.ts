@@ -12,6 +12,7 @@ import { boundsOf, type Bounds, type Box } from './geometry';
 import { flatten, partialPath, pathBox, pathLength, pointAlong } from './paths';
 import { applyMoves, poseAt, posedItem, type MoveLookup } from '../engine/move';
 import { linksTo } from '../model/links';
+import { effectiveProject, stepSpans } from '../engine/steps';
 import { routePath, type RouteEnd } from './routing';
 
 export type NodeKind = 'Rect' | 'Ellipse' | 'Line' | 'Arrow' | 'Text' | 'Image';
@@ -73,11 +74,12 @@ export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
 }
 
 export function drawContext(project: Project, icon: IconLookup): DrawContext {
-  const byId = new Map(project.items.map((item) => [item.id, item]));
+  const shown = effectiveProject(project);
+  const byId = new Map(shown.items.map((item) => [item.id, item]));
   const bounds = new Map<string, Bounds>();
   const spans = new Map<string, { start: number; end: number }>();
   const timed: { id: string; box: Bounds; start: number; end: number }[] = [];
-  for (const item of project.items) {
+  for (const item of shown.items) {
     spans.set(item.id, { start: item.start, end: item.end });
     if (item.link) continue;
     const box = boundsOf(item);
@@ -85,8 +87,9 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
     // Items that ride lines aren't obstacles: a line would swerve around its own packets.
     if (!item.moves?.some((m) => m.along)) timed.push({ id: item.id, box, start: item.start, end: item.end });
   }
+  for (const s of stepSpans(project.steps ?? [], project.duration)) spans.set(s.id, { start: s.start, end: s.end });
   // Paths at the moments moves finish are asked for again and again (where finished along-moves rest): kept. Others aren't.
-  const moveEnds = new Set(project.items.flatMap((item) => (item.moves ?? []).map((m) => m.end)));
+  const moveEnds = new Set(shown.items.flatMap((item) => (item.moves ?? []).map((m) => m.end)));
   const paths = new Map<string, Point[] | undefined>();
   const flowLengths = new Map<string, number>();
   // Items whose pose is being worked out: asking again means a cycle (A rides a line attached to B, which rides one attached to A).
@@ -108,7 +111,7 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
   };
   const arrivals = new Map<string, number[]>();
   // The spotlight, worked out once per time and only when some glow has one.
-  const focusing = project.items.filter((item) => item.glow?.focus);
+  const focusing = shown.items.filter((item) => item.glow?.focus);
   let focusTime = NaN;
   let focusNow: Focus = NO_FOCUS;
   const ctx: DrawContext = {
@@ -117,7 +120,7 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
     obstacles: timed.map((o) => o.box),
     during: (start, end, t) =>
       timed.filter((o) => o.start < end && start < o.end).map((o) => (t === undefined ? o.box : (boundsAt(o.id, t) ?? o.box))),
-    background: project.background,
+    background: shown.background,
     startOf: (id) => spans.get(id)?.start,
     spanOf: (id) => spans.get(id),
     path: (lineId, t, mover) => {
@@ -156,7 +159,7 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
       let list = arrivals.get(id);
       if (!list) {
         list = [];
-        for (const line of project.items) {
+        for (const line of shown.items) {
           const flow = line.link?.flow;
           const to = line.link?.to;
           if (!flow || !to || !('item' in to) || to.item !== id) continue;

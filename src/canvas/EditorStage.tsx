@@ -19,6 +19,7 @@ import { sourceFromName } from '../model/sound';
 import { NodeView } from './NodeView';
 import { dragEdit, motionPath, transformEdit } from './moveEdit';
 import { editTarget, ridersOf } from '../engine/move';
+import { effectiveProject, isCaption } from '../engine/steps';
 import { acceptBox } from './boundBox';
 import { FIT_VIEW, isFit, pinchView, viewTransform, type Pinch, type View } from './viewMath';
 import { Icon } from '../ui/Icon';
@@ -91,6 +92,7 @@ export function EditorStage() {
     return drawContext({ ...project, items }, getIconImage);
   }, [project, moving]);
   const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage) : ctx), [project, moving, ctx]);
+  const shown = useMemo(() => effectiveProject(project), [project]);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [labelEdit, setLabelEdit] = useState<{ id: string; value: string; x: number; y: number } | null>(null);
@@ -137,7 +139,7 @@ export function EditorStage() {
     const { project: p, time: t, scale: s, sizes: z } = live.current;
     for (let i = p.items.length - 1; i >= 0; i--) {
       const item = p.items[i];
-      if (item.link || (typeof exclude === 'string' ? item.id === exclude : exclude?.has(item.id)) || !resolveItem(item, t).visible) continue;
+      if (item.link || isCaption(item.id) || (typeof exclude === 'string' ? item.id === exclude : exclude?.has(item.id)) || !resolveItem(item, t).visible) continue;
       if (contains(inflate(boxAt(item), (z.dotOffset + z.dot + 4) / s), point)) return item;
     }
     return undefined;
@@ -386,13 +388,31 @@ export function EditorStage() {
               />
               <Group clipX={0} clipY={0} clipWidth={project.width} clipHeight={project.height}>
                 {project.pattern && <Shape {...patternShapeConfig(project, time, backdropOpacity(timingCtx, time))} />}
-                {project.items.map((item) => {
+                {shown.items.map((item) => {
                   // Loop timing (when dots arrive) comes from the saved project, so it holds still while an item is dragged.
                   const resolved = frameAt(item, time, timingCtx);
                   if (!resolved.visible) return null;
                   const { group: look, children, hitBox, hitPath, behind, isolate } = describeItem(item, resolved, ctx);
                   // A see-through item that glows is drawn with its glow as one image, faded once (so the glow can't show through it).
                   const group = isolate ? { ...look, opacity: 1 } : look;
+                  if (isCaption(item.id)) {
+                    return (
+                      <Group key={item.id} opacity={isolate ? look.opacity : 1} isolated={!!isolate} listening={false}>
+                        {behind && behind.length > 0 && (
+                          <Group {...group} listening={false}>
+                            {behind.map((child, index) => (
+                              <NodeView key={index} desc={child} />
+                            ))}
+                          </Group>
+                        )}
+                        <Group {...group} listening={false} draggable={false}>
+                          {children.map((child, index) => (
+                            <NodeView key={index} desc={child} />
+                          ))}
+                        </Group>
+                      </Group>
+                    );
+                  }
                   return (
                     <Group key={item.id} opacity={isolate ? look.opacity : 1} isolated={!!isolate}>
                       {behind && behind.length > 0 && (

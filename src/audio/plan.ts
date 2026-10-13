@@ -3,6 +3,7 @@ import { DUCK_LEVEL, ITEM_SOUND_MOMENTS, sourceKey } from '../model/sound';
 import { phaseDurations, resolveItem } from '../engine/resolveItem';
 import { cycleStarts, type LoopTiming } from '../engine/loop';
 import { drawContext } from '../render/describe';
+import { effectiveProject } from '../engine/steps';
 import { multiplyEnvelopes, type Envelope } from './envelope';
 
 /** One sound to play: what, when, which part of it, and how loud over time. */
@@ -176,6 +177,7 @@ function limitVoices(events: SoundEvent[]): SoundEvent[] {
  * appearing, leaving and each loop cycle). Pure: the editor's preview and the export both play exactly this.
  */
 export function soundPlan(project: Project, sources: PlanSources, timing: LoopTiming = drawContext(project, () => undefined)): SoundPlan {
+  const shown = effectiveProject(project);
   const videoEnd = project.duration;
   const missing = new Map<string, SoundSource>();
   const durationOf = (source: SoundSource, take = 0) => {
@@ -193,7 +195,7 @@ export function soundPlan(project: Project, sources: PlanSources, timing: LoopTi
   const events = placed.flatMap(({ clip, span }) => clipEvents(clip, span, duck));
 
   const itemEvents: SoundEvent[] = [];
-  for (const item of project.items) {
+  for (const item of shown.items) {
     if (!item.sounds) continue;
     const starts: Start[] = [];
     for (const moment of ITEM_SOUND_MOMENTS) {

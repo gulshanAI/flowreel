@@ -4,11 +4,12 @@ import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newClip, sourceName } from '../model/sound';
 import { newLoop } from '../engine/loop';
+import { newStep } from '../engine/steps';
 import { drawContext } from '../render/describe';
 import { envelopeAt } from './envelope';
 import { DECLICK, MAX_VOICES, MIN_GAP, soundPlan, TYPING_BURST, typingTicks, type PlanSources } from './plan';
 
-const LENGTHS: Record<string, number> = { whoosh: 0.6, ding: 1.2, typing: 0.08, long: 2, tiny: 0.1, 'voice.webm': 2, 'song.mp3': 4 };
+const LENGTHS: Record<string, number> = { whoosh: 0.6, ding: 1.2, typing: 0.08, long: 2, pop: 0.3, tiny: 0.1, 'voice.webm': 2, 'song.mp3': 4 };
 const sources = (missing: string[] = []): PlanSources => ({
   durationOf: (source) => (missing.includes(sourceName(source)) ? undefined : LENGTHS[sourceName(source)]),
   takes: (source) => (sourceName(source) === 'typing' ? 4 : 1),
@@ -227,4 +228,10 @@ it('lists events in time order', () => {
   const item = box('a', { sounds: { in: { source: { builtin: 'ding' }, volume: 1 } } });
   const at = times(soundPlan(project({ items: [item], sounds: [clip('sound1', 'effect', 'whoosh', { at: 3 }), clip('sound2', 'effect', 'whoosh', { at: 0.5 })] }), sources()));
   expect(at).toEqual([0.5, 1, 3]);
+});
+
+it('plays an item sound when its step adds it, not at its own start', () => {
+  const item = box('a', { start: 0, sounds: { in: { source: { builtin: 'pop' }, volume: 1 } } });
+  const p = project({ duration: 10, items: [item], steps: [{ ...newStep('s1'), add: [] }, { ...newStep('s2'), add: ['a'] }] });
+  expect(times(soundPlan(p, sources()))).toEqual([3]);
 });
