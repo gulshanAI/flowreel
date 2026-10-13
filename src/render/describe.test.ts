@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backdropOpacity, describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
 import { newLoop } from '../engine/loop';
-import { newStep } from '../engine/steps';
+import { effectiveProject, newStep } from '../engine/steps';
 import { newGlow, NO_FOCUS } from '../engine/glow';
 import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
@@ -614,5 +614,16 @@ describe('steps', () => {
     expect(ctx.spanOf('s2')).toEqual({ start: 3, end: 20 });
     expect(ctx.startOf('s2')).toBe(3);
     expect(ctx.bounds('a', 10)).toMatchObject({ x: 900 - a.width / 2, y: 900 - a.height / 2 });
+  });
+
+  it("a spotlight that follows a step keeps that step's caption bright", () => {
+    const a = { ...make('rect'), id: 'a', start: 0, end: 20, glow: { ...newGlow([{ item: 's2' }]), focus: true } };
+    const b = { ...make('rect'), id: 'b', start: 0, end: 20 };
+    const p = { ...defaultProject(), duration: 20, items: [a, b], steps: [{ ...newStep('s1'), add: ['a'] }, { ...newStep('s2'), say: 'Two' }] };
+    const ctx = drawContext(p, noIcons);
+    const shown = effectiveProject(p).items;
+    const caption = shown.find((item) => item.id === '#s2')!;
+    expect(frameAt(caption, 10, ctx).opacity).toBe(1);
+    expect(frameAt(shown.find((item) => item.id === 'b')!, 10, ctx).opacity).toBeLessThan(1);
   });
 });

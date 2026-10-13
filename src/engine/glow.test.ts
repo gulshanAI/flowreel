@@ -77,7 +77,7 @@ describe('focusAt', () => {
     const items = [box('a', { focus: true, windows: [{ item: 'step' }] }), box('b'), box('c', { focus: true, windows: [{ from: 8, to: 9 }] })];
     const focus = focusAt(items, 6, spanOf);
     expect(focus.amount).toBe(1);
-    expect([...focus.bright]).toEqual(['a', 'step']);
+    expect([...focus.bright]).toEqual(['a', 'step', '#step']);
     expect(focusAt(items, 5.15, spanOf).amount).toBeCloseTo(0.5);
     expect(focusAt(items, 7.5, spanOf)).toBe(NO_FOCUS);
   });

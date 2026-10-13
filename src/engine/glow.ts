@@ -2,6 +2,7 @@ import type { Glow, GlowWindow, Item } from '../model/types';
 import { PALETTE } from '../model/defaults';
 import { clamp, round2 } from '../model/math';
 import type { Resolved } from './resolveItem';
+import { CAPTION_PREFIX } from './steps';
 
 /** Seconds a glow takes to fade in and out (half the window when that is shorter). */
 export const GLOW_FADE = 0.3;
@@ -86,7 +87,7 @@ export function glowAt(item: Item, t: number, spanOf: GlowTiming['spanOf']): num
   return level * (0.75 + 0.25 * Math.cos((2 * Math.PI * (t - from)) / BREATHE_EVERY));
 }
 
-/** The spotlight at `t`: its strongest focus glow, the items glowing with it, and the items their windows follow. */
+/** The spotlight at `t`: its strongest focus glow, the items glowing with it, and the items (or steps, with their captions) their windows follow. */
 export function focusAt(items: readonly Item[], t: number, spanOf: GlowTiming['spanOf']): Focus {
   let amount = 0;
   const bright = new Set<string>();
@@ -97,7 +98,7 @@ export function focusAt(items: readonly Item[], t: number, spanOf: GlowTiming['s
       if (level <= 0) continue;
       amount = Math.max(amount, level);
       bright.add(item.id);
-      if (span.item) bright.add(span.item);
+      if (span.item) bright.add(span.item).add(CAPTION_PREFIX + span.item);
     }
   }
   return amount > 0 ? { amount, bright } : NO_FOCUS;

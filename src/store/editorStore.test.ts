@@ -5,6 +5,8 @@ import { resolveItem, REST } from '../engine/resolveItem';
 import { sceneToProject } from '../scene';
 import { newLoop } from '../engine/loop';
 import { newGlow } from '../engine/glow';
+import { newClip } from '../model/sound';
+import { createItem } from '../model/createItem';
 import { newPattern } from '../model/pattern';
 import { drawContext, linkPath } from '../render/describe';
 import { round2 } from '../model/math';
@@ -672,6 +674,66 @@ describe('steps in the store', () => {
     const s1 = store.getState().addStep();
     store.getState().removeItem(s1);
     expect(steps(store)).toEqual([]);
+  });
+
+  it('items and clips that ran to the end of the video still do after a step lengthens it', () => {
+    const base = defaultProject();
+    const make = (id: string, start: number, end: number) => ({ ...createItem('rect', { center: { x: 300, y: 300 }, time: 0, projectDuration: 6, existing: [] }), id, name: id, start, end });
+    const project = {
+      ...base,
+      duration: 6,
+      items: [make('title', 0, 6), make('early', 0, 4)],
+      sounds: [{ ...newClip('sound1', 'effect', { builtin: 'ding' }, 2), length: 4 }, { ...newClip('sound2', 'effect', { builtin: 'ding' }, 1), length: 2 }],
+    };
+    const store = createEditorStore(project);
+    const s1 = store.getState().addStep();
+    const s2 = store.getState().addStep(s1);
+    store.getState().addStep(s2);
+    const state = store.getState();
+    expect(state.project.duration).toBe(9);
+    expect(state.project.items.map((item) => [item.id, item.start, item.end])).toEqual([
+      ['title', 0, 9],
+      ['early', 0, 4],
+    ]);
+    expect(state.project.sounds!.map((clip) => [clip.id, clip.at, clip.length])).toEqual([
+      ['sound1', 2, 7],
+      ['sound2', 1, 2],
+    ]);
+    const read = sceneToProject(state.sceneText);
+    expect(read.problems).toEqual([]);
+    expect(read.project!.items.map((item) => [item.id, item.end])).toEqual([
+      ['title', 9],
+      ['early', 4],
+    ]);
+    store.temporal.getState().undo();
+    expect(store.getState().project.items[0].end).toBe(6);
+  });
+
+  it("drops a step change a shorter hold pushes onto the item's own move, so the code still reads", () => {
+    const store = fresh();
+    const a = store.getState().addItem('rect');
+    store.getState().updateItem(a, { moves: [{ start: 1.5, end: 2, easing: 'linear', scale: 2 }] });
+    const s1 = store.getState().addStep();
+    store.getState().updateStep(s1, { add: [a] });
+    const s2 = store.getState().addStep(s1);
+    store.getState().updateStep(s2, { move: { [a]: { to: [500, 500] } } });
+    expect(steps(store)[1].move).toEqual({ [a]: { to: [500, 500] } });
+    store.getState().updateStep(s1, { hold: 1.5 });
+    expect(steps(store)[1].move).toEqual({});
+    const read = sceneToProject(store.getState().sceneText);
+    expect(read.problems).toEqual([]);
+    expect(read.project!.steps!.map((s) => s.hold)).toEqual([1.5, 3]);
+  });
+
+  it('a new canvas size moves captions left at the default place to the new default', () => {
+    const store = fresh();
+    store.getState().addStep();
+    store.getState().updateProject({ captions: { at: [540, 1720], fontSize: 50, color: '#ffffff', pill: false } });
+    store.getState().updateProject({ width: 1920, height: 1080 });
+    expect(store.getState().project.captions).toEqual({ at: [960, 880], fontSize: 50, color: '#ffffff', pill: false });
+    store.getState().updateProject({ captions: { at: [960, 300], fontSize: 50, color: '#ffffff', pill: false } });
+    store.getState().updateProject({ width: 1080, height: 1920 });
+    expect(store.getState().project.captions!.at).toEqual([960, 300]);
   });
 
   it('a glow that followed a removed step lets go', () => {

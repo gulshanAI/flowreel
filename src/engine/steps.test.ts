@@ -3,7 +3,7 @@ import { createItem } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import type { Item, Project, Step } from '../model/types';
 import { phaseDurations } from './resolveItem';
-import { CAPTION_PREFIX, effectiveProject, isCaption, newStep, normalizeSteps, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
+import { CAPTION_PREFIX, effectiveProject, isCaption, joinedLines, newStep, normalizeSteps, onScreenAt, stepIndexAt, stepMembership, stepSpans } from './steps';
 
 export const step = (id: string, over: Partial<Step> = {}): Step => ({ ...newStep(id), ...over });
 
@@ -138,6 +138,23 @@ describe('effectiveProject', () => {
     expect(find(p, '#s1').text).toMatchObject({ fontSize: 60, color: '#ff0000', pill: { enabled: true } });
   });
 
+  it('ends a step change when its step ends, so a quick next change glides on from it', () => {
+    const p = project([box('a')], [
+      step('s1', { add: ['a'] }),
+      step('s2', { hold: 0.5, transition: 1, move: { a: { to: [500, 500] } } }),
+      step('s3', { move: { a: { to: [900, 900] } } }),
+    ]);
+    expect(find(p, 'a').moves!.map((m) => [m.start, m.end])).toEqual([
+      [3, 3.5],
+      [3.5, 4.3],
+    ]);
+  });
+
+  it('never makes a step change shorter than the shortest move', () => {
+    const p = project([box('a')], [step('s1', { add: ['a'], hold: 20 }), step('s2', { move: { a: { scale: 2 } } })]);
+    expect(find(p, 'a').moves!.map((m) => [m.start, m.end])).toEqual([[20, 20.1]]);
+  });
+
   it('is memoised per project object', () => {
     const p = project([box('a')], [step('s1', { add: ['a'] })]);
     expect(effectiveProject(p)).toBe(effectiveProject(p));
@@ -174,10 +191,31 @@ describe('normalizeSteps', () => {
     expect(normalizeSteps(p).steps![1].move).toEqual({});
   });
 
+  it("drops a step change that would overlap one of the item's own moves", () => {
+    const own = { start: 1.5, end: 2, easing: 'linear' as const, scale: 2 };
+    const p = project([{ ...box('a'), moves: [own] }, box('b')], [
+      step('s1', { add: ['a', 'b'], hold: 1.5 }),
+      step('s2', { move: { a: { to: [500, 500] }, b: { to: [600, 600] } } }),
+      step('s3', { move: { a: { to: [700, 700] } } }),
+    ]);
+    expect(normalizeSteps(p).steps!.map((s) => s.move)).toEqual([{}, { b: { to: [600, 600] } }, { a: { to: [700, 700] } }]);
+  });
+
   it('removes the steps key when no steps are left, and leaves projects without steps alone', () => {
     const plain = project([], []);
     expect('steps' in normalizeSteps(plain)).toBe(false);
     const none = { ...defaultProject() };
     expect(normalizeSteps(none)).toBe(none);
+  });
+});
+
+describe('joinedLines', () => {
+  it('lists the lines no step mentions that have an end steps control: the ones that join by themselves', () => {
+    const p = project(
+      [box('a'), box('b'), box('c'), arrow('l', 'a', 'b'), arrow('m', 'c', 'c'), arrow('n', 'a', 'c'), arrow('o', 'a', 'b')],
+      [step('s1', { add: ['a', 'b'] }), step('s2', { add: ['o'] })],
+    );
+    expect([...joinedLines(p)]).toEqual(['l', 'n']);
+    expect(joinedLines({ ...p, steps: undefined }).size).toBe(0);
   });
 });

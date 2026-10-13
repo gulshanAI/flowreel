@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { temporal } from 'zundo';
 import type { Item, ItemType, Move, Link, LinkEnd, Point, Project, Side, SoundClip, Step, SoundKind, SoundSource } from '../model/types';
-import { DURATION_MAX, DURATION_MIN, defaultProject } from '../model/defaults';
+import { DURATION_MAX, DURATION_MIN, defaultCaptions, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
 import { clipDefaults, ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip, normalizeItemSound, takenIds } from '../model/sound';
 import { phaseDurations } from '../engine/resolveItem';
@@ -133,6 +133,20 @@ function forgetRemoved(item: Item, removed: ReadonlySet<string>, lookup: MoveLoo
   return next;
 }
 
+/** The project lengthened to `duration`: items and clips that ran to its old end run to the new one. */
+function toNewEnd(project: Project, duration: number): Project {
+  const old = project.duration;
+  const atEnd = (end: number) => Math.abs(end - old) < 0.005;
+  return {
+    ...project,
+    duration,
+    items: project.items.map((item) => (atEnd(item.end) ? { ...item, end: duration } : item)),
+    ...(project.sounds && {
+      sounds: project.sounds.map((clip) => (clip.length !== null && atEnd(clip.at + clip.length) ? { ...clip, length: round2(duration - clip.at) } : clip)),
+    }),
+  };
+}
+
 /** Space kept between a source and the box dropped next to it, so the arrow between them shows. */
 const NEW_ITEM_GAP = 60;
 
@@ -171,7 +185,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           const spans = stepSpans(project.steps ?? [], project.duration);
           const last = (project.steps ?? [])[spans.length - 1];
           const end = last ? spans[spans.length - 1].start + last.hold : 0;
-          if (end > project.duration) project = { ...project, duration: Math.min(DURATION_MAX, round2(end)) };
+          if (end > project.duration) project = toNewEnd(project, Math.min(DURATION_MAX, round2(end)));
           const current = get();
           const sceneText = project === current.project ? current.sceneText : patchScene(current.sceneText, project);
           set({ ...extra, project, sceneText });
@@ -243,10 +257,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             const step = newStep(uniqueId('step', takenIds(project)));
             const next = [...steps];
             next.splice(after + 1, 0, step);
-            const last = stepSpans(next, project.duration).at(-1)!;
-            const end = last.start + next[next.length - 1].hold;
-            const duration = Math.max(project.duration, Math.min(DURATION_MAX, round2(end)));
-            commit({ ...project, duration, steps: next }, { selectedId: step.id, time: stepSpans(next, duration)[after + 1].start });
+            // commit lengthens the video when the steps no longer fit.
+            commit({ ...project, steps: next }, { selectedId: step.id, time: stepSpans(next, project.duration)[after + 1].start });
             return step.id;
           },
 
@@ -384,6 +396,11 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             next.width = normalizeCanvasSide(next.width, project.width);
             next.height = normalizeCanvasSide(next.height, project.height);
             next.duration = Number.isFinite(next.duration) ? round2(clamp(next.duration, DURATION_MIN, DURATION_MAX)) : project.duration;
+            // Captions left at the default place stay at the default place for the new size.
+            if ((next.width !== project.width || next.height !== project.height) && next.captions) {
+              const [x, y] = defaultCaptions(project).at;
+              if (next.captions.at[0] === x && next.captions.at[1] === y) next.captions = { ...next.captions, at: defaultCaptions(next).at };
+            }
             if (next.duration !== project.duration) {
               next.items = project.items.map((item) => normalizeItem(item, next.duration));
               if (next.sounds) next.sounds = next.sounds.map((clip) => normalizeClip(clip, next.duration));

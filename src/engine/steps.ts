@@ -85,13 +85,41 @@ export const onScreenAt = (m: Membership | undefined, k: number): boolean =>
 export const CAPTION_PREFIX = '#';
 export const isCaption = (id: string): boolean => id.startsWith(CAPTION_PREFIX);
 
-/** Each step change on `id` as a move over that step's transition. */
+/**
+ * Each step change on `id` as a move over that step's transition, ended by the step's end when that comes first (so the
+ * next step's change on it starts from where this one got to), and never shorter than MIN_MOVE_LENGTH.
+ */
 function stepMoves(id: string, steps: readonly Step[], spans: readonly StepSpan[]): Move[] {
   const out: Move[] = [];
   steps.forEach((step, k) => {
     const change = step.move[id];
-    if (change) out.push({ ...change, start: spans[k].start, end: spans[k].start + step.transition, easing: step.easing });
+    if (!change) return;
+    const { start, end } = spans[k];
+    out.push({ ...change, start, end: Math.max(start + MIN_MOVE_LENGTH, Math.min(start + step.transition, end)), easing: step.easing });
   });
+  return out;
+}
+
+/** When an item steps control is on screen: from its add step's start to its remove step's start plus its out animation (or the video's end). */
+export function stepTiming(item: Item, m: Membership, spans: readonly StepSpan[], duration: number): { start: number; end: number } {
+  const start = spans[m.add].start;
+  const end = m.remove === undefined ? duration : spans[m.remove].start + phaseDurations(item).outDur;
+  return { start, end: Math.max(start, Math.min(end, duration)) };
+}
+
+/** Lines and arrows no step mentions with an end that steps control: they show while their ends are on screen. */
+export function joinedLines(project: Project): Set<string> {
+  const steps = project.steps ?? [];
+  const out = new Set<string>();
+  if (!steps.length) return out;
+  const members = stepMembership(steps);
+  const ids = new Set(project.items.map((item) => item.id));
+  const controlled = (id: string) => members.has(id) && ids.has(id);
+  const mentioned = new Set(steps.flatMap((s) => [...s.add, ...s.remove, ...Object.keys(s.move)]));
+  for (const item of project.items) {
+    if (!item.link || mentioned.has(item.id)) continue;
+    if ([item.link.from, item.link.to].some((end) => 'item' in end && controlled(end.item))) out.add(item.id);
+  }
   return out;
 }
 
@@ -124,9 +152,7 @@ function build(project: Project, steps: readonly Step[]): Project {
     const m = members.get(item.id);
     let next = item;
     if (m) {
-      const start = spans[m.add].start;
-      const end = m.remove === undefined ? project.duration : spans[m.remove].start + phaseDurations(item).outDur;
-      next = { ...next, start, end: Math.max(start, Math.min(end, project.duration)) };
+      next = { ...next, ...stepTiming(item, m, spans, project.duration) };
       timed.set(item.id, next);
     }
     const changes = stepMoves(item.id, steps, spans);
@@ -134,11 +160,10 @@ function build(project: Project, steps: readonly Step[]): Project {
     return next;
   });
   // Lines no step mentions follow the items steps control at their ends.
-  const mentioned = new Set(steps.flatMap((s) => [...s.add, ...s.remove, ...Object.keys(s.move)]));
+  const joining = joinedLines(project);
   const joined = items.map((item) => {
-    if (!item.link || mentioned.has(item.id)) return item;
+    if (!item.link || !joining.has(item.id)) return item;
     const ends = [item.link.from, item.link.to].flatMap((end) => ('item' in end && timed.has(end.item) ? [timed.get(end.item)!] : []));
-    if (!ends.length) return item;
     const start = Math.max(...ends.map((e) => e.start));
     const end = Math.min(...ends.map((e) => e.end));
     return { ...item, start, end: Math.max(start, end) };
@@ -177,7 +202,7 @@ const unique = (ids: readonly string[]) => [...new Set(ids)];
 /**
  * Steps as the editor keeps them:
  * - ids that exist; each item added once and removed once at a later step;
- * - changes only for items on screen at that step (and not leaving at it);
+ * - changes only for items on screen at that step (and not leaving at it), and not over one of the item's own moves;
  * - holds and transitions in range, in hundredths; pins no earlier than the previous step's start;
  * - none left = no `steps` key.
  */
@@ -189,6 +214,7 @@ export function normalizeSteps(project: Project): Project {
     return rest;
   }
   const ids = new Set(project.items.map((item) => item.id));
+  const byId = new Map(project.items.map((item) => [item.id, item]));
   const lines = new Set(project.items.filter((item) => item.link).map((item) => item.id));
   const added = new Map<string, number>();
   const removed = new Set<string>();
@@ -209,6 +235,8 @@ export function normalizeSteps(project: Project): Project {
     const move: Record<string, StepChange> = {};
     for (const [id, change] of Object.entries(step.move)) {
       if (!added.has(id) || removed.has(id)) continue;
+      // The reader refuses a change over one of the item's own moves (start to start + transition), so it goes.
+      if (byId.get(id)?.moves?.some((m) => start < m.end && m.start < start + transition)) continue;
       const tidy = tidyChange(change, lines);
       if (Object.keys(tidy).length) move[id] = tidy;
     }
