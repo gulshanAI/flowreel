@@ -88,3 +88,19 @@ describe('project files', () => {
     expect(() => unpackProject({ length: MAX_PROJECT_BYTES + 1 } as Uint8Array)).toThrow('This project file is too large');
   });
 });
+
+import { sceneToProject } from '../scene';
+
+describe('pictures in project files', () => {
+  it('renames pictures whose names were taken', () => {
+    const project = sceneToProject('items:\n  - { id: a, image: a.png }\n  - { id: b, image: c.png }\n').project!;
+    const renamed = renameFiles(project, new Map([['a.png', 'a-2.png']]));
+    expect(renamed.items.map((item) => item.image?.file)).toEqual(['a-2.png', 'c.png']);
+  });
+
+  it('packs and unpacks a picture like a sound', () => {
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    const { files } = unpackProject(packProject('items: []\n', [{ name: 'a.png', mime: 'image/png', bytes }]));
+    expect(files).toEqual([{ name: 'a.png', mime: 'image/png', bytes }]);
+  });
+});

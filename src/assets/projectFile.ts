@@ -4,7 +4,7 @@ import { FILE_NAME, MAX_FILE_BYTES } from '../model/sound';
 
 export const PROJECT_FILE_VERSION = 1;
 
-/** A sound file inside a project file. */
+/** A file (sound or picture) inside a project file. */
 export interface PackedFile {
   name: string;
   mime: string;
@@ -16,7 +16,7 @@ export const MAX_PROJECT_BYTES = 512 * 1024 * 1024;
 
 export class ProjectFileError extends Error {}
 
-/** A .flowreel file: a zip of flowreel.json, scene.yaml and files/<name> for each of the project's own sound files (stored, not compressed). */
+/** A .flowreel file: a zip of flowreel.json, scene.yaml and files/<name> for each of the project's own files (sounds and pictures; stored, not compressed). */
 export function packProject(sceneText: string, files: readonly PackedFile[]): Uint8Array {
   const zip: Zippable = {
     'flowreel.json': strToU8(JSON.stringify({ version: PROJECT_FILE_VERSION, files: files.map(({ name, mime }) => ({ name, mime })) }, null, 2)),
@@ -72,17 +72,19 @@ export function unpackProject(bytes: Uint8Array): { sceneText: string; files: Pa
   return { sceneText: strFromU8(scene), files };
 }
 
-/** The project with its file sounds renamed (opening a project file renames files whose names were taken). */
+/** The project with its files (sounds and pictures) renamed (opening a project file renames files whose names were taken). */
 export function renameFiles(project: Project, renamed: ReadonlyMap<string, string>): Project {
   if (!renamed.size) return project;
   const rename = (source: SoundSource): SoundSource => ('file' in source && renamed.has(source.file) ? { file: renamed.get(source.file)! } : source);
   const renameItem = (item: Item): Item => {
-    if (!item.sounds) return item;
+    let next = item;
+    if (item.image && renamed.has(item.image.file)) next = { ...next, image: { ...item.image, file: renamed.get(item.image.file)! } };
+    if (!item.sounds) return next;
     const sounds: NonNullable<Item['sounds']> = {};
     for (const [moment, sound] of Object.entries(item.sounds) as [keyof NonNullable<Item['sounds']>, NonNullable<Item['sounds']>['in']][]) {
       if (sound) sounds[moment] = { ...sound, source: rename(sound.source) };
     }
-    return { ...item, sounds };
+    return { ...next, sounds };
   };
   return {
     ...project,

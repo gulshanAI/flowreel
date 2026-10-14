@@ -34,9 +34,9 @@ const toDiagnostic = (problem: Located): Diagnostic => ({
 
 const toWarning = (problem: Located): Diagnostic => ({ ...toDiagnostic(problem), severity: 'warning' });
 const fileWarnings = (text: string) => {
-  const { files, ready } = useFiles.getState();
+  const { files, images, ready } = useFiles.getState();
   if (!ready) return []; // nothing to compare with until My sounds has loaded
-  const names = new Set(files.map((file) => file.name));
+  const names = new Set([...files, ...images].map((file) => file.name));
   return missingFileWarnings(text, (name) => names.has(name));
 };
 
@@ -55,8 +55,9 @@ export function CodePanel() {
   const projectName = useEditor((s) => s.project.name);
   const problems = useMemo(() => sceneToProject(sceneText).problems, [sceneText]);
   const files = useFiles((s) => s.files);
+  const images = useFiles((s) => s.images);
   const filesReady = useFiles((s) => s.ready);
-  const missing = useMemo(() => (problems.length ? 0 : fileWarnings(sceneText).length), [sceneText, problems, files, filesReady]);
+  const missing = useMemo(() => (problems.length ? 0 : fileWarnings(sceneText).length), [sceneText, problems, files, images, filesReady]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const pendingRef = useRef<number | undefined>(undefined);
@@ -132,7 +133,7 @@ export function CodePanel() {
   // The linter only re-runs when the code changes (forceLinting does nothing once it has run); refresh it when My sounds changes or finishes loading.
   useEffect(() => {
     viewRef.current?.dispatch({ effects: RefreshLint.of(null) });
-  }, [files, filesReady]);
+  }, [files, images, filesReady]);
 
   const flash = (message: string) => {
     setNotice(message);

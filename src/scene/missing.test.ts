@@ -15,4 +15,9 @@ describe('files not on this device', () => {
     expect(missingFileWarnings(text, () => true)).toEqual([]);
     expect(missingFileWarnings('sounds: [', () => false)).toEqual([]);
   });
+
+  it('warns about pictures that are not on this device', () => {
+    const warnings = missingFileWarnings('items:\n  - { image: a.png }\n  - { image: b.png }\n', (name) => name === 'b.png');
+    expect(warnings.map((w) => w.message)).toEqual(["a.png isn't on this device: add it to My images or open the .flowreel project file"]);
+  });
 });

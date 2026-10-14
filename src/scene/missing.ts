@@ -3,7 +3,7 @@ import { ITEM_SOUND_KEYS, SOUND_KEY_MOMENT, type Path } from './format';
 import { locate, parseYaml, type Located } from './parse';
 import { readScene } from './read';
 
-/** Warnings for sound files the scene names that aren't on this device; they don't stop the scene from applying. */
+/** Warnings for sound files and pictures the scene names that aren't on this device; they don't stop the scene from applying. */
 export function missingFileWarnings(text: string, has: (name: string) => boolean): Located[] {
   const parsed = parseYaml(text);
   if (parsed.doc.errors.length) return [];
@@ -25,6 +25,9 @@ export function missingFileWarnings(text: string, has: (name: string) => boolean
     for (const key of ITEM_SOUND_KEYS) {
       const sound = item.sounds?.[SOUND_KEY_MOMENT[key]];
       if (sound && 'file' in sound.source && !has(sound.source.file)) warn(['items', i, key], sound.source.file);
+    }
+    if (item.image && !has(item.image)) {
+      warnings.push(locate(parsed, ['items', i, 'image'], `${item.image} isn't on this device: add it to My images or open the .flowreel project file`));
     }
   });
   return warnings;
