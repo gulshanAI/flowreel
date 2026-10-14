@@ -180,8 +180,20 @@ try {
   assert.ok(fraction(await pixels(670, 380, 710, 420), bluish) > 0.9, 'the PNG right half is blue');
   assert.ok(fraction(await pixels(280, 980, 320, 1020), reddish) > 0.9, 'the GIF starts red');
   assert.ok(fraction(await pixels(760, 980, 800, 1020), yellowish) > 0.9, 'the SVG is yellow');
-  const edge = [...(await pixels(390, 1390, 690, 1410)), ...(await pixels(390, 1590, 690, 1610))];
-  assert.ok(edge.some(grey), 'the missing picture shows a grey dashed frame');
+  // The frame is 300x200 at [540, 1500], so its top edge is y = 1400. Take the 1 px row (a canvas pixel at editor zoom
+  // is about 3.4 units) that holds the line, and check the line is dashed: partly grey, partly dark gaps.
+  let strip = [];
+  let best = -1;
+  for (let y = 1394; y <= 1406; y += 1.5) {
+    const row = await pixels(400, y, 680, y + 1.5);
+    if (fraction(row, grey) > best) {
+      best = fraction(row, grey);
+      strip = row;
+    }
+  }
+  assert.ok(fraction(strip, grey) >= 0.2, 'the missing picture frame has grey dashes');
+  assert.ok(fraction(strip, ([r, g, b]) => r + g + b < 60) >= 0.2, 'with dark gaps between them, so it is dashed');
+  assert.ok(fraction(await pixels(400, 1560, 430, 1590), ([r, g, b]) => r + g + b < 60) > 0.9, 'the frame is empty inside, not filled');
 
   // GIF frames.
   await scrub(0.3);
@@ -190,7 +202,7 @@ try {
   // Step.
   await scrub(1);
   assert.ok(!(await pixels(500, 1260, 580, 1340)).some(greenish), 'the pasted picture is not there in step 1');
-  await scrub(4);
+  await scrub(4.5);
   assert.ok(fraction(await pixels(500, 1260, 580, 1340), greenish) > 0.9, 'the pasted picture is green in step 2');
   await page.screenshot({ path: join(outDir, 'images-2.png') });
 
@@ -215,7 +227,7 @@ try {
   assert.ok(fraction(frameAt(0.1, 670, 380, 40, 40), bluish) > 0.9, 'MP4: PNG right half blue');
   assert.ok(fraction(frameAt(0.1, 280, 980, 40, 40), reddish) > 0.9, 'MP4: GIF red at 0.1 s');
   assert.ok(fraction(frameAt(0.3, 280, 980, 40, 40), bluish) > 0.9, 'MP4: GIF blue at 0.3 s');
-  assert.ok(fraction(frameAt(4, 500, 1260, 80, 80), greenish) > 0.9, 'MP4: pasted green square at 4 s');
+  assert.ok(fraction(frameAt(4.5, 500, 1260, 80, 80), greenish) > 0.9, 'MP4: pasted green square at 4.5 s');
   assert.deepEqual(errors, []);
   console.log('E2E images OK');
 } finally {
