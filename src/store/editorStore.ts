@@ -82,6 +82,9 @@ function normalizeSounds(item: Item): Item['sounds'] {
 /** Everything that holds an id: new items and clips must not reuse one. */
 const idHolders = (project: Project) => [...project.items, ...(project.sounds ?? []), ...(project.steps ?? [])];
 
+/** Whether an item, clip or step in the project has this id (a selection that survives a new project). */
+export const holdsId = (project: Project, id: string | null): boolean => id !== null && idHolders(project).some((holder) => holder.id === id);
+
 function normalizeItem(item: Item, duration: number): Item {
   const next: Item = {
     ...item,
@@ -424,11 +427,10 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               return;
             }
             const { selectedId, time } = get();
-            const keep = project.items.some((item) => item.id === selectedId) || !!project.sounds?.some((clip) => clip.id === selectedId) || !!project.steps?.some((step) => step.id === selectedId);
             set({
               project,
               sceneText: text,
-              selectedId: keep ? selectedId : null,
+              selectedId: holdsId(project, selectedId) ? selectedId : null,
               time: Math.min(time, project.duration),
             });
           },

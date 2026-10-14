@@ -1,34 +1,21 @@
-import type { Project } from '../model/types';
-import { round2 } from '../model/math';
 import { sceneToProject } from '../scene';
+import { sameProject } from '../scene/compare';
+import { holdsId, type EditorStore } from '../store/editorStore';
 import { useEditor } from '../store/useEditor';
 
-const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
-
-/** The project with each image sized as its scene code now resolves (a picture that arrived gives a size-less image its shape), keeping its centre; null when nothing changes. */
-export function sizedImages(project: Project, sceneText: string): Project | null {
+/**
+ * Resolves the scene code again when My images changes, as applying the code would: a picture that arrived gives
+ * images without a written size its shape, and items placed from them (`below: logo`) move with them. The code is
+ * unchanged and there is no undo step (nothing the person did changed); invalid code waits for its next valid edit.
+ */
+export function syncImageSizes(store: EditorStore = useEditor): void {
+  const { project, sceneText, selectedId, time } = store.getState();
   const fresh = sceneToProject(sceneText).project;
-  if (!fresh) return null;
-  let changed = false;
-  const items = project.items.map((item) => {
-    if (item.type !== 'image') return item;
-    const next = fresh.items.find((other) => other.id === item.id);
-    if (!next || (near(next.width, item.width) && near(next.height, item.height))) return item;
-    changed = true;
-    const cx = item.x + item.width / 2;
-    const cy = item.y + item.height / 2;
-    return { ...item, width: next.width, height: next.height, x: round2(cx - next.width / 2), y: round2(cy - next.height / 2) };
-  });
-  return changed ? { ...project, items } : null;
-}
-
-/** Re-sizes images when My images changes, without an undo step (nothing the person did changed). */
-export function syncImageSizes(): void {
-  const { project, sceneText } = useEditor.getState();
-  const next = sizedImages(project, sceneText);
-  if (!next) return;
-  const history = useEditor.temporal.getState();
+  if (!fresh || sameProject(fresh, project)) return;
+  const history = store.temporal.getState();
+  // A drag or typing may be under way: its gesture keeps history paused.
+  const tracking = history.isTracking;
   history.pause();
-  useEditor.setState({ project: next });
-  history.resume();
+  store.setState({ project: fresh, selectedId: holdsId(fresh, selectedId) ? selectedId : null, time: Math.min(time, fresh.duration) });
+  if (tracking) history.resume();
 }
