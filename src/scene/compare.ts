@@ -7,6 +7,18 @@ import { patternFields } from './patternFields';
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
 export const near = (a: number, b: number, tolerance = 0.05): boolean => Math.abs(a - b) <= tolerance;
 
+export function sameImage(a: Item['image'], b: Item['image']): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.file === b.file &&
+    a.fit === b.fit &&
+    a.shape === b.shape &&
+    a.pan === b.pan &&
+    a.zoom?.direction === b.zoom?.direction &&
+    near(a.zoom?.amount ?? 0, b.zoom?.amount ?? 0, 0.0005)
+  );
+}
+
 export function sameAnim(a: Anim, b: Anim): boolean {
   if (a.type === 'none' && b.type === 'none') return true;
   return a.type === b.type && near(a.duration, b.duration, 0.005) && a.easing === b.easing;
@@ -197,6 +209,7 @@ export function sameItem(a: Item, b: Item): boolean {
     near(a.style.cornerRadius, b.style.cornerRadius) &&
     sameText(a.text, b.text, a.type === 'text') &&
     a.icon?.name === b.icon?.name &&
+    sameImage(a.image, b.image) &&
     sameMeter(a.meter, b.meter) &&
     sameLoop(a.loop, b.loop) &&
     sameGlow(a.glow, b.glow) &&

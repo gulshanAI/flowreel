@@ -6,6 +6,7 @@ import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { levelText } from '../model/meter';
 import { defaultEvery, LOOP_DEFAULTS } from '../engine/loop';
+import { DEFAULT_ZOOM } from '../model/image';
 import { round2 } from '../model/math';
 import { clipDefaults, KIND_KEY, sourceName } from '../model/sound';
 import { CANVAS_PRESETS, DEFAULT_EASING, ITEM_SOUND_KEYS, SOUND_KEY_MOMENT, TYPE_KIND, WEIGHT_NAMES } from './format';
@@ -72,10 +73,29 @@ function styleValues(item: Item, d: Item): Record<string, unknown> {
     if (style.strokeWidth !== d.style.strokeWidth) value.borderWidth = round2(style.strokeWidth);
     if (item.type === 'rect' && style.cornerRadius !== d.style.cornerRadius) value.radius = round2(style.cornerRadius);
     if (item.meter && item.meter.color !== PALETTE.accent) value.color = colorValue(item.meter.color);
+  } else if (item.type === 'image') {
+    if (style.fill !== d.style.fill) value.fill = colorValue(style.fill);
+    if (style.stroke !== d.style.stroke) value.border = colorValue(style.stroke);
+    if (style.strokeWidth !== d.style.strokeWidth) value.borderWidth = round2(style.strokeWidth);
+    if (style.cornerRadius !== d.style.cornerRadius) value.radius = round2(style.cornerRadius);
   } else if (item.type !== 'text') {
     if (style.stroke !== d.style.stroke) value.color = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.thickness = round2(style.strokeWidth);
   }
+  return value;
+}
+
+/** An image's fit, shape, zoom and pan, only where they aren't the defaults. */
+export function imageValues(item: Item): Record<string, unknown> {
+  const image = item.image;
+  if (!image) return {};
+  const value: Record<string, unknown> = {};
+  if (image.fit !== 'cover') value.fit = image.fit;
+  if (image.shape !== 'rect') value.shape = image.shape;
+  if (image.zoom) {
+    value.zoom = Math.abs(image.zoom.amount - DEFAULT_ZOOM) < 1e-9 ? image.zoom.direction : `${image.zoom.direction} ${round2(image.zoom.amount * 100)}%`;
+  }
+  if (image.pan) value.pan = image.pan;
   return value;
 }
 
@@ -264,13 +284,13 @@ export function sceneItemValue(item: Item, controlled = false): Record<string, u
     value[kind] = linkValue(item.link);
     Object.assign(value, linkValues(item, item.link));
   } else {
-    value[kind] = item.type === 'icon' ? (item.icon?.name ?? 'database') : (item.text?.content ?? '');
+    value[kind] = item.type === 'icon' ? (item.icon?.name ?? 'database') : item.type === 'image' ? (item.image?.file ?? 'image.png') : (item.text?.content ?? '');
     value.at = centerOf(item);
-    if (item.type !== 'text' && (item.width !== d.width || item.height !== d.height)) value.size = sizeValue(item);
+    if (item.type === 'image' || (item.type !== 'text' && (item.width !== d.width || item.height !== d.height))) value.size = sizeValue(item);
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), textValues(item), meterValues(item), loopValues(item), glowValues(item), itemSoundValues(item));
+  Object.assign(value, styleValues(item, d), imageValues(item), textValues(item), meterValues(item), loopValues(item), glowValues(item), itemSoundValues(item));
   if (!controlled) value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);

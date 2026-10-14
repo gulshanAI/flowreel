@@ -278,3 +278,26 @@ steps:
     expect(sameProject(sceneToProject(out).project!, sceneToProject(text).project!)).toBe(true);
   });
 });
+
+describe('image items', () => {
+  const written = (text: string) => parse(serializeProject(sceneToProject(text).project!)).items[0];
+
+  it('always writes the size, and image keys only when they are not the defaults', () => {
+    const plain = written('items:\n  - { id: shot, image: a.png, at: [540, 960], size: [600, 300], time: 0 - 5 }\n');
+    expect(plain).toMatchObject({ image: 'a.png', size: [600, 300] });
+    for (const key of ['fit', 'shape', 'zoom', 'pan', 'radius', 'border', 'borderWidth', 'fill']) expect(plain).not.toHaveProperty(key);
+    const styled = written('items:\n  - { id: me, image: b.jpg, at: [540, 960], size: 220, shape: circle, fit: contain, zoom: in, pan: left, border: "#ffffff", borderWidth: 4, time: 0 - 5 }\n');
+    expect(styled).toMatchObject({ image: 'b.jpg', size: 220, shape: 'circle', fit: 'contain', zoom: 'in', pan: 'left', border: '#ffffff', borderWidth: 4 });
+  });
+
+  it('writes a zoom amount that is not 15%', () => {
+    expect(written('items:\n  - { image: a.png, size: 100, zoom: out 40% }\n').zoom).toBe('out 40%');
+  });
+
+  it('round-trips images through scene code', () => {
+    const text = 'items:\n  - { id: me, image: b.jpg, at: [540, 960], size: 220, shape: circle, zoom: in 30%, pan: down, radius: 0, time: 1 - 4 }\n';
+    const once = sceneToProject(text).project!;
+    const again = sceneToProject(serializeProject(once)).project!;
+    expect(again.items).toEqual(once.items);
+  });
+});

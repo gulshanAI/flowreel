@@ -568,3 +568,36 @@ steps:
     expect(out).not.toContain('id: c');
   });
 });
+
+describe('image items', () => {
+  const text = `items:
+  # the hero shot
+  - id: shot
+    image: a.png
+    at: [540, 960]
+    size: [600, 300]
+    time: 0 - 5
+`;
+
+  it('patches the picture, fit, shape, zoom, pan and border, keeping comments', () => {
+    const project = sceneToProject(text).project!;
+    const item = project.items[0];
+    const next = { ...project, items: [{ ...item, image: { ...item.image!, file: 'b.png', fit: 'contain' as const, zoom: { direction: 'out' as const, amount: 0.15 }, pan: 'right' as const }, style: { ...item.style, strokeWidth: 2 } }] };
+    const patched = patchScene(text, next);
+    expect(patched).toContain('# the hero shot');
+    expect(patched).toContain('image: b.png');
+    expect(patched).toContain('fit: contain');
+    expect(patched).toContain('zoom: out');
+    expect(patched).toContain('pan: right');
+    expect(patched).toContain('borderWidth: 2');
+    expect(sceneToProject(patched).project!.items[0]).toEqual(next.items[0]);
+  });
+
+  it('removes image keys that go back to the defaults', () => {
+    const styled = text.replace('time: 0 - 5', 'time: 0 - 5\n    fit: contain\n    pan: up');
+    const project = sceneToProject(styled).project!;
+    const item = project.items[0];
+    const patched = patchScene(styled, { ...project, items: [{ ...item, image: { file: 'a.png', fit: 'cover', shape: 'rect' } }] });
+    expect(patched).not.toMatch(/fit:|pan:/);
+  });
+});

@@ -1,4 +1,5 @@
 import type { Anim, AnimType, Item, Move, Pattern, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
+import type { ImageSizeLookup } from '../model/imageSizes';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import {
   COMMON_ANIMS,
@@ -105,9 +106,9 @@ function labelStyle(s: SceneItem): Partial<TextProps> {
 }
 
 /** The item's kind, size, style, text and animations: everything except position and timing. */
-function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, measure?: MeasureText): Item {
+function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, measure?: MeasureText, imageSize: ImageSizeLookup = () => undefined): Item {
   const type = KIND_TYPE[s.kind];
-  const item = createItem(type, { center: { x: 0, y: 0 }, time: 0, projectDuration: length, existing: [], iconName: s.icon, measure });
+  const item = createItem(type, { center: { x: 0, y: 0 }, time: 0, projectDuration: length, existing: [], iconName: s.icon, measure, imageFile: s.image, imageSize: s.image ? imageSize(s.image) : undefined });
   item.id = id;
   item.name = s.name ?? id;
   if (s.size) [item.width, item.height] = s.size;
@@ -143,6 +144,17 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
     };
   }
   if (s.icon) item.icon = { name: s.icon };
+  if (type === 'image' && item.image) {
+    item.image = {
+      ...item.image,
+      ...(s.fit && { fit: s.fit }),
+      ...(s.shape && { shape: s.shape }),
+      ...(s.zoom && { zoom: s.zoom }),
+      ...(s.pan && { pan: s.pan }),
+    };
+    // A circle without a written size is a square of the picture frame's shorter side.
+    if (item.image.shape === 'circle' && !s.size) item.width = item.height = Math.min(item.width, item.height);
+  }
   if (s.link) {
     item.link = {
       from: s.link.from,
@@ -205,7 +217,7 @@ function stepsLength(steps: readonly SceneStep[]): number {
  * Turns checked scene code into a project: ids, defaults, placement helpers (in dependency order),
  * relative timing and connections. Problems carry paths; the project is best effort when there are any.
  */
-export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project: Project; problems: Problem[] } {
+export function resolveScene(scene: SceneDoc, measure?: MeasureText, imageSize?: ImageSizeLookup): { project: Project; problems: Problem[] } {
   const problems: Problem[] = [];
   const fail = (path: Path, message: string) => problems.push({ path, message });
   const fallback = defaultProject();
@@ -228,7 +240,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText): { project:
     if (i === undefined) fail(path, `no item with id "${ref}"${didYouMean(ref, ids)}`);
     return i;
   };
-  const items = scene.items.map((s, i) => buildItem(s, ids[i], scene, length, measure));
+  const items = scene.items.map((s, i) => buildItem(s, ids[i], scene, length, measure, imageSize));
 
   // Placement, following helpers to the items they refer to.
   const centers: ([number, number] | undefined)[] = [];

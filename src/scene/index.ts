@@ -1,6 +1,7 @@
 import type { Project } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { locate, parseYaml, syntaxProblems, type Located } from './parse';
+import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
 import { readScene } from './read';
 import { resolveScene } from './resolve';
 
@@ -15,7 +16,7 @@ export function stripCodeFence(text: string): string {
 }
 
 /** Scene code → project, or the problems (placed in the text) that stop it from being one. */
-export function sceneToProject(text: string, measure?: MeasureText): { project: Project | null; problems: Located[] } {
+export function sceneToProject(text: string, measure?: MeasureText, imageSize: ImageSizeLookup = knownImageSize): { project: Project | null; problems: Located[] } {
   const parsed = parseYaml(text);
   const syntax = syntaxProblems(parsed);
   if (syntax.length) return { project: null, problems: syntax };
@@ -27,7 +28,7 @@ export function sceneToProject(text: string, measure?: MeasureText): { project: 
   }
   const read = readScene(value);
   if (read.problems.length) return { project: null, problems: read.problems.map((p) => locate(parsed, p.path, p.message)) };
-  const { project, problems } = resolveScene(read.scene, measure);
+  const { project, problems } = resolveScene(read.scene, measure, imageSize);
   if (problems.length) return { project: null, problems: problems.map((p) => locate(parsed, p.path, p.message)) };
   return { project, problems: [] };
 }

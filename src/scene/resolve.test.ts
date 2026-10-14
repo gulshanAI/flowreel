@@ -444,3 +444,24 @@ describe('steps', () => {
     expect(load('items:\n  - id: a\n    box: a\n    glow: step9\nsteps:\n  - add: a\n').problems.length).toBeGreaterThan(0);
   });
 });
+
+describe('image items', () => {
+  const project = (text: string, sizes?: Record<string, [number, number]>) =>
+    sceneToProject(text, undefined, (file) => (sizes?.[file] ? { width: sizes[file][0], height: sizes[file][1] } : undefined)).project!;
+
+  it('gives an image its picture shape fitted in 600×600, or 600×600 when the picture is unknown', () => {
+    expect(project('items:\n  - { image: a.png, at: [500, 500] }', { 'a.png': [1200, 600] }).items[0]).toMatchObject({ width: 600, height: 300, x: 200, y: 350 });
+    expect(project('items:\n  - { image: a.png, at: [500, 500] }').items[0]).toMatchObject({ width: 600, height: 600 });
+  });
+
+  it('keeps a written size, and squares a circle to its shorter side', () => {
+    expect(project('items:\n  - { image: a.png, size: [300, 200] }', { 'a.png': [1200, 600] }).items[0]).toMatchObject({ width: 300, height: 200 });
+    expect(project('items:\n  - { image: a.png, shape: circle }', { 'a.png': [1200, 600] }).items[0]).toMatchObject({ width: 300, height: 300 });
+  });
+
+  it('builds the image and its style', () => {
+    const item = project('items:\n  - { image: a.png, fit: contain, shape: rect, radius: 12, fill: "#111111", border: "#ffffff", borderWidth: 3, zoom: in 30%, pan: up }').items[0];
+    expect(item.image).toEqual({ file: 'a.png', fit: 'contain', shape: 'rect', zoom: { direction: 'in', amount: 0.3 }, pan: 'up' });
+    expect(item.style).toEqual({ fill: '#111111', stroke: '#ffffff', strokeWidth: 3, cornerRadius: 12 });
+  });
+});

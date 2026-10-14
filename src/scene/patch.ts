@@ -6,13 +6,13 @@ import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { CLIP_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { CLIP_KEYS, IMAGE_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { parseYaml } from './parse';
 import { readMoveValue, readScene } from './read';
 import { KIND_KEY } from '../model/sound';
 import { resolveScene, sceneIds, sceneMove } from './resolve';
-import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions } from './compare';
+import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameImage, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions } from './compare';
 import { stepMembership } from '../engine/steps';
 import { ID_PATTERN } from '../model/ids';
 import {
@@ -25,6 +25,7 @@ import {
   flowLeafArrays,
   clipValue,
   glowValues,
+  imageValues,
   itemSoundValues,
   linkValue,
   loopValues,
@@ -508,6 +509,8 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, control
   if (!sameItemSounds(have.sounds, want.sounds)) patchKeys(set, remove, ITEM_SOUND_KEYS, itemSoundValues(have), itemSoundValues(want));
   if (!sameMoves(have.moves, want.moves)) patchMoves(doc, node, want);
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
+  if (want.image && have.image?.file !== want.image.file) set('image', want.image.file);
+  if (want.type === 'image' && !sameImage(have.image, want.image)) patchKeys(set, remove, IMAGE_KEYS, imageValues(have), imageValues(want));
   if (controlled) remove(TIMING_KEYS);
   else if (!near(have.start, want.start, 0.005) || !near(have.end, want.end, 0.005)) {
     remove(TIMING_KEYS);
@@ -599,6 +602,11 @@ function patchStyle(set: Setter, have: Item, want: Item): void {
     if (a.stroke !== b.stroke) set('border', colorValue(b.stroke));
     if (!near(a.strokeWidth, b.strokeWidth)) set('borderWidth', round2(b.strokeWidth));
     if (want.type === 'rect' && !near(a.cornerRadius, b.cornerRadius)) set('radius', round2(b.cornerRadius));
+  } else if (want.type === 'image') {
+    if (a.fill !== b.fill) set('fill', colorValue(b.fill));
+    if (a.stroke !== b.stroke) set('border', colorValue(b.stroke));
+    if (!near(a.strokeWidth, b.strokeWidth)) set('borderWidth', round2(b.strokeWidth));
+    if (!near(a.cornerRadius, b.cornerRadius)) set('radius', round2(b.cornerRadius));
   } else if (want.type !== 'text') {
     if (a.stroke !== b.stroke) set('color', colorValue(b.stroke));
     if (!near(a.strokeWidth, b.strokeWidth)) set('thickness', round2(b.strokeWidth));
@@ -626,6 +634,7 @@ function patchMeter(set: Setter, remove: Remover, have: Item, want: Item): void 
 }
 
 function patchText(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
+  if (want.type === 'image') return;
   if (want.type === 'line' || want.type === 'arrow') return;
   if (want.type === 'meter') {
     // A meter's label only has text and a size (its `color` is the bar).
