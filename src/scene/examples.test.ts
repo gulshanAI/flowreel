@@ -38,6 +38,8 @@ describe('examples, guide and schema agree', () => {
     ['an unknown fit', { items: [{ image: 'a.png', fit: 'stretch' }] }],
     ['an unknown pan', { items: [{ image: 'a.png', pan: 'diagonal' }] }],
     ['a zoom that is neither in nor out', { items: [{ image: 'a.png', zoom: 'sideways' }] }],
+    ['a zoom over 100%', { items: [{ image: 'a.png', zoom: 'in 300%' }] }],
+    ['a zoom of 0%', { items: [{ image: 'a.png', zoom: 'in 0%' }] }],
     ['a fit on a box', { items: [{ box: 'a', fit: 'cover' }] }],
     ['two kinds in one item', { items: [{ text: 'a', box: 'b' }] }],
     ['typewriter on a box', { items: [{ box: 'b', in: 'typewriter' }] }],

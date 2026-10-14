@@ -853,7 +853,7 @@
         },
         "zoom": {
           "type": "string",
-          "pattern": "^\\s*(in|out)(\\s+\\d+(\\.\\d+)?\\s*%)?\\s*$",
+          "pattern": "^\\s*(in|out)(\\s+(100(\\.0+)?|[1-9]\\d?(\\.\\d+)?)\\s*%)?\\s*$",
           "description": "A slow zoom over its time on screen: in or out, optionally with an amount (in 30%)."
         },
         "pan": {
