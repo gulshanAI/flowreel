@@ -3,10 +3,17 @@ import { PATTERN_DIRECTIONS, PATTERN_FADES, PATTERN_MOTIONS, PATTERN_TYPES } fro
 
 export const STORAGE_KEY = 'motion-poc:project';
 
-const ITEM_TYPES = new Set(['rect', 'circle', 'line', 'arrow', 'text', 'icon', 'meter']);
+const ITEM_TYPES = new Set(['rect', 'circle', 'line', 'arrow', 'text', 'icon', 'meter', 'image']);
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
 
+const isImageProps = (value: unknown): boolean =>
+  isObject(value) &&
+  isString(value.file) &&
+  (value.fit === 'cover' || value.fit === 'contain') &&
+  (value.shape === 'rect' || value.shape === 'circle') &&
+  (value.zoom === undefined || (isObject(value.zoom) && (value.zoom.direction === 'in' || value.zoom.direction === 'out') && isNumber(value.zoom.amount))) &&
+  (value.pan === undefined || ['left', 'right', 'up', 'down'].includes(value.pan as string));
 const isString = (value: unknown): value is string => typeof value === 'string';
 
 function isStyle(value: unknown): boolean {
@@ -185,6 +192,7 @@ function isItemLike(value: unknown): boolean {
     (value.moves === undefined || (Array.isArray(value.moves) && value.moves.every(isMove))) &&
     (value.text === undefined ? value.type !== 'text' : isTextProps(value.text)) &&
     (value.type !== 'icon' || (isObject(value.icon) && isString(value.icon.name))) &&
+    (value.type !== 'image' || isImageProps(value.image)) &&
     (value.type !== 'meter' || isMeter(value.meter)) &&
     (value.loop === undefined || isLoop(value.loop)) &&
     (value.glow === undefined || isGlow(value.glow)) &&

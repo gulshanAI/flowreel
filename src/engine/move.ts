@@ -12,6 +12,7 @@ export type MoveColorKey = 'fill' | 'border' | 'color';
 export function moveColorKeys(type: ItemType): MoveColorKey[] {
   if (type === 'rect' || type === 'circle' || type === 'meter') return ['fill', 'border', 'color'];
   if (type === 'text' || type === 'icon') return ['color'];
+  if (type === 'image') return ['fill', 'border'];
   return [];
 }
 

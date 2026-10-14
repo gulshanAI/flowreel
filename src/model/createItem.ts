@@ -4,6 +4,7 @@ import { fitTextBox, type MeasureText } from './textFit';
 import { clamp, round2 } from './math';
 import { idBase, uniqueId } from './ids';
 import { defaultHeads } from './links';
+import { defaultImageProps, defaultImageSize } from './image';
 
 const SIZES: Record<ItemType, [number, number]> = {
   rect: [360, 200],
@@ -13,6 +14,7 @@ const SIZES: Record<ItemType, [number, number]> = {
   text: [400, 80],
   icon: [160, 160],
   meter: [560, 96],
+  image: [600, 600],
 };
 
 export interface CreateItemOptions {
@@ -22,6 +24,9 @@ export interface CreateItemOptions {
   existing: Pick<Item, 'id'>[];
   iconName?: string;
   measure?: MeasureText;
+  /** Images: the picture's name in My images, and its size when known (the frame takes its shape). */
+  imageFile?: string;
+  imageSize?: { width: number; height: number };
 }
 
 /** Starts at the playhead, shifted back if needed so the item gets its full default length. */
@@ -62,7 +67,7 @@ export function meterLabel(content: string, fontSize = METER_LABEL_SIZE): TextPr
 export const defaultMeter = (): Meter => ({ level: { from: 0, to: 100 }, warn: false, percent: true, color: PALETTE.accent });
 
 export function createItem(type: ItemType, opts: CreateItemOptions): Item {
-  const [width, height] = SIZES[type];
+  const [width, height] = type === 'image' ? defaultImageSize(opts.imageSize) : SIZES[type];
   const id = uniqueId(idBase(type, opts.iconName), new Set(opts.existing.map((item) => item.id)));
   const isStroke = type === 'line' || type === 'arrow' || type === 'icon';
   const isShape = type === 'rect' || type === 'circle' || type === 'meter';
@@ -79,7 +84,7 @@ export function createItem(type: ItemType, opts: CreateItemOptions): Item {
     style: {
       fill: isShape ? PALETTE.card : 'transparent',
       stroke: isStroke ? PALETTE.text : PALETTE.cardStroke,
-      strokeWidth: type === 'icon' ? 1.5 : isStroke ? 4 : 2,
+      strokeWidth: type === 'icon' ? 1.5 : isStroke ? 4 : type === 'image' ? 0 : 2,
       cornerRadius: type === 'rect' ? 16 : 0,
     },
     ...itemTiming(opts.time, opts.projectDuration),
@@ -102,6 +107,7 @@ export function createItem(type: ItemType, opts: CreateItemOptions): Item {
     item.link = { from: { point: [x - width / 2, y] }, to: { point: [x + width / 2, y] }, route: 'straight', dash: false, heads: defaultHeads(type) };
   }
   if (type === 'icon') item.icon = { name: opts.iconName ?? 'database' };
+  if (type === 'image') item.image = defaultImageProps(opts.imageFile ?? 'image.png');
   if (type === 'meter') {
     item.text = meterLabel('Memory');
     item.meter = defaultMeter();

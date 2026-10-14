@@ -8,4 +8,5 @@ export const TYPE_ICON: Record<ItemType, string> = {
   text: 'type',
   icon: 'image',
   meter: 'gauge',
+  image: 'file-image',
 };

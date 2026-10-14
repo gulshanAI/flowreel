@@ -1,6 +1,6 @@
 import type { AnimType, CaptionStyle, Easing, FontWeight, GlowWindow, Heads, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
 
-export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter'] as const;
+export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter', 'image'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const KIND_TYPE: Record<Kind, ItemType> = {
@@ -11,6 +11,7 @@ export const KIND_TYPE: Record<Kind, ItemType> = {
   line: 'line',
   arrow: 'arrow',
   meter: 'meter',
+  image: 'image',
 };
 
 export const TYPE_KIND: Record<ItemType, Kind> = {
@@ -21,6 +22,7 @@ export const TYPE_KIND: Record<ItemType, Kind> = {
   line: 'line',
   arrow: 'arrow',
   meter: 'meter',
+  image: 'image',
 };
 
 export const PLACEMENTS = ['below', 'above', 'leftOf', 'rightOf'] as const;
@@ -232,6 +234,7 @@ export const KEYS_FOR: Record<Kind, readonly string[]> = {
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOPING, ...GLOW_KEYS],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
+  image: ['image', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LOOPING, ...GLOW_KEYS],
   meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOPING, ...GLOW_KEYS],
 };
 

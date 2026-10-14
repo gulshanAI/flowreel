@@ -1,4 +1,4 @@
-export type ItemType = 'rect' | 'circle' | 'line' | 'arrow' | 'text' | 'icon' | 'meter';
+export type ItemType = 'rect' | 'circle' | 'line' | 'arrow' | 'text' | 'icon' | 'meter' | 'image';
 
 export type AnimType =
   | 'none'
@@ -207,6 +207,29 @@ export interface ItemSound {
   volume: number;
 }
 
+export type ImageFit = 'cover' | 'contain';
+export type ImageShape = 'rect' | 'circle';
+export type PanDirection = 'left' | 'right' | 'up' | 'down';
+
+/** A slow zoom over the item's time on screen: in grows by `amount` (0.01–1), out shrinks back to 1. */
+export interface ImageZoom {
+  direction: 'in' | 'out';
+  amount: number;
+}
+
+/** A picture from My images in the item's frame. */
+export interface ImageProps {
+  /** Its name in My images ("dashboard.png"). */
+  file: string;
+  /** cover: fills the frame, cropping what overflows. contain: the whole picture, centred. */
+  fit: ImageFit;
+  /** circle: the frame is a square and the picture is cut to a circle in it. */
+  shape: ImageShape;
+  zoom?: ImageZoom;
+  /** A slow pan over the item's time on screen, toward that edge of the picture. */
+  pan?: PanDirection;
+}
+
 export interface Item {
   id: string;
   type: ItemType;
@@ -223,6 +246,8 @@ export interface Item {
   text?: TextProps;
   /** Required for 'icon'. */
   icon?: { name: string };
+  /** Required for 'image'. */
+  image?: ImageProps;
   /** Required for 'meter'. */
   meter?: Meter;
   /** Placed items only. */

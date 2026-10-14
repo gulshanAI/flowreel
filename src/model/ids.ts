@@ -11,6 +11,7 @@ const BASES: Record<ItemType, string> = {
   text: 'text',
   icon: 'icon',
   meter: 'meter',
+  image: 'image',
 };
 
 /** Base for new ids: the scene-code kind name, or the icon's own name for icons. */
