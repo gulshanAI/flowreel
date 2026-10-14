@@ -140,7 +140,7 @@ Every entry under `items` has exactly one **kind** key:
 | `box` | `box: users table` | Rectangle with an optional centred label (`box: ""` for none). |
 | `circle` | `circle: cache` | Circle or ellipse with an optional label. |
 | `icon` | `icon: database` | One of Flowreel's Lucide icons: only names from the **Icon names** list at the end of the Flowreel skill (see "Choosing icons"). |
-| `image` | `image: dashboard.png` | One of your pictures in My images (png, jpg, jpeg, webp, gif or svg), by its file name. See [Images](#images). |
+| `image` | `image: dashboard.png` | One of your pictures in My images (png, jpg, jpeg, webp, gif or svg), by its file name (lowercase, like `team-photo.png`). See [Images](#images). |
 | `arrow` | `arrow: users -> db` | Joins two items and follows them (see "Lines and arrows"). `[[x1, y1], [x2, y2]]` draws between two points. |
 | `line` | `line: users -> db` | Like `arrow`, without an arrowhead. |
 | `meter` | `meter: RAM` | A labelled bar that fills up over time (see "Meters"); `meter: ""` for no label. |
@@ -178,7 +178,8 @@ Some ideas have no icon of their own. Use these instead:
 
 An image shows one of your own pictures: a logo, a screenshot, an avatar, a GIF. The picture lives in My images
 on your device (Add → Images: upload, drop a file on the canvas, or paste one), and scene code names it by its
-file name. It works like a box: placement, `size`, timing, animations, moves, steps, glow and loops all apply.
+file name. The name is the one My images shows: lowercase letters, digits, `-` and `_`, with its extension, like
+`team-photo.png` (Flowreel renames uploads to fit). It works like a box: placement, `size`, timing, animations, moves, steps, glow and loops all apply.
 
 ```yaml
 - id: shot
@@ -223,8 +224,9 @@ file name. It works like a box: placement, `size`, timing, animations, moves, st
 - Or place it next to another item with `below`, `above`, `leftOf` or `rightOf`, naming that item's
   id, plus `gap` (pixels between the two edges, default 24). The item is centred on the other axis.
 - With neither, the item sits in the centre of the canvas.
-- `size: [width, height]`, or one number for a square, works for box, circle and icon. The defaults
-  are box 360×200, circle 220×220 and icon 160×160. Text sizes itself.
+- `size: [width, height]`, or one number for a square, works for box, circle, icon and image. The
+  defaults are box 360×200, circle 220×220 and icon 160×160; an image takes its picture's shape, fitted within
+  600×600 (see [Images](#images)). Text sizes itself.
 - `rotate` (degrees, clockwise) and `opacity` (0–1).
 - Lines and arrows are placed by what they connect (or by their points), never with `at`.
 
