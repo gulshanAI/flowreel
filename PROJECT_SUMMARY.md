@@ -868,5 +868,5 @@ Your own pictures as items: logos, screenshots, avatars, GIFs. Design: `docs/sup
 
 ### Verification
 
-- **Unit tests:** the examples test checks the guide's Images section and that `screenshot-tour` passes the schema and the reader.
-- **End to end:** an e2e run in Chrome adds a picture, checks it in the editor and in the exported MP4.
+- **Unit tests:** 1038 passing (72 files). Among them, the examples test checks the guide's Images section and that `screenshot-tour` passes the schema and the reader.
+- **End to end:** 13 runs in Chrome. The new `e2e/images.e2e.mjs` checks: an uploaded PNG, a pasted PNG (`paste-1.png`) and a dropped SVG and GIF write their `image:` code; on the canvas the PNG's red and blue halves, the yellow SVG and the GIF's red first frame draw, and the GIF is blue at 0.3 s; a missing picture is a dashed, empty frame; the pasted picture appears only in step 2; the export dialog lists `missing.png` as left out; the exported MP4 (h264, 240 frames) shows the PNG halves, the SVG, both GIF frames and the step's picture.

@@ -1,6 +1,9 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import type { Item, Project, SoundSource } from '../model/types';
 import { FILE_NAME, MAX_FILE_BYTES } from '../model/sound';
+import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
+import { sceneToProject } from '../scene';
+import { patchScene } from '../scene/patch';
 
 export const PROJECT_FILE_VERSION = 1;
 
@@ -91,4 +94,15 @@ export function renameFiles(project: Project, renamed: ReadonlyMap<string, strin
     items: project.items.map(renameItem),
     ...(project.sounds && { sounds: project.sounds.map((clip) => ({ ...clip, source: rename(clip.source) })) }),
   };
+}
+
+/**
+ * A project file's scene code with the files renamed on opening named as they now are. Images without a size take
+ * the shape of the picture that came in the file (now under its new name), not of the local picture that had its name.
+ */
+export function renamedScene(sceneText: string, renamed: ReadonlyMap<string, string>, imageSize: ImageSizeLookup = knownImageSize): string {
+  if (!renamed.size) return sceneText;
+  const theirs: ImageSizeLookup = (file) => imageSize(renamed.get(file) ?? file);
+  const { project } = sceneToProject(sceneText, undefined, theirs);
+  return project ? patchScene(sceneText, renameFiles(project, renamed), undefined, theirs) : sceneText;
 }

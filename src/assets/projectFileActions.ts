@@ -1,11 +1,10 @@
 import { useEditor } from '../store/useEditor';
 import { usedFileNames } from '../model/files';
 import { sceneToProject } from '../scene';
-import { patchScene } from '../scene/patch';
 import { downloadBlob } from '../export/download';
 import { exportFileName } from '../export/frameSchedule';
 import { fileStore, useFiles } from './files';
-import { MAX_PROJECT_BYTES, ProjectFileError, packProject, renameFiles, unpackProject, type PackedFile } from './projectFile';
+import { MAX_PROJECT_BYTES, ProjectFileError, packProject, renamedScene, unpackProject, type PackedFile } from './projectFile';
 
 /** Downloads the project as one .flowreel file: its scene code and its own sound files and pictures. */
 /** Returns the names of files (sounds and pictures) the project uses that aren't on this device (so aren't in the file). */
@@ -40,7 +39,7 @@ export async function openProjectFile(file: File): Promise<{ skipped: string[]; 
       skipped.push(error instanceof Error ? error.message : `${packed.name} couldn't be added`);
     }
   }
-  const { project, problems } = sceneToProject(sceneText);
-  useEditor.getState().applySceneText(renamed.size && project ? patchScene(sceneText, renameFiles(project, renamed)) : sceneText);
-  return { skipped, problems: problems.length };
+  const opened = renamedScene(sceneText, renamed);
+  useEditor.getState().applySceneText(opened);
+  return { skipped, problems: sceneToProject(opened).problems.length };
 }

@@ -682,6 +682,30 @@ describe('image items', () => {
     expect(describeAt(item(), () => undefined, false).children).toEqual([]);
   });
 
+  it('draws only the placeholder while the picture is missing or loading: no fill, border, glow or rings in the editor, nothing in the export', () => {
+    const styled = item({
+      style: { fill: '#111111', stroke: '#ffffff', strokeWidth: 4, cornerRadius: 20 },
+      glow: { windows: [{ from: 0, to: null }], color: '#f5a524', strength: 1, breathe: false, focus: false },
+      loop: newLoop('ping'),
+    });
+    const resolved = { ...REST, rings: [0.5], glow: 1 };
+    for (const look of ['missing', undefined] as const) {
+      const editor = describeItem(styled, resolved, ctx({ image: () => look, placeholders: true }));
+      expect(editor.children.map((c) => [c.kind, c.config.fill, c.config.stroke])).toEqual([
+        ['Rect', undefined, '#8a8a90'],
+        ['Text', '#8a8a90', undefined],
+      ]);
+      expect(editor.behind).toEqual([]);
+      const video = describeItem(styled, resolved, ctx({ image: () => look }));
+      expect(video.children).toEqual([]);
+      expect(video.behind).toEqual([]);
+    }
+    // With the picture, the same item has its fill, border, glow and rings.
+    const drawn = describeItem(styled, resolved, ctx({ image: () => picture() }));
+    expect(drawn.children.map((c) => c.kind)).toEqual(['Rect', 'Image', 'Rect']);
+    expect(drawn.behind).toHaveLength(3);
+  });
+
   it('glows from its frame, like a box', () => {
     const it = item({ glow: { windows: [{ from: 0, to: null }], color: '#f5a524', strength: 1, breathe: false, focus: false } });
     const d = describeAt(it, () => picture());

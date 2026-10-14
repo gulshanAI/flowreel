@@ -20,12 +20,26 @@ export function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
+/** Throws when a canvas can't draw the picture and read it back (Safari taints a canvas with an SVG holding <foreignObject>); the MP4 export reads every frame. */
+function checkReadable(image: HTMLImageElement): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  try {
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0, 1, 1);
+    context.getImageData(0, 0, 1, 1);
+  } catch {
+    throw new Error("The picture can't be drawn into a video");
+  }
+}
+
 /** Checks a picture and reads its size; a still larger than 4096 px on a side is scaled down (JPG and WebP at quality 0.92). */
 export const analyzeImage: AnalyzeImage = async (blob, mime) => {
   const typed = new Blob([blob], { type: mime });
   if (mime === 'image/svg+xml') {
     const size = svgSize(await typed.text());
-    await loadImageElement(typed);
+    checkReadable(await loadImageElement(typed));
     return { ...size, frames: 1, duration: 0, blob: typed };
   }
   if (mime === 'image/gif') {

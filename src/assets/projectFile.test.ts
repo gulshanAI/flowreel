@@ -4,7 +4,7 @@ import { defaultProject } from '../model/defaults';
 import { createItem } from '../model/createItem';
 import { newClip } from '../model/sound';
 import { MAX_FILE_BYTES } from '../model/sound';
-import { MAX_PROJECT_BYTES, packProject, renameFiles, unpackProject } from './projectFile';
+import { MAX_PROJECT_BYTES, packProject, renamedScene, renameFiles, unpackProject } from './projectFile';
 
 const bytes = (text: string) => strToU8(text);
 
@@ -102,5 +102,24 @@ describe('pictures in project files', () => {
     const bytes = new Uint8Array([137, 80, 78, 71]);
     const { files } = unpackProject(packProject('items: []\n', [{ name: 'a.png', mime: 'image/png', bytes }]));
     expect(files).toEqual([{ name: 'a.png', mime: 'image/png', bytes }]);
+  });
+});
+
+describe('opening a project file whose pictures were renamed', () => {
+  const text = 'items:\n  - { id: a, image: logo.png, at: [500, 500] }\n  - { id: b, box: B, below: a }\n';
+  // This device has its own logo.png (tall); the file's logo.png (wide) came in as logo-2.png.
+  const sizes = (file: string) => (file === 'logo.png' ? { width: 300, height: 1200 } : file === 'logo-2.png' ? { width: 1200, height: 300 } : undefined);
+
+  it('names the picture as it now is, and shapes the image by the picture that came in the file', () => {
+    const next = renamedScene(text, new Map([['logo.png', 'logo-2.png']]), sizes);
+    expect(next).toContain('image: logo-2.png');
+    expect(next).not.toContain('size:');
+    expect(next).toContain('below: a');
+    expect(sceneToProject(next, undefined, sizes).project!.items[0]).toMatchObject({ width: 600, height: 150 });
+  });
+
+  it('leaves the code as it is when nothing was renamed, or the code is not valid', () => {
+    expect(renamedScene(text, new Map(), sizes)).toBe(text);
+    expect(renamedScene('items: [', new Map([['logo.png', 'logo-2.png']]), sizes)).toBe('items: [');
   });
 });

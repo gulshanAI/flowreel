@@ -32,6 +32,7 @@ function Thumb({ name }: { name: string }) {
 export function ImagesPanel({ draggable = true, onAdded }: { draggable?: boolean; onAdded?: () => void }) {
   const images = useFiles((s) => s.images);
   const fallback = useFiles((s) => s.fallback);
+  const mayClear = useFiles((s) => s.mayClear);
   const [problem, setProblem] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
@@ -77,6 +78,7 @@ export function ImagesPanel({ draggable = true, onAdded }: { draggable?: boolean
       </div>
       {problem && <p className="hint error">{problem}</p>}
       {fallback && <p className="hint">This browser isn't keeping files: they last until you close the page. Save a project file to keep them.</p>}
+      {!fallback && mayClear && <p className="hint">The browser may clear these files. Save a project file to keep a copy.</p>}
       <div className="image-grid">
         {images.map((image) => (
           <div key={image.name} className="image-tile">

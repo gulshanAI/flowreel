@@ -513,6 +513,8 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
   };
 
   let frameBody: NodeDesc | undefined;
+  /** An image whose picture is missing or still loading: only its placeholder (editor) or nothing (export) is drawn. */
+  let noPicture = false;
   switch (item.type) {
     case 'rect':
       children.push({
@@ -574,16 +576,11 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
     case 'image': {
       if (!item.image) break;
       const radius = imageRadius(item);
-      // The glow follows the frame, whatever the picture inside it shows.
-      frameBody = { kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, cornerRadius: radius, fill: '#000000' } };
-      if (fill && fill !== 'transparent') children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, fill, cornerRadius: radius } });
       const look = ctx.image(item.image.file, imageRenderSize(item));
-      if (look && look !== 'missing') {
-        const win = imageWindow(look, { width: w, height: h }, item.image, imageProgress(item, t));
-        const source = look.frames?.length && look.delays ? look.frames[gifFrame(look.delays, t - item.start)] : look.source;
-        const round = item.image.fit === 'cover' ? radius : Math.min(radius, win.dest.width / 2, win.dest.height / 2);
-        children.push({ kind: 'Image', config: { ...win.dest, image: source, crop: win.crop, cornerRadius: round } });
-      } else if (ctx.placeholders) {
+      if (!look || look === 'missing') {
+        // The export draws nothing; the editor a dashed frame with the file name (no fill or border to double its outline).
+        noPicture = true;
+        if (!ctx.placeholders) break;
         children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, stroke: '#8a8a90', strokeWidth: 2, dash: [12, 8], cornerRadius: radius, fillEnabled: false } });
         children.push(
           textNode(
@@ -591,7 +588,15 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
             { x: 0, y: 0, width: w, height: h, text: look === 'missing' ? `${item.image.file}\nnot on this device` : item.image.file, wrap: 'word', padding: 8 },
           ),
         );
+        break;
       }
+      // The glow follows the frame, whatever the picture inside it shows.
+      frameBody = { kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, cornerRadius: radius, fill: '#000000' } };
+      if (fill && fill !== 'transparent') children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, fill, cornerRadius: radius } });
+      const win = imageWindow(look, { width: w, height: h }, item.image, imageProgress(item, t));
+      const source = look.frames?.length && look.delays ? look.frames[gifFrame(look.delays, t - item.start)] : look.source;
+      const round = item.image.fit === 'cover' ? radius : Math.min(radius, win.dest.width / 2, win.dest.height / 2);
+      children.push({ kind: 'Image', config: { ...win.dest, image: source, crop: win.crop, cornerRadius: round } });
       if (strokeWidth > 0 && stroke !== 'transparent') {
         children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, stroke, strokeWidth, cornerRadius: radius, fillEnabled: false } });
       }
@@ -601,8 +606,10 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
       // Lines and arrows without a link (none after migration) draw nothing.
       break;
   }
+  const hitBox = { x: 0, y: 0, width: w, height: h };
+  if (noPicture) return { group, children, hitBox, behind: [], isolate: false };
   // The glow follows the item's main shape: the first that isn't text (box, pill, meter track, icon), or the text itself.
   const body = frameBody ?? children.find((c) => c.kind !== 'Text') ?? children[0];
   const glow = glowNodes(body, item, r, ctx);
-  return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind: [...glow, ...rings], isolate: glow.length > 0 && group.opacity < 1 };
+  return { group, children, hitBox, behind: [...glow, ...rings], isolate: glow.length > 0 && group.opacity < 1 };
 }

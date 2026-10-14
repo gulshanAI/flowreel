@@ -227,6 +227,7 @@ try {
   assert.ok(fraction(frameAt(0.1, 670, 380, 40, 40), bluish) > 0.9, 'MP4: PNG right half blue');
   assert.ok(fraction(frameAt(0.1, 280, 980, 40, 40), reddish) > 0.9, 'MP4: GIF red at 0.1 s');
   assert.ok(fraction(frameAt(0.3, 280, 980, 40, 40), bluish) > 0.9, 'MP4: GIF blue at 0.3 s');
+  assert.ok(fraction(frameAt(0.1, 760, 980, 40, 40), yellowish) > 0.9, 'MP4: SVG yellow at 0.1 s');
   assert.ok(fraction(frameAt(4.5, 500, 1260, 80, 80), greenish) > 0.9, 'MP4: pasted green square at 4.5 s');
   assert.deepEqual(errors, []);
   console.log('E2E images OK');
