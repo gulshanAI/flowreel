@@ -8,6 +8,7 @@ import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
 import { CLIP_KEYS, IMAGE_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
+import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
 import { parseYaml } from './parse';
 import { readMoveValue, readScene } from './read';
 import { KIND_KEY } from '../model/sound';
@@ -56,16 +57,16 @@ type Remover = (keys: readonly string[]) => void;
  * each differing aspect gets an explicit value (so helpers that no longer hold become fixed values).
  * Falls back to freshly generated code when the current code is invalid or can't be made to match.
  */
-export function patchScene(text: string, project: Project, measure?: MeasureText): string {
+export function patchScene(text: string, project: Project, measure?: MeasureText, imageSize: ImageSizeLookup = knownImageSize): string {
   try {
-    return patch(text, project, measure);
+    return patch(text, project, measure, imageSize);
   } catch {
     // Documents the patcher can't edit safely (e.g. YAML anchors and aliases) get fresh code.
     return serializeProject(project);
   }
 }
 
-function patch(text: string, project: Project, measure?: MeasureText): string {
+function patch(text: string, project: Project, measure?: MeasureText, imageSize: ImageSizeLookup = knownImageSize): string {
   const { doc } = parseYaml(text);
   if (doc.errors.length || !isMap(doc.contents)) return serializeProject(project);
   if (doc.contents.flow) toBlockStyle(doc.contents);
@@ -103,7 +104,7 @@ function patch(text: string, project: Project, measure?: MeasureText): string {
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const read = readScene(doc.toJS());
     if (read.problems.length) break;
-    const { project: have, problems } = resolveScene(read.scene, measure);
+    const { project: have, problems } = resolveScene(read.scene, measure, imageSize);
     const haveSounds = have.sounds ?? [];
     const wantSounds = project.sounds ?? [];
     if (problems.length || have.items.length !== project.items.length || haveSounds.length !== wantSounds.length || (have.steps ?? []).length !== wantSteps.length) break;

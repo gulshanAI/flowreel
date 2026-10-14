@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setImageSizeLookup } from '../model/imageSizes';
 import { patchScene } from './patch';
 import { sceneToProject } from './index';
 import { serializeProject } from './serialize';
@@ -599,5 +600,30 @@ describe('image items', () => {
     const item = project.items[0];
     const patched = patchScene(styled, { ...project, items: [{ ...item, image: { file: 'a.png', fit: 'cover', shape: 'rect' } }] });
     expect(patched).not.toMatch(/fit:|pan:/);
+  });
+});
+
+describe('image items sized from My images', () => {
+  const text = `items:
+  - { id: shot, image: a.png, at: [500, 500], time: 0 - 5 }
+  - { id: box, box: Box, at: [200, 200], size: 100, time: 0 - 5 }
+`;
+  afterEach(() => setImageSizeLookup(() => undefined));
+
+  it('does not write a size for an image whose size comes from its picture', () => {
+    setImageSizeLookup((file) => (file === 'a.png' ? { width: 1200, height: 600 } : undefined));
+    const project = sceneToProject(text).project!;
+    expect(project.items[0]).toMatchObject({ width: 600, height: 300 });
+    const patched = patchScene(text, { ...project, items: project.items.map((i) => (i.id === 'box' ? { ...i, x: i.x + 50 } : i)) });
+    expect(patched).not.toMatch(/shot[^\n]*size:/);
+    expect(patched).not.toMatch(/image: a\.png[^\n]*size:/);
+    expect(patched).not.toBe(text);
+  });
+
+  it('writes the size when the image itself is resized', () => {
+    setImageSizeLookup((file) => (file === 'a.png' ? { width: 1200, height: 600 } : undefined));
+    const project = sceneToProject(text).project!;
+    const patched = patchScene(text, { ...project, items: project.items.map((i) => (i.id === 'shot' ? { ...i, width: 300, height: 150 } : i)) });
+    expect(patched).toMatch(/image: a\.png[^\n]*size: \[300, 150\]/);
   });
 });
