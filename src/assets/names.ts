@@ -36,6 +36,12 @@ export function fileNameFor(raw: string, mime = ''): string {
   return `${base}.${hasExtension ? raw.slice(dot + 1).toLowerCase() : extensionFor(mime)}`;
 }
 
+/** The name with another extension: "logo.jfif" → "logo.jpg" (added when the name has none). */
+export function withExtension(name: string, extension: string): string {
+  const dot = name.lastIndexOf('.');
+  return `${dot > 0 ? name.slice(0, dot) : name}.${extension}`;
+}
+
 /** `name`, or name-2, name-3, … (before the extension), whichever isn't taken. */
 export function uniqueFileName(name: string, taken: ReadonlySet<string>): string {
   if (!taken.has(name)) return name;

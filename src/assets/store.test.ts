@@ -117,6 +117,18 @@ describe('My images in the file store', () => {
     expect((await store.list())[0].mime).toBe('image/jpeg');
   });
 
+  it.each([
+    ['logo.jfif', 'image/jpeg', 'logo.jpg'],
+    ['logo.pjpeg', 'image/jpeg', 'logo.jpg'],
+    ['logo.jpe', 'image/jpeg', 'logo.jpg'],
+    ['shot.txt', 'image/png', 'shot.png'],
+  ])('names %s (%s) with its type’s extension, which scene code accepts', async (preferred, type, name) => {
+    const store = createFileStore(memoryBackend(), analyze(1), undefined, info());
+    expect(await store.addImage(new Blob(['x'], { type }), preferred)).toBe(name);
+    expect(await store.addImage(new Blob(['x'], { type }), preferred)).toBe(name);
+    expect((await store.list()).map((f) => [f.name, f.mime])).toEqual([[name, type]]);
+  });
+
   it('keeps the scaled-down picture the analyser returns', async () => {
     const small = new Blob(['small'], { type: 'image/png' });
     const store = createFileStore(memoryBackend(), analyze(1), undefined, info({ blob: small, width: 4096, height: 2048 }));

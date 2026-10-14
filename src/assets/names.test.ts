@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FILE_NAME } from '../model/sound';
-import { extensionFor, fileNameFor, pasteName, recordingName, uniqueFileName } from './names';
+import { extensionFor, fileNameFor, pasteName, recordingName, uniqueFileName, withExtension } from './names';
 
 describe('file names', () => {
   it('turn any name into one scene code accepts', () => {
@@ -33,6 +33,12 @@ describe('image names', () => {
     expect(fileNameFor('My Logo (final).PNG')).toBe('my-logo-final.png');
     expect(fileNameFor('', 'image/jpeg')).toBe('image.jpg');
     expect(fileNameFor('shot', 'image/svg+xml')).toBe('shot.svg');
+  });
+
+  it('swaps an extension, or adds one', () => {
+    expect(withExtension(fileNameFor('Logo.JFIF', 'image/jpeg'), 'jpg')).toBe('logo.jpg');
+    expect(withExtension('a.b.jpe', 'jpg')).toBe('a.b.jpg');
+    expect(withExtension('shot', 'png')).toBe('shot.png');
   });
 
   it('names pastes paste-1, paste-2, … by type', () => {

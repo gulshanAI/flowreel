@@ -1,6 +1,6 @@
 import { MAX_FILE_BYTES, MAX_FILE_SECONDS } from '../model/sound';
-import { MAX_GIF_FRAMES, MAX_GIF_PIXELS, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, imageMimeFor, isImageMime } from '../model/image';
-import { uniqueFileName } from './names';
+import { MAX_GIF_FRAMES, MAX_GIF_PIXELS, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, imageMimeFor, isImageFileName, isImageMime } from '../model/image';
+import { extensionFor, uniqueFileName, withExtension } from './names';
 
 /** A file in My sounds or My images, without its bytes. */
 export interface FileMeta {
@@ -187,8 +187,10 @@ export function createFileStore(backend: FileBackend, analyze: Analyze, probeDur
         const mime = isImageMime(type) ? type : imageMimeFor(preferred);
         if (!mime || !analyzeImage) throw new FileProblem(`${preferred} isn't a picture Flowreel can use; try a PNG, JPG, WebP, GIF or SVG file`);
         if (blob.size > MAX_IMAGE_BYTES) throw new FileProblem(`${preferred} is larger than 20 MB`);
-        const existing = await backend.get(preferred);
-        if (existing && (await sameBytes(existing.blob, blob))) return preferred;
+        // A picture of a type we know under an extension scene code doesn't (logo.jfif) is named with its type's (logo.jpg).
+        const wanted = isImageFileName(preferred) ? preferred : withExtension(preferred, extensionFor(mime));
+        const existing = await backend.get(wanted);
+        if (existing && (await sameBytes(existing.blob, blob))) return wanted;
         let info: ImageInfo;
         try {
           info = await analyzeImage(blob, mime);
@@ -199,7 +201,7 @@ export function createFileStore(backend: FileBackend, analyze: Analyze, probeDur
           if (Math.max(info.width, info.height) > MAX_IMAGE_SIDE) throw new FileProblem(`${preferred} is larger than ${MAX_IMAGE_SIDE} px; try a smaller GIF`);
           if (info.frames > MAX_GIF_FRAMES || info.frames * info.width * info.height > MAX_GIF_PIXELS) throw new FileProblem(`${preferred} has too many frames; try a shorter or smaller GIF`);
         }
-        const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
+        const name = uniqueFileName(wanted, new Set((await backend.list()).map((file) => file.name)));
         const kept = info.blob.type === mime ? info.blob : new Blob([info.blob], { type: mime });
         await put(
           { name, kind: 'image', mime, size: kept.size, duration: info.duration, peaks: [], width: info.width, height: info.height, frames: info.frames, added: Date.now(), blob: kept },
