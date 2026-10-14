@@ -15,6 +15,7 @@ import { useEditor } from '../store/useEditor';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
 import { CanvasSizeField } from './CanvasSizeField';
+import { ImageSection } from './ImageSection';
 import { IconPicker } from './IconPicker';
 import { BackgroundSection } from './BackgroundSection';
 import { ClipProperties } from './ClipProperties';
@@ -118,9 +119,9 @@ function ItemProperties({ item }: { item: Item }) {
             <>
               <NumberField label="X" value={item.x} onChange={(x) => update({ x })} />
               <NumberField label="Y" value={item.y} onChange={(y) => update({ y })} />
-              {item.type !== 'text' && <NumberField label="W" value={item.width} min={1} onChange={(width) => update({ width })} />}
+              {item.type !== 'text' && <NumberField label="W" value={item.width} min={1} onChange={(width) => update(item.image?.shape === 'circle' ? { width, height: width } : { width })} />}
               {item.type !== 'text' && !isLine && (
-                <NumberField label="H" value={item.height} min={1} onChange={(height) => update({ height })} />
+                <NumberField label="H" value={item.height} min={1} onChange={(height) => update(item.image?.shape === 'circle' ? { width: height, height } : { height })} />
               )}
               <NumberField label="Rotate" value={item.rotation} suffix="°" onChange={(rotation) => update({ rotation })} />
             </>
@@ -135,6 +136,8 @@ function ItemProperties({ item }: { item: Item }) {
           />
         </div>
       </Section>
+
+      {item.type === 'image' && item.image && <ImageSection item={item} update={update} />}
 
       {isShape && (
         <Section title="Style">
