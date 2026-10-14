@@ -33,6 +33,12 @@ describe('examples, guide and schema agree', () => {
 
   it.each([
     ['a misspelt key', { items: [{ text: 'a', colour: '#ffffff' }] }],
+    ['an image without an extension', { items: [{ image: 'logo' }] }],
+    ['an image that is not a picture', { items: [{ image: 'song.mp3' }] }],
+    ['an unknown fit', { items: [{ image: 'a.png', fit: 'stretch' }] }],
+    ['an unknown pan', { items: [{ image: 'a.png', pan: 'diagonal' }] }],
+    ['a zoom that is neither in nor out', { items: [{ image: 'a.png', zoom: 'sideways' }] }],
+    ['a fit on a box', { items: [{ box: 'a', fit: 'cover' }] }],
     ['two kinds in one item', { items: [{ text: 'a', box: 'b' }] }],
     ['typewriter on a box', { items: [{ box: 'b', in: 'typewriter' }] }],
     ['a named color', { items: [{ box: 'b', fill: 'red' }] }],
@@ -75,6 +81,11 @@ describe('examples, guide and schema agree', () => {
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('accepts every image key in the schema', () => {
+    const scene = { items: [{ id: 'a', image: 'a.png', size: [200, 100], fit: 'contain', shape: 'rect', radius: 8, fill: '#000000', border: '#ffffff', borderWidth: 2, zoom: 'in 30%', pan: 'up', glow: true, loop: 'pulse', in: 'pop', moves: [{ time: 1, border: '#ffffff' }] }] };
+    expect(validate(scene), JSON.stringify(validate.errors)).toBe(true);
   });
 
   it('documents moves in the guide', () => {

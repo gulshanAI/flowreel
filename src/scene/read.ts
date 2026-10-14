@@ -1,4 +1,5 @@
-import type { Easing, FontWeight, LinkEnd } from '../model/types';
+import type { Easing, FontWeight, ImageZoom, LinkEnd } from '../model/types';
+import { DEFAULT_ZOOM, IMAGE_FITS, IMAGE_SHAPES, PAN_DIRECTIONS, ZOOM_RANGE, isImageFileName } from '../model/image';
 import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, DEFAULT_STEP_HOLD, MAX_MOVES, MAX_STEPS, MIN_MOVE_LENGTH, MIN_STEP_HOLD, MOVE_SCALE } from '../model/defaults';
 import { moveColorKeys } from '../engine/move';
 import { ID_PATTERN } from '../model/ids';
@@ -292,6 +293,24 @@ class Reader {
 
   bool(value: unknown, path: Path): boolean | undefined {
     return typeof value === 'boolean' ? value : this.fail(path, `expected true or false, got ${show(value)}`);
+  }
+
+  /** A picture in My images: a file name with an image extension. */
+  imageFile(value: unknown, path: Path): string | undefined {
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!name || !isFileName(name)) return this.fail(path, `an image is a file name with its extension, like logo.png, got ${show(value)}`);
+    if (!isImageFileName(name)) return this.fail(path, `"${name}": images are png, jpg, jpeg, webp, gif or svg files`);
+    if (!FILE_NAME.test(name)) return this.fail(path, `"${name}": file names use lowercase letters, digits, - and _, with an extension, like team-photo.png`);
+    return name;
+  }
+
+  /** `in` or `out`, with an optional amount: `in 30%`. */
+  zoom(value: unknown, path: Path): ImageZoom | undefined {
+    const match = typeof value === 'string' ? /^\s*(in|out)(?:\s+(\d+(?:\.\d+)?)\s*%)?\s*$/.exec(value) : null;
+    if (!match) return this.fail(path, `zoom is in or out, optionally with an amount like "in 30%", got ${show(value)}`);
+    const amount = match[2] === undefined ? DEFAULT_ZOOM : Number(match[2]) / 100;
+    if (amount < ZOOM_RANGE[0] || amount > ZOOM_RANGE[1]) return this.fail(path, 'a zoom amount is from 1% to 100%');
+    return { direction: match[1] as ImageZoom['direction'], amount };
   }
 
   /** A built-in sound name (`whoosh`) or a file in My sounds (`intro.webm`). */
@@ -617,6 +636,13 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (raw.route !== undefined) item.route = r.oneOf(raw.route, ROUTE_NAMES, at('route'), 'route');
   if (raw.dash !== undefined) item.dash = r.bool(raw.dash, at('dash'));
   if (raw.heads !== undefined) item.heads = r.oneOf(raw.heads, HEAD_NAMES, at('heads'), 'heads');
+  if (raw.fit !== undefined) item.fit = r.oneOf(raw.fit, IMAGE_FITS, at('fit'), 'fit');
+  if (raw.shape !== undefined) item.shape = r.oneOf(raw.shape, IMAGE_SHAPES, at('shape'), 'shape');
+  if (raw.zoom !== undefined) item.zoom = r.zoom(raw.zoom, at('zoom'));
+  if (raw.pan !== undefined) item.pan = r.oneOf(raw.pan, PAN_DIRECTIONS, at('pan'), 'pan');
+  if (item.shape === 'circle' && item.size && item.size[0] !== item.size[1]) {
+    r.fail(at('size'), `a circle image takes one size, like size: ${item.size[0]}`);
+  }
   if ((kind === 'line' || kind === 'arrow') && raw.label !== undefined) item.label = r.text(raw.label, at('label'));
   if (raw.flow !== undefined) {
     const dots = r.number(raw.flow, at('flow'), 0, 50);
@@ -654,6 +680,11 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
     case 'meter':
       item.label = value === null || value === undefined || typeof value === 'boolean' || value === '' ? null : r.text(value, path);
       break;
+    case 'image': {
+      const file = r.imageFile(value, path);
+      if (file) item.image = file;
+      break;
+    }
     case 'icon': {
       const name = r.text(value, path);
       if (name === undefined) break;

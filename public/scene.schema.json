@@ -797,6 +797,88 @@
       },
       "unevaluatedProperties": false
     },
+    "imageItem": {
+      "type": "object",
+      "required": [
+        "image"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "$ref": "#/$defs/placed"
+        },
+        {
+          "$ref": "#/$defs/loop"
+        },
+        {
+          "$ref": "#/$defs/glow"
+        }
+      ],
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/imageFile"
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "fit": {
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "description": "cover fills the frame and crops (default); contain shows the whole picture."
+        },
+        "shape": {
+          "enum": [
+            "rect",
+            "circle"
+          ],
+          "description": "circle cuts the picture to a circle in a square frame."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fill": {
+          "$ref": "#/$defs/color"
+        },
+        "border": {
+          "$ref": "#/$defs/color"
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "zoom": {
+          "type": "string",
+          "pattern": "^\\s*(in|out)(\\s+\\d+(\\.\\d+)?\\s*%)?\\s*$",
+          "description": "A slow zoom over its time on screen: in or out, optionally with an amount (in 30%)."
+        },
+        "pan": {
+          "enum": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ],
+          "description": "A slow pan toward that edge of the picture."
+        },
+        "in": {
+          "$ref": "#/$defs/animCommon"
+        },
+        "out": {
+          "$ref": "#/$defs/animCommon"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "imageFile": {
+      "description": "A picture in My images: png, jpg, jpeg, webp, gif or svg.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*\\.(png|jpe?g|webp|gif|svg)$"
+    },
     "lineValue": {
       "oneOf": [
         {
@@ -1046,6 +1128,9 @@
         },
         {
           "$ref": "#/$defs/iconItem"
+        },
+        {
+          "$ref": "#/$defs/imageItem"
         },
         {
           "$ref": "#/$defs/lineItem"

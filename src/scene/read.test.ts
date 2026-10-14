@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parse as parseYamlText } from 'yaml';
 import { readMoveValue, readScene } from './read';
 import { sceneToProject } from './index';
 
@@ -511,5 +512,62 @@ describe('steps', () => {
   it('refuses timing on items steps add', () => {
     const { problems } = readScene({ items: [{ id: 'a', box: 'a', time: '1 - 3' }], steps: [{ add: 'a' }] });
     expect(problems.map((p) => `${p.path.join('.')}: ${p.message}`)).toEqual(['items.0.time: steps time this item (step 1 adds it); remove time']);
+  });
+});
+
+describe('image items', () => {
+  const readText = (text: string) => readScene(parseYamlText(text));
+
+  it('reads an image and its keys', () => {
+    const { scene, problems } = readText(`items:
+  - id: shot
+    image: dashboard.png
+    size: [800, 500]
+    fit: contain
+    radius: 24
+    fill: "#161618"
+    border: "#2c2c31"
+    borderWidth: 2
+    zoom: in 30%
+    pan: left
+`);
+    expect(problems).toEqual([]);
+    expect(scene.items[0]).toMatchObject({
+      kind: 'image',
+      image: 'dashboard.png',
+      size: [800, 500],
+      fit: 'contain',
+      radius: 24,
+      zoom: { direction: 'in', amount: 0.3 },
+      pan: 'left',
+    });
+  });
+
+  it('defaults a zoom amount to 15%', () => {
+    expect(readText('items:\n  - { image: a.png, zoom: out }').scene.items[0].zoom).toEqual({ direction: 'out', amount: 0.15 });
+  });
+
+  it.each([
+    ['image: logo', 'an image is a file name with its extension, like logo.png'],
+    ['image: song.mp3', 'images are png, jpg, jpeg, webp, gif or svg files'],
+    ['image: My Logo.png', 'file names use lowercase letters'],
+    ['{ image: a.png, zoom: sideways }', 'zoom is in or out'],
+    ['{ image: a.png, zoom: in 300% }', 'a zoom amount is from 1% to 100%'],
+    ['{ image: a.png, pan: diagonal }', 'unknown pan'],
+    ['{ image: a.png, fit: stretch }', 'unknown fit'],
+    ['{ image: a.png, shape: circle, size: [200, 100] }', 'a circle image takes one size, like size: 200'],
+    ['{ image: a.png, in: typewriter }', 'typewriter only works on text'],
+    ['{ image: a.png, color: "#ffffff" }', 'color'],
+    ['{ box: a, fit: cover }', 'fit'],
+  ])('refuses %s', (itemText, message) => {
+    const { problems } = readText(`items:\n  - ${itemText}\n`);
+    expect(problems.map((p) => p.message).join('\n')).toContain(message);
+  });
+
+  it('lets image moves change fill and border, not color', () => {
+    const ok = readText('items:\n  - { image: a.png, moves: [{ time: 1, border: "#ffffff", fill: "#000000" }] }');
+    expect(ok.problems).toEqual([]);
+    const bad = readText('items:\n  - { image: a.png, moves: [{ time: 1, color: "#ffffff" }] }');
+    expect(bad.problems[0].message).toContain("color doesn't apply to image moves");
   });
 });

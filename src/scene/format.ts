@@ -1,4 +1,4 @@
-import type { AnimType, CaptionStyle, Easing, FontWeight, GlowWindow, Heads, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
+import type { AnimType, CaptionStyle, Easing, FontWeight, GlowWindow, Heads, ImageFit, ImageShape, ImageZoom, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, PanDirection, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter', 'image'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -73,6 +73,12 @@ export interface SceneItem {
   /** text: its content; box and circle: the label (null for none); line and arrow: the `label` key. */
   label?: string | null;
   icon?: string;
+  /** Images: the picture's name in My images, and how it sits in its frame. */
+  image?: string;
+  fit?: ImageFit;
+  shape?: ImageShape;
+  zoom?: ImageZoom;
+  pan?: PanDirection;
   link?: { from: LinkEnd; to: LinkEnd };
   route?: Route;
   dash?: boolean;
@@ -224,6 +230,7 @@ export const MOVE_KEYS = ['time', 'to', 'along', 'turn', 'scale', 'rotate', 'opa
 export const MOVE_CHANGE_KEYS = ['to', 'along', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
 
 export const GLOW_KEYS = ['glow', 'glowColor', 'glowStrength', 'breathe', 'focus'] as const;
+export const IMAGE_KEYS = ['fit', 'shape', 'zoom', 'pan'] as const;
 export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
 /** Keys each kind accepts. */
@@ -234,7 +241,7 @@ export const KEYS_FOR: Record<Kind, readonly string[]> = {
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOPING, ...GLOW_KEYS],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
-  image: ['image', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LOOPING, ...GLOW_KEYS],
+  image: ['image', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...IMAGE_KEYS, ...LOOPING, ...GLOW_KEYS],
   meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOPING, ...GLOW_KEYS],
 };
 
