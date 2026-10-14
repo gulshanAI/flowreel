@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FILE_NAME } from '../model/sound';
-import { extensionFor, fileNameFor, recordingName, uniqueFileName } from './names';
+import { extensionFor, fileNameFor, pasteName, recordingName, uniqueFileName } from './names';
 
 describe('file names', () => {
   it('turn any name into one scene code accepts', () => {
@@ -25,5 +25,19 @@ describe('file names', () => {
   it('number recordings voice-1, voice-2, …', () => {
     expect(recordingName('audio/webm', new Set(['voice-1.webm']))).toBe('voice-2.webm');
     expect(recordingName('audio/mp4', new Set())).toBe('voice-1.m4a');
+  });
+});
+
+describe('image names', () => {
+  it('names images from their file names and types', () => {
+    expect(fileNameFor('My Logo (final).PNG')).toBe('my-logo-final.png');
+    expect(fileNameFor('', 'image/jpeg')).toBe('image.jpg');
+    expect(fileNameFor('shot', 'image/svg+xml')).toBe('shot.svg');
+  });
+
+  it('names pastes paste-1, paste-2, … by type', () => {
+    expect(pasteName('image/png', new Set())).toBe('paste-1.png');
+    expect(pasteName('image/png', new Set(['paste-1.png']))).toBe('paste-2.png');
+    expect(pasteName('image/jpeg', new Set())).toBe('paste-1.jpg');
   });
 });

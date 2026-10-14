@@ -21,6 +21,7 @@
     "@mediabunny/aac-encoder": "^1.61.3",
     "codemirror": "^6.0.2",
     "fflate": "^0.8.2",
+    "gifuct-js": "2.1.2",
     "konva": "^10.7.1",
     "lucide-static": "^1.54.0",
     "mediabunny": "^1.61.3",

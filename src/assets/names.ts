@@ -9,6 +9,11 @@ const EXTENSIONS: Record<string, string> = {
   'audio/x-wav': 'wav',
   'audio/wave': 'wav',
   'audio/flac': 'flac',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
 };
 
 /** The extension for a type like "audio/webm;codecs=opus" ("webm"); "audio" when unknown. */
@@ -27,7 +32,7 @@ export function fileNameFor(raw: string, mime = ''): string {
       .toLowerCase()
       .replace(/[^a-z0-9_]+/g, '-')
       .replace(/^[-_]+|[-_]+$/g, '')
-      .slice(0, 60) || 'sound';
+      .slice(0, 60) || (mime.startsWith('image/') ? 'image' : 'sound');
   return `${base}.${hasExtension ? raw.slice(dot + 1).toLowerCase() : extensionFor(mime)}`;
 }
 
@@ -45,4 +50,10 @@ export function uniqueFileName(name: string, taken: ReadonlySet<string>): string
 export function recordingName(mime: string, taken: ReadonlySet<string>): string {
   const extension = extensionFor(mime);
   for (let n = 1; ; n++) if (!taken.has(`voice-${n}.${extension}`)) return `voice-${n}.${extension}`;
+}
+
+/** A pasted picture's name: paste-1.png, paste-2.png, … */
+export function pasteName(mime: string, taken: ReadonlySet<string>): string {
+  const extension = extensionFor(mime) === 'audio' ? 'png' : extensionFor(mime);
+  for (let n = 1; ; n++) if (!taken.has(`paste-${n}.${extension}`)) return `paste-${n}.${extension}`;
 }

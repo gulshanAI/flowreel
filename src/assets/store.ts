@@ -1,7 +1,8 @@
 import { MAX_FILE_BYTES, MAX_FILE_SECONDS } from '../model/sound';
+import { MAX_GIF_FRAMES, MAX_GIF_PIXELS, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, imageMimeFor, isImageMime } from '../model/image';
 import { uniqueFileName } from './names';
 
-/** A sound in My sounds, without its bytes. */
+/** A file in My sounds or My images, without its bytes. */
 export interface FileMeta {
   name: string;
   mime: string;
@@ -11,6 +12,12 @@ export interface FileMeta {
   /** The waveform (see peaksOf). */
   peaks: number[];
   added: number;
+  /** 'image' for a picture in My images; absent for a sound. */
+  kind?: 'image';
+  /** Pictures: their size in pixels (after any scaling down), and their frame count (1 for stills). */
+  width?: number;
+  height?: number;
+  frames?: number;
 }
 
 export interface FileRecord extends FileMeta {
@@ -34,11 +41,26 @@ export class FileProblem extends Error {}
 /** Reads a sound's length cheaply, before it is decoded; null when that can't be told. */
 export type ProbeDuration = (blob: Blob) => Promise<number | null>;
 
+export interface ImageInfo {
+  width: number;
+  height: number;
+  frames: number;
+  /** A GIF's loop length in seconds; 0 for stills. */
+  duration: number;
+  /** What to keep: the file, or a scaled-down copy. */
+  blob: Blob;
+}
+
+/** Reads a picture's size and frames, scaling a still over 4096 px down; throws when it can't be decoded. */
+export type AnalyzeImage = (blob: Blob, mime: string) => Promise<ImageInfo>;
+
 export interface FileStore {
   list(): Promise<FileMeta[]>;
   get(name: string): Promise<FileRecord | undefined>;
   /** Adds a sound under a free name based on `preferred` (a valid file name) and returns that name; the same name and bytes is reused. */
   add(blob: Blob, preferred: string): Promise<string>;
+  /** Adds a picture under a free name based on `preferred`, and returns that name; the same name and bytes is reused. */
+  addImage(blob: Blob, preferred: string): Promise<string>;
   remove(name: string): Promise<void>;
 }
 
@@ -49,6 +71,7 @@ const meta = (record: FileRecord): FileMeta => ({
   duration: record.duration,
   peaks: record.peaks,
   added: record.added,
+  ...(record.kind && { kind: record.kind, width: record.width, height: record.height, frames: record.frames }),
 });
 
 export function memoryBackend(): FileBackend {
@@ -118,13 +141,22 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   return true;
 }
 
-export function createFileStore(backend: FileBackend, analyze: Analyze, probeDuration?: ProbeDuration): FileStore {
+export function createFileStore(backend: FileBackend, analyze: Analyze, probeDuration?: ProbeDuration, analyzeImage?: AnalyzeImage): FileStore {
   // Name picking and writing happen one add (or remove) at a time, so simultaneous adds never pick the same name.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
     const run = queue.then(task, task);
     queue = run.catch(() => undefined);
     return run;
+  };
+  const put = async (record: FileRecord, preferred: string) => {
+    try {
+      await backend.put(record);
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === 'QuotaExceededError')
+        throw new FileProblem(`There isn't enough space on this device for ${preferred}; remove some files from My sounds or My images, or save a project file.`);
+      throw error;
+    }
   };
   return {
     list: () => backend.list(),
@@ -146,13 +178,33 @@ export function createFileStore(backend: FileBackend, analyze: Analyze, probeDur
         }
         if (info.duration > MAX_FILE_SECONDS) throw tooLong();
         const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
+        await put({ name, mime: blob.type, size: blob.size, duration: info.duration, peaks: info.peaks, added: Date.now(), blob }, preferred);
+        return name;
+      }),
+    addImage: (blob, preferred) =>
+      serial(async () => {
+        const type = blob.type.split(';')[0].trim().toLowerCase();
+        const mime = isImageMime(type) ? type : imageMimeFor(preferred);
+        if (!mime || !analyzeImage) throw new FileProblem(`${preferred} isn't a picture Flowreel can use; try a PNG, JPG, WebP, GIF or SVG file`);
+        if (blob.size > MAX_IMAGE_BYTES) throw new FileProblem(`${preferred} is larger than 20 MB`);
+        const existing = await backend.get(preferred);
+        if (existing && (await sameBytes(existing.blob, blob))) return preferred;
+        let info: ImageInfo;
         try {
-          await backend.put({ name, mime: blob.type, size: blob.size, duration: info.duration, peaks: info.peaks, added: Date.now(), blob });
-        } catch (error) {
-          if ((error as { name?: string } | null)?.name === 'QuotaExceededError')
-            throw new FileProblem(`There isn't enough space on this device for ${preferred}; remove some files from My sounds or save a project file.`);
-          throw error;
+          info = await analyzeImage(blob, mime);
+        } catch {
+          throw new FileProblem(`Flowreel can't read ${preferred}; try a PNG, JPG, WebP, GIF or SVG file`);
         }
+        if (mime === 'image/gif') {
+          if (Math.max(info.width, info.height) > MAX_IMAGE_SIDE) throw new FileProblem(`${preferred} is larger than ${MAX_IMAGE_SIDE} px; try a smaller GIF`);
+          if (info.frames > MAX_GIF_FRAMES || info.frames * info.width * info.height > MAX_GIF_PIXELS) throw new FileProblem(`${preferred} has too many frames; try a shorter or smaller GIF`);
+        }
+        const name = uniqueFileName(preferred, new Set((await backend.list()).map((file) => file.name)));
+        const kept = info.blob.type === mime ? info.blob : new Blob([info.blob], { type: mime });
+        await put(
+          { name, kind: 'image', mime, size: kept.size, duration: info.duration, peaks: [], width: info.width, height: info.height, frames: info.frames, added: Date.now(), blob: kept },
+          preferred,
+        );
         return name;
       }),
     remove: (name) => serial(() => backend.remove(name)),
