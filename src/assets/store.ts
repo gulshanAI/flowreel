@@ -199,6 +199,7 @@ export function createFileStore(backend: FileBackend, analyze: Analyze, probeDur
         }
         if (mime === 'image/gif') {
           if (Math.max(info.width, info.height) > MAX_IMAGE_SIDE) throw new FileProblem(`${preferred} is larger than ${MAX_IMAGE_SIDE} px; try a smaller GIF`);
+          // The analyser refuses frames reaching outside the GIF, so this bounds every frame decoding holds.
           if (info.frames > MAX_GIF_FRAMES || info.frames * info.width * info.height > MAX_GIF_PIXELS) throw new FileProblem(`${preferred} has too many frames; try a shorter or smaller GIF`);
         }
         const name = uniqueFileName(wanted, new Set((await backend.list()).map((file) => file.name)));

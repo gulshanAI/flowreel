@@ -1,5 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { decompressFrames } from 'gifuct-js';
 import { composeGif, gifFrames, gifInfo } from './gif';
+
+vi.mock('gifuct-js', async (original) => {
+  const gifuct = await original<typeof import('gifuct-js')>();
+  return { ...gifuct, decompressFrames: vi.fn(gifuct.decompressFrames) };
+});
+
+/** A GIF of `width`×`height` with one frame at `frame` ([left, top, width, height]) and no pixel data. */
+function handMadeGif(width: number, height: number, frame: [number, number, number, number]): Uint8Array {
+  const le = (n: number) => [n & 255, n >> 8];
+  return Uint8Array.from([
+    ...Array.from('GIF89a', (c) => c.charCodeAt(0)),
+    // Logical screen: size, no colour table.
+    ...le(width), ...le(height), 0, 0, 0,
+    // Image descriptor, then image data (code size 2, no blocks), then the trailer.
+    0x2c, ...frame.flatMap(le), 0,
+    2, 0,
+    0x3b,
+  ]);
+}
 
 // A 4×4 GIF made with ffmpeg: frame 1 red, frame 2 blue, 0.2 s each, looping.
 const TINY = Uint8Array.from(
@@ -24,6 +44,26 @@ describe('GIFs', () => {
 
   it('throws for bytes that are not a GIF with frames', () => {
     expect(() => gifInfo(new Uint8Array([1, 2, 3]))).toThrow();
+  });
+
+  it('reads a GIF whose frames stay within it', () => {
+    expect(gifInfo(handMadeGif(10, 10, [6, 6, 4, 4]))).toMatchObject({ width: 10, height: 10, frames: 1 });
+  });
+
+  it('refuses a frame larger than the GIF or reaching past its edge, without decoding it', () => {
+    vi.mocked(decompressFrames).mockClear();
+    for (const frame of [[0, 0, 3000, 3000], [8, 0, 4, 4], [0, 9, 1, 2]] as [number, number, number, number][]) {
+      const gif = handMadeGif(10, 10, frame);
+      expect(() => gifInfo(gif)).toThrow('A frame of this GIF reaches outside it');
+      expect(() => gifFrames(gif)).toThrow('A frame of this GIF reaches outside it');
+    }
+    expect(decompressFrames).not.toHaveBeenCalled();
+  });
+
+  it('refuses to decode a GIF over 4096 px', () => {
+    vi.mocked(decompressFrames).mockClear();
+    expect(() => gifFrames(handMadeGif(5000, 1, [0, 0, 5000, 1]))).toThrow('larger than 4096 px');
+    expect(decompressFrames).not.toHaveBeenCalled();
   });
 
   it('composes patches: transparent pixels keep what is below, disposal 2 clears, disposal 3 restores', () => {

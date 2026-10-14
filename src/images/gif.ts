@@ -1,4 +1,5 @@
-import { decompressFrames, parseGIF, type ParsedFrame } from 'gifuct-js';
+import { decompressFrames, parseGIF, type ParsedFrame, type ParsedGif } from 'gifuct-js';
+import { MAX_IMAGE_SIDE } from '../model/image';
 
 /** Browsers show delays under 20 ms as 100 ms; so do we. */
 const delaySeconds = (ms: number): number => (ms < 20 ? 0.1 : ms / 1000);
@@ -9,11 +10,25 @@ const parse = (bytes: Uint8Array) => {
   return gif;
 };
 
-/** A GIF's size, frame count and loop length (seconds), read without decoding its pixels. */
+/**
+ * The GIF's image frames; throws when one reaches outside the GIF. gifuct-js decodes each frame at its own size,
+ * whatever the GIF's, so a tiny file could otherwise claim huge frames. Kept within the GIF, no frame is larger than
+ * it, so width × height × frames bounds every frame decoding holds.
+ */
+function imageFrames(gif: ParsedGif): { gce?: { delay: number } }[] {
+  const frames = gif.frames.flatMap((frame) => ('image' in frame ? [frame] : []));
+  if (!frames.length) throw new Error('This GIF has no frames');
+  for (const { image } of frames) {
+    const { left, top, width, height } = image.descriptor;
+    if (left + width > gif.lsd.width || top + height > gif.lsd.height) throw new Error('A frame of this GIF reaches outside it');
+  }
+  return frames;
+}
+
+/** A GIF's size, frame count and loop length (seconds), read without decoding its pixels; throws for a frame outside the GIF. */
 export function gifInfo(bytes: Uint8Array): { width: number; height: number; frames: number; duration: number } {
   const gif = parse(bytes);
-  const frames = gif.frames.filter((frame) => 'image' in frame) as { gce?: { delay: number } }[];
-  if (!frames.length) throw new Error('This GIF has no frames');
+  const frames = imageFrames(gif);
   const duration = frames.reduce((sum, frame) => sum + delaySeconds((frame.gce?.delay ?? 0) * 10), 0);
   return { width: gif.lsd.width, height: gif.lsd.height, frames: frames.length, duration: Math.round(duration * 1000) / 1000 };
 }
@@ -51,11 +66,12 @@ export function composeGif(width: number, height: number, frames: readonly Patch
   return out;
 }
 
-/** Every frame of a GIF, decoded at full size, with how long each shows (seconds). */
+/** Every frame of a GIF, decoded at full size, with how long each shows (seconds); a GIF over 4096 px or with a frame outside it is refused before decoding. */
 export function gifFrames(bytes: Uint8Array): { width: number; height: number; pixels: Uint8ClampedArray[]; delays: number[] } {
   const gif = parse(bytes);
-  const frames = decompressFrames(gif, true);
-  if (!frames.length) throw new Error('This GIF has no frames');
   const { width, height } = gif.lsd;
+  if (Math.max(width, height) > MAX_IMAGE_SIDE) throw new Error(`This GIF is larger than ${MAX_IMAGE_SIDE} px`);
+  imageFrames(gif);
+  const frames = decompressFrames(gif, true);
   return { width, height, pixels: composeGif(width, height, frames), delays: frames.map((frame) => delaySeconds(frame.delay)) };
 }
