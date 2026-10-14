@@ -29,14 +29,63 @@ describe('the image cache', () => {
     expect(decode).toHaveBeenCalledTimes(1);
   });
 
-  it('draws an SVG again for a bigger size, showing the smaller one meanwhile', async () => {
-    const decode = vi.fn(async (_b: Blob, _m: FileMeta, size: number) => loaded(size));
-    const cache = createImageCache({ ready: () => true, meta: () => meta('a.svg', { mime: 'image/svg+xml' }), read: async () => new Blob(['<svg/>']), decode });
-    await cache.load('a.svg', 128);
-    expect((cache.get('a.svg', 128) as LoadedImage).width).toBe(128);
-    expect((cache.get('a.svg', 512) as LoadedImage).width).toBe(128);
-    await cache.load('a.svg', 512);
-    expect((cache.get('a.svg', 512) as LoadedImage).width).toBe(512);
+  describe('SVGs, drawn at a size', () => {
+    /** A drawing whose canvas is `size` px wide, like decodeImage's. */
+    const drawing = (size: number): LoadedImage => ({ source: { width: size, height: size / 2 } as unknown as CanvasImageSource, width: size, height: size / 2 });
+    const svgCache = (decode: (blob: Blob, meta: FileMeta, size: number) => Promise<LoadedImage>) =>
+      createImageCache({ ready: () => true, meta: () => meta('a.svg', { mime: 'image/svg+xml' }), read: async () => new Blob(['<svg/>']), decode });
+
+    it('draws an SVG again for a bigger size, showing the smaller one meanwhile', async () => {
+      const cache = svgCache(async (_b, _m, size) => drawing(size));
+      await cache.load('a.svg', 128);
+      expect((cache.get('a.svg', 128) as LoadedImage).width).toBe(128);
+      expect((cache.get('a.svg', 512) as LoadedImage).width).toBe(128);
+      await cache.load('a.svg', 512);
+      expect((cache.get('a.svg', 512) as LoadedImage).width).toBe(512);
+    });
+
+    it('uses a bigger drawing for a smaller size, without drawing again', async () => {
+      const decode = vi.fn(async (_b: Blob, _m: FileMeta, size: number) => drawing(size));
+      const cache = svgCache(decode);
+      await cache.load('a.svg', 512);
+      expect((cache.get('a.svg', 128) as LoadedImage).width).toBe(512);
+      expect(((await cache.load('a.svg', 256)) as LoadedImage).width).toBe(512);
+      expect(decode).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps one drawing per picture: a bigger one frees the canvas of the one it replaces', async () => {
+      const made: LoadedImage[] = [];
+      const cache = svgCache(async (_b, _m, size) => {
+        made.push(drawing(size));
+        return made[made.length - 1];
+      });
+      await cache.load('a.svg', 128);
+      await cache.load('a.svg', 512);
+      expect(made[0].source).toEqual({ width: 0, height: 0 });
+      expect(made[1].source).toEqual({ width: 512, height: 256 });
+      expect(cache.get('a.svg', 128)).toBe(made[1]);
+    });
+
+    it('keeps the bigger drawing when a smaller one finishes after it, freeing the smaller', async () => {
+      const finish = new Map<number, () => void>();
+      const made = new Map<number, LoadedImage>();
+      const cache = svgCache(
+        (_b, _m, size) =>
+          new Promise((resolve) => {
+            made.set(size, drawing(size));
+            finish.set(size, () => resolve(made.get(size)!));
+          }),
+      );
+      const small = cache.load('a.svg', 128);
+      const big = cache.load('a.svg', 512);
+      await vi.waitFor(() => expect(finish.size).toBe(2));
+      finish.get(512)!();
+      await big;
+      finish.get(128)!();
+      expect(await small).toBe(made.get(512));
+      expect(cache.get('a.svg', 128)).toBe(made.get(512));
+      expect(made.get(128)!.source).toEqual({ width: 0, height: 0 });
+    });
   });
 
   it('treats a picture it cannot read or decode as missing', async () => {
