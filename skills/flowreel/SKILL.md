@@ -140,6 +140,7 @@ Every entry under `items` has exactly one **kind** key:
 | `box` | `box: users table` | Rectangle with an optional centred label (`box: ""` for none). |
 | `circle` | `circle: cache` | Circle or ellipse with an optional label. |
 | `icon` | `icon: database` | One of Flowreel's Lucide icons: only names from the **Icon names** list at the end of the Flowreel skill (see "Choosing icons"). |
+| `image` | `image: dashboard.png` | One of your pictures in My images (png, jpg, jpeg, webp, gif or svg), by its file name. See [Images](#images). |
 | `arrow` | `arrow: users -> db` | Joins two items and follows them (see "Lines and arrows"). `[[x1, y1], [x2, y2]]` draws between two points. |
 | `line` | `line: users -> db` | Like `arrow`, without an arrowhead. |
 | `meter` | `meter: RAM` | A labelled bar that fills up over time (see "Meters"); `meter: ""` for no label. |
@@ -172,6 +173,49 @@ Some ideas have no icon of their own. Use these instead:
 - uploads and downloads: `cloud-upload` and `cloud-download`;
 - a named product (Kafka, Redis, Postgres): the closest generic icon, with the product name in a
   `box` label or a `text` item.
+
+## Images
+
+An image shows one of your own pictures: a logo, a screenshot, an avatar, a GIF. The picture lives in My images
+on your device (Add → Images: upload, drop a file on the canvas, or paste one), and scene code names it by its
+file name. It works like a box: placement, `size`, timing, animations, moves, steps, glow and loops all apply.
+
+```yaml
+- id: shot
+  image: dashboard.png     # a file in My images
+  size: [800, 500]         # default: the picture's own shape, fitted within 600×600
+  fit: cover               # cover fills the frame and crops (default); contain shows the whole picture
+  radius: 24               # rounded corners
+  border: "#2c2c31"
+  borderWidth: 2
+  zoom: in                 # a slow zoom over its time on screen: in or out, optionally "in 30%" (default 15%)
+  pan: left                # a slow pan toward that edge of the picture: left, right, up or down
+- id: me
+  image: avatar.jpg
+  size: 220                # one number: a circle needs a square
+  shape: circle            # cuts the picture to a circle
+- id: party
+  image: confetti.gif      # a GIF plays at its own speed, looping, from when it appears
+```
+
+| Key | Meaning |
+|---|---|
+| `image` | the picture's file name in My images |
+| `size` | the frame, `[width, height]` or one number; default the picture's own shape, longest side 600 |
+| `fit` | `cover` (fill the frame, crop the rest; default) or `contain` (the whole picture, centred) |
+| `shape` | `rect` (default) or `circle` (give it one `size`) |
+| `radius` | rounded corners (default 0) |
+| `fill` | a colour behind the picture (shows around a `contain` picture and through transparent pixels; default none) |
+| `border`, `borderWidth` | an outline on top of the picture (default none) |
+| `zoom` | `in` or `out`, with an optional amount from 1% to 100% (`in 30%`); default 15% |
+| `pan` | `left`, `right`, `up` or `down`: the view travels across the picture to that edge |
+
+- Name a picture only when the person gave you the file; you can't invent pictures. When you know the picture's
+  shape, give the frame that shape with `size` (a 1920×1080 screenshot: `size: [800, 450]`).
+- A picture that isn't on the device shows as a dashed placeholder in the editor and is left out of the video.
+- Moves can change an image's `fill` and `border` (and place, size, turn and fade it, like any item).
+- `zoom` and `pan` run over the whole time the image is on screen; a pan without a zoom looks through a window
+  15% smaller than the picture.
 
 ## Placing items
 
@@ -422,6 +466,7 @@ grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, i
 | box, circle | `fill`, `border`, `color` (the label) |
 | text | `color` |
 | icon | `color` |
+| image | `fill`, `border` |
 | meter | `fill` (the track), `border`, `color` (the bar) |
 
 - Every value a move sets holds afterwards, until a later move changes it. Before its first move the item is
@@ -727,6 +772,9 @@ items:
     `riser` ending at a reveal, `ding` or `chime` for a result, `error` for a failure). Add one music track under
     the whole video, or one per act, at 20–35%. Never put a sound on every item, and use a file name only when the
     user gave you one.
+16. Use the person's pictures when they give them: a logo or screenshot as an `image` with `radius` and a thin
+    `border`, a face as `shape: circle`, and a slow `zoom: in` on a big screenshot. Never name a picture they
+    didn't give you.
 
 ## A second example
 

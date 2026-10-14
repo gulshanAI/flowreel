@@ -278,4 +278,17 @@ describe('examples, guide and schema agree', () => {
       }
     }
   });
+
+  it('documents images in the guide', () => {
+    const section = guide.split('## Images')[1]?.split('\n## ')[0] ?? '';
+    for (const word of ['image', 'size', 'fit', 'cover', 'contain', 'shape', 'circle', 'radius', 'border', 'borderWidth', 'fill', 'zoom', 'pan']) {
+      expect(section).toContain(`\`${word}`);
+    }
+    expect(guide).toContain('| `image` |');
+  });
+
+  it('ships an example built around a picture', () => {
+    const text = Object.entries(examples).find(([path]) => path.endsWith('screenshot-tour.scene.yaml'))?.[1] ?? '';
+    expect(sceneToProject(text).project!.items.some((item) => item.type === 'image')).toBe(true);
+  });
 });

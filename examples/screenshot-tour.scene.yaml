@@ -1,0 +1,38 @@
+# A product tour around a screenshot. Add your own picture named screenshot.png to My images (Add → Images),
+# or change the file name below to one of yours; without it the frame shows as a placeholder.
+version: 1
+name: Screenshot tour
+canvas:
+  size: 9:16
+  pattern: { type: dots, opacity: 0.1, fade: center }
+  captions: { pill: true }
+items:
+  - id: title
+    text: Meet the dashboard
+    fontSize: 64
+    at: [540, 220]
+  - id: shot
+    image: screenshot.png
+    size: [920, 575]
+    at: [540, 760]
+    radius: 24
+    border: "#2c2c31"
+    borderWidth: 2
+    zoom: in
+  - { id: frameStats, box: "", size: [400, 220], at: [330, 680], fill: none, border: "#f5a524", borderWidth: 4 }
+  - { id: noteStats, text: Live numbers, pill: true, fontSize: 36, at: [330, 1180] }
+  - { id: frameAlerts, box: "", size: [400, 220], at: [750, 860], fill: none, border: "#ef4444", borderWidth: 4 }
+  - { id: noteAlerts, text: Alerts that matter, pill: true, fontSize: 36, at: [750, 1300] }
+steps:
+  - say: Here's the dashboard
+    add: [title, shot]
+  - say: The numbers update live
+    add: [frameStats, noteStats]
+  - say: Alerts show what needs you
+    add: [frameAlerts, noteAlerts]
+    remove: [frameStats, noteStats]
+  - say: All in one place
+    hold: 3.5
+    remove: [frameAlerts, noteAlerts]
+    move:
+      shot: { scale: 1.05 }

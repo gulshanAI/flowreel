@@ -849,3 +849,24 @@ A story told as steps (Magic Move): each step adds, removes and moves items, wit
 
 - **Unit tests:** 899 passing (63 files).
 - **End to end:** 12 runs in Chrome. The new `e2e/steps.e2e.mjs` checks: caption, appearing, leaving and a joined arrow per step; captions differ between steps; dragging in step 3 writes `move:` with `a: [500, ...]` and undo removes it; the Steps lane jumps to `00:06.80`; the exported MP4 (h264, 270 frames) shows `b` at 4.5 s.
+
+## 27. Images (added 2026-10-14)
+
+Your own pictures as items: logos, screenshots, avatars, GIFs. Design: `docs/superpowers/specs/2026-10-14-images-design.md`.
+
+### Decisions
+
+- **Model:** an item with `Item.image` (the picture's file name, with fit, shape, radius, fill, border, zoom and pan) and a size; the default size follows the picture's own shape, longest side 600.
+- **Storage:** pictures live in My images in the file library on the device and travel inside `.flowreel` project files; scene code names them by file name and warns about pictures not on this device.
+- **Drawing:** an image cache decodes each picture once (bitmaps, SVGs at the size shown, GIFs frame by frame); `imageWindow` works out the part of the picture shown from fit, zoom and pan. The editor and the MP4 export draw the same way; a missing picture is a dashed placeholder in the editor and left out of the video.
+- **Scene code:** `image:` with `size`, `fit`, `shape`, `radius`, `fill`, `border`, `borderWidth`, `zoom` and `pan`. Moves can change `fill` and `border`.
+- **Editing:** Add → Images (upload, drop on the canvas, paste) and Properties for picture, replace, fit, shape, corners, border, fill, zoom and pan.
+
+### Files
+
+`examples/screenshot-tour.scene.yaml`, the Images section of `docs/scene-format.md` and the skill, plus an end-to-end test.
+
+### Verification
+
+- **Unit tests:** the examples test checks the guide's Images section and that `screenshot-tour` passes the schema and the reader.
+- **End to end:** an e2e run in Chrome adds a picture, checks it in the editor and in the exported MP4.

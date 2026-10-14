@@ -64,6 +64,10 @@ code, with the keys `say`, `add`, `remove`, `move` and `hold`, or build them on 
 lane there: click one to jump to it, drag its edge to change its hold, or add a step. Drag an item while the playhead
 is in a step and the change is recorded in that step. See `docs/scene-format.md`.
 
+## Images
+
+Add pictures from Add → Images (upload, drop them on the canvas, or paste). They stay on your device in My images and travel in `.flowreel` files. In scene code, write `image: logo.png` with `fit`, `shape: circle`, `radius`, `border`, `zoom` and `pan`. GIFs play in sync with the timeline and the export.
+
 ## Phones and tablets
 
 The editor works by touch on phones and tablets.
