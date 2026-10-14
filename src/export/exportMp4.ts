@@ -7,6 +7,7 @@ import { planSources } from '../audio/buffers';
 import { iconRenderSize } from '../render/describe';
 import { ensureFonts } from '../render/fonts';
 import { getIconImage, loadIconImage } from '../icons/iconImages';
+import { getImage, preloadImages } from '../images/images';
 import { drawSceneOnLayer } from './drawScene';
 import { frameCount } from './frameSchedule';
 import { NoAacError, UnsupportedExportError, exportProblem } from './support';
@@ -26,6 +27,8 @@ export interface ExportResult {
   blob: Blob;
   /** Sounds that could not be read during export and were left out. */
   leftOut: SoundSource[];
+  /** Pictures not on this device, left out of the video. */
+  leftOutImages: string[];
 }
 
 export interface ExportOptions {
@@ -66,6 +69,7 @@ export async function exportMp4(project: Project, { fps, sound = true, onProgres
   if (problem) throw new UnsupportedExportError(problem);
   await ensureFonts();
   await preloadIcons(project);
+  const leftOutImages = await preloadImages(project);
   // Check AAC first (only when something will play), so a browser without it fails before the mix.
   const sources = planSources();
   const hasEvents = sound && soundPlan(project, sources).events.length > 0;
@@ -103,7 +107,7 @@ export async function exportMp4(project: Project, { fps, sound = true, onProgres
         throw new DOMException('Export cancelled', 'AbortError');
       }
       const t = index / fps;
-      drawSceneOnLayer(layer, project, t, getIconImage);
+      drawSceneOnLayer(layer, project, t, getIconImage, getImage);
       context.clearRect(0, 0, width, height);
       context.drawImage(layer.getNativeCanvasElement(), 0, 0, width, height);
       await source.add(t, 1 / fps);
@@ -113,5 +117,5 @@ export async function exportMp4(project: Project, { fps, sound = true, onProgres
   } finally {
     stage.destroy();
   }
-  return { blob: new Blob([output.target.buffer!], { type: 'video/mp4' }), leftOut: mix?.missing ?? [] };
+  return { blob: new Blob([output.target.buffer!], { type: 'video/mp4' }), leftOut: mix?.missing ?? [], leftOutImages };
 }

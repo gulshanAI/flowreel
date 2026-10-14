@@ -8,6 +8,7 @@ import { patternShapeConfig } from '../render/pattern';
 import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
+import { getImage, imagesVersion, subscribeImages } from '../images/images';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
 import { hasLibraryDrag, hasSoundDrag, readLibraryDrag, readSoundDrag } from '../panels/libraryDrag';
 import { useElementSize } from '../ui/useElementSize';
@@ -82,6 +83,7 @@ export function EditorStage() {
   const selectedId = useEditor((s) => s.selectedId);
   const { select, updateItem, addItem, setPlaying, connect, connectToNew, setTime } = useEditor.getState();
   useSyncExternalStore(subscribeIconImages, iconImagesVersion);
+  useSyncExternalStore(subscribeImages, imagesVersion);
   const touch = useTouch();
   const sizes = touch ? TOUCH_SIZES : MOUSE_SIZES;
 
@@ -97,8 +99,8 @@ export function EditorStage() {
   // While an item is dragged, its arrows re-route from where the drag would put it; the store changes once, on release.
   // `project` is the saved project with the drag applied; drawContext puts the steps on top of it, so a dragged item keeps its step timing.
   const [moving, setMoving] = useState<{ id: string; project: Project } | null>(null);
-  const ctx = useMemo(() => drawContext(moving?.project ?? project, getIconImage), [project, moving]);
-  const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage) : ctx), [project, moving, ctx]);
+  const ctx = useMemo(() => drawContext(moving?.project ?? project, getIconImage, getImage, true), [project, moving]);
+  const timingCtx = useMemo(() => (moving ? drawContext(project, getIconImage, getImage, true) : ctx), [project, moving, ctx]);
   const shown = useMemo(() => effectiveProject(project), [project]);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [gesture, setGesture] = useState<Gesture | null>(null);

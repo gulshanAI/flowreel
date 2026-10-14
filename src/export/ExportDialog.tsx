@@ -4,6 +4,7 @@ import { useFiles } from '../assets/files';
 import { soundPlan } from '../audio/plan';
 import { planSources } from '../audio/buffers';
 import { sourceName } from '../model/sound';
+import { usedImages } from '../model/image';
 import { downloadBlob } from './download';
 import { NoAacError } from './support';
 import { soundSummary } from './soundSummary';
@@ -27,6 +28,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
   const files = useFiles((s) => s.files);
   const missing = useMemo(() => soundPlan(project, planSources(files)).missing.map(sourceName), [project, files]);
+  const images = useFiles((s) => s.images);
+  const missingImages = useMemo(() => usedImages(project).filter((name) => !images.some((image) => image.name === name)), [project, images]);
   const hasSound = soundSummary(project) !== 'No sound';
   const [withSound, setWithSound] = useState(true);
 
@@ -39,7 +42,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     useEditor.getState().setPlaying(false);
     setPhase({ kind: 'running', progress: 0, stage: 'frames', frames: 0 });
     try {
-      const { blob, leftOut } = await (await import('./exportMp4')).exportMp4(project, {
+      const { blob, leftOut, leftOutImages } = await (await import('./exportMp4')).exportMp4(project, {
         fps,
         sound: includeSound,
         signal: controller.signal,
@@ -47,7 +50,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       });
       const fileName = exportFileName(project.name);
       downloadBlob(blob, fileName);
-      setPhase({ kind: 'done', fileName, sizeMb: blob.size / 1_000_000, leftOut: leftOut.map(sourceName) });
+      setPhase({ kind: 'done', fileName, sizeMb: blob.size / 1_000_000, leftOut: [...leftOut.map(sourceName), ...leftOutImages] });
     } catch (error) {
       if (controller.signal.aborted) setPhase({ kind: 'idle' });
       else if (error instanceof NoAacError) setPhase({ kind: 'no-aac', message: error.message });
@@ -77,7 +80,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <dt>Sound</dt>
           <dd>{soundSummary(project)}</dd>
         </dl>
-        {missing.length > 0 && <p className="muted">Left out, not on this device: {missing.join(', ')}</p>}
+        {missing.length + missingImages.length > 0 && <p className="muted">Left out, not on this device: {[...missing, ...missingImages].join(', ')}</p>}
         <div className="segmented" role="radiogroup" aria-label="Frame rate">
           {FPS_OPTIONS.map((option) => (
             <button

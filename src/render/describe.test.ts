@@ -8,11 +8,14 @@ import { REST } from '../engine/resolveItem';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
 import type { Item, ItemType, Link } from '../model/types';
+import type { LoadedImage } from './imageLayout';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const noIcons: IconLookup = () => undefined;
 const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   icon: noIcons,
+  image: () => undefined,
+  placeholders: false,
   bounds: () => undefined,
   obstacles: [],
   background: '#0b0b0c',
@@ -625,5 +628,73 @@ describe('steps', () => {
     const caption = shown.find((item) => item.id === '#s2')!;
     expect(frameAt(caption, 10, ctx).opacity).toBe(1);
     expect(frameAt(shown.find((item) => item.id === 'b')!, 10, ctx).opacity).toBeLessThan(1);
+  });
+});
+
+describe('image items', () => {
+  const picture = (width = 200, height = 100): LoadedImage => ({ source: { tag: 'bitmap' } as unknown as CanvasImageSource, width, height });
+  const item = (over: Partial<Item> = {}) => ({
+    ...createItem('image', { center: { x: 300, y: 300 }, time: 0, projectDuration: 10, existing: [], imageFile: 'a.png', imageSize: { width: 200, height: 100 } }),
+    start: 0,
+    end: 10,
+    ...over,
+  });
+  const describeAt = (it: ReturnType<typeof item>, lookup: (file: string, size: number) => LoadedImage | 'missing' | undefined, placeholders = false, t = 1) => {
+    const project = { ...defaultProject(), items: [it] };
+    const c = drawContext(project, () => undefined, lookup, placeholders);
+    return describeItem(it, frameAt(it, t, c), c, t);
+  };
+
+  it('draws the picture cropped to its frame', () => {
+    const d = describeAt(item(), () => picture());
+    expect(d.children).toHaveLength(1);
+    expect(d.children[0]).toMatchObject({ kind: 'Image', config: { x: 0, y: 0, width: 600, height: 300, crop: { x: 0, y: 0, width: 200, height: 100 }, cornerRadius: 0 } });
+  });
+
+  it('puts a fill behind and the border on top, with the corner radius', () => {
+    const it = item({ style: { fill: '#111111', stroke: '#ffffff', strokeWidth: 4, cornerRadius: 20 } });
+    const kinds = describeAt(it, () => picture()).children.map((c) => [c.kind, c.config.fill ?? c.config.stroke, c.config.cornerRadius]);
+    expect(kinds).toEqual([
+      ['Rect', '#111111', 20],
+      ['Image', undefined, 20],
+      ['Rect', '#ffffff', 20],
+    ]);
+  });
+
+  it('cuts a circle with half its side as the radius', () => {
+    const it = item({ width: 200, height: 200, image: { file: 'a.png', fit: 'cover', shape: 'circle' } });
+    expect(describeAt(it, () => picture()).children[0].config.cornerRadius).toBe(100);
+  });
+
+  it('shows a GIF frame by the time since it appeared', () => {
+    const frames = [{ f: 0 }, { f: 1 }] as unknown as CanvasImageSource[];
+    const gif: LoadedImage = { ...picture(), source: frames[0], frames, delays: [0.2, 0.2] };
+    expect(describeAt(item({ start: 1 }), () => gif, false, 1.1).children[0].config.image).toBe(frames[0]);
+    expect(describeAt(item({ start: 1 }), () => gif, false, 1.3).children[0].config.image).toBe(frames[1]);
+  });
+
+  it('shows a dashed placeholder with the file name only in the editor, and nothing in the export', () => {
+    const editor = describeAt(item(), () => 'missing', true);
+    expect(editor.children.map((c) => c.kind)).toEqual(['Rect', 'Text']);
+    expect(editor.children[0].config.dash).toEqual([12, 8]);
+    expect(String(editor.children[1].config.text)).toContain('a.png');
+    expect(describeAt(item(), () => 'missing', false).children).toEqual([]);
+    expect(describeAt(item(), () => undefined, false).children).toEqual([]);
+  });
+
+  it('glows from its frame, like a box', () => {
+    const it = item({ glow: { windows: [{ from: 0, to: null }], color: '#f5a524', strength: 1, breathe: false, focus: false } });
+    const d = describeAt(it, () => picture());
+    expect(d.behind?.length).toBe(2);
+    expect(d.behind?.every((n) => n.kind === 'Rect' && n.config.fill === '#f5a524')).toBe(true);
+  });
+
+  it('asks for SVGs at the size it draws them', () => {
+    const sizes: number[] = [];
+    describeAt(item(), (_file, size) => {
+      sizes.push(size);
+      return picture();
+    });
+    expect(sizes).toEqual([1216]);
   });
 });

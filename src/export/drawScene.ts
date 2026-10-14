@@ -1,6 +1,7 @@
 import Konva from 'konva';
 import type { Project } from '../model/types';
 import { backdropOpacity, describeItem, drawContext, frameAt, type IconLookup, type NodeDesc, type NodeKind } from '../render/describe';
+import type { ImageLookup } from '../render/imageLayout';
 import { patternShapeConfig } from '../render/pattern';
 import { effectiveProject } from '../engine/steps';
 
@@ -16,8 +17,8 @@ const CONSTRUCTORS = {
 const createNode = (desc: NodeDesc) => new CONSTRUCTORS[desc.kind](desc.config);
 
 /** Rebuilds and draws the whole scene at time `t` using the same descriptions as the editor. */
-export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number, getIcon: IconLookup): void {
-  const ctx = drawContext(project, getIcon);
+export function drawSceneOnLayer(layer: Konva.Layer, project: Project, t: number, getIcon: IconLookup, getImage?: ImageLookup): void {
+  const ctx = drawContext(project, getIcon, getImage);
   layer.destroyChildren();
   layer.add(new Konva.Rect({ x: 0, y: 0, width: project.width, height: project.height, fill: project.background }));
   if (project.pattern) layer.add(new Konva.Shape(patternShapeConfig(project, t, backdropOpacity(ctx, t))));

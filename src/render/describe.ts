@@ -14,6 +14,9 @@ import { applyMoves, poseAt, posedItem, type MoveLookup } from '../engine/move';
 import { linksTo } from '../model/links';
 import { effectiveProject, stepSpans } from '../engine/steps';
 import { routePath, type RouteEnd } from './routing';
+import { gifFrame, imageProgress, imageRenderSize, imageWindow, type ImageLookup } from './imageLayout';
+import { imageRadius } from '../model/image';
+import { defaultLabel } from '../model/createItem';
 
 export type NodeKind = 'Rect' | 'Ellipse' | 'Line' | 'Arrow' | 'Text' | 'Image';
 
@@ -61,6 +64,10 @@ export type IconLookup = (
 /** What drawing needs besides the item itself (including when other items start and dots arrive, for loops, the spotlight, for glows, and lines' paths, for moves). */
 export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
   icon: IconLookup;
+  /** Pictures by name: undefined while loading, 'missing' when the device lacks them. */
+  image: ImageLookup;
+  /** Draw a dashed placeholder for a picture that is missing or loading (the editor), or nothing (the export). */
+  placeholders: boolean;
   /** An item's box at rest, or at time `t` where its moves put it (scaled about its moved centre; rotation ignored). */
   bounds: (id: string, t?: number) => Bounds | undefined;
   /** Items that elbow lines route around. */
@@ -73,7 +80,7 @@ export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
   background: string;
 }
 
-export function drawContext(project: Project, icon: IconLookup): DrawContext {
+export function drawContext(project: Project, icon: IconLookup, image: ImageLookup = () => undefined, placeholders = false): DrawContext {
   const shown = effectiveProject(project);
   const byId = new Map(shown.items.map((item) => [item.id, item]));
   const bounds = new Map<string, Bounds>();
@@ -116,6 +123,8 @@ export function drawContext(project: Project, icon: IconLookup): DrawContext {
   let focusNow: Focus = NO_FOCUS;
   const ctx: DrawContext = {
     icon,
+    image,
+    placeholders,
     bounds: boundsAt,
     obstacles: timed.map((o) => o.box),
     during: (start, end, t) =>
@@ -490,7 +499,7 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
   for (const p of r.rings) {
     const grow = 6 + 40 * (item.loop?.strength ?? 1) * ease('easeOut', p);
     const look = { stroke: item.loop?.color ?? PALETTE.accent, strokeWidth: 3, opacity: 0.9 * (1 - p) ** 2 };
-    if (item.type === 'circle') {
+    if (item.type === 'circle' || item.image?.shape === 'circle') {
       rings.push({ kind: 'Ellipse', config: { x: w / 2, y: h / 2, radiusX: w / 2 + grow, radiusY: h / 2 + grow, ...look } });
     } else {
       const corner = (item.type === 'rect' ? Math.min(cornerRadius, w / 2, h / 2) : 12) + grow;
@@ -503,6 +512,7 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
     }
   };
 
+  let frameBody: NodeDesc | undefined;
   switch (item.type) {
     case 'rect':
       children.push({
@@ -561,12 +571,38 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
       if (image) children.push({ kind: 'Image', config: { x: 0, y: 0, width: w, height: h, image } });
       break;
     }
+    case 'image': {
+      if (!item.image) break;
+      const radius = imageRadius(item);
+      // The glow follows the frame, whatever the picture inside it shows.
+      frameBody = { kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, cornerRadius: radius, fill: '#000000' } };
+      if (fill && fill !== 'transparent') children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, fill, cornerRadius: radius } });
+      const look = ctx.image(item.image.file, imageRenderSize(item));
+      if (look && look !== 'missing') {
+        const win = imageWindow(look, { width: w, height: h }, item.image, imageProgress(item, t));
+        const source = look.frames?.length && look.delays ? look.frames[gifFrame(look.delays, t - item.start)] : look.source;
+        const round = item.image.fit === 'cover' ? radius : Math.min(radius, win.dest.width / 2, win.dest.height / 2);
+        children.push({ kind: 'Image', config: { ...win.dest, image: source, crop: win.crop, cornerRadius: round } });
+      } else if (ctx.placeholders) {
+        children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, stroke: '#8a8a90', strokeWidth: 2, dash: [12, 8], cornerRadius: radius, fillEnabled: false } });
+        children.push(
+          textNode(
+            { ...defaultLabel(), fontSize: Math.max(14, Math.min(28, w / 12)), color: '#8a8a90' },
+            { x: 0, y: 0, width: w, height: h, text: look === 'missing' ? `${item.image.file}\nnot on this device` : item.image.file, wrap: 'word', padding: 8 },
+          ),
+        );
+      }
+      if (strokeWidth > 0 && stroke !== 'transparent') {
+        children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, stroke, strokeWidth, cornerRadius: radius, fillEnabled: false } });
+      }
+      break;
+    }
     default:
       // Lines and arrows without a link (none after migration) draw nothing.
       break;
   }
   // The glow follows the item's main shape: the first that isn't text (box, pill, meter track, icon), or the text itself.
-  const body = children.find((c) => c.kind !== 'Text') ?? children[0];
+  const body = frameBody ?? children.find((c) => c.kind !== 'Text') ?? children[0];
   const glow = glowNodes(body, item, r, ctx);
   return { group, children, hitBox: { x: 0, y: 0, width: w, height: h }, behind: [...glow, ...rings], isolate: glow.length > 0 && group.opacity < 1 };
 }
