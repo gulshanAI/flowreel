@@ -35,6 +35,10 @@ export function transformPatch(item: Item, r: Resolved, node: NodeTransform): Pa
     };
     return { text, rotation, x: round2(cx - item.width / 2), y: round2(cy - item.height / 2) };
   }
+  if (item.image?.shape === 'circle') {
+    const side = round2(Math.max(4, item.width * Math.max(sx, sy)));
+    return { x: round2(cx - side / 2), y: round2(cy - side / 2), width: side, height: side, rotation };
+  }
   const isLine = item.type === 'line' || item.type === 'arrow';
   const width = Math.max(4, item.width * sx);
   const height = isLine ? item.height : Math.max(4, item.height * sy);

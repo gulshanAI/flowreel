@@ -8,6 +8,8 @@ import { patternShapeConfig } from '../render/pattern';
 import { boundsOf, contains, inflate, NORMAL, sidePoint, SIDES } from '../render/geometry';
 import { flatten, pointAlong } from '../render/paths';
 import { routePath } from '../render/routing';
+import { addImageFiles } from '../images/addImages';
+import { useNotice } from '../ui/notices';
 import { getImage, imagesVersion, subscribeImages } from '../images/images';
 import { getIconImage, iconImagesVersion, subscribeIconImages } from '../icons/iconImages';
 import { hasLibraryDrag, hasSoundDrag, readLibraryDrag, readSoundDrag } from '../panels/libraryDrag';
@@ -60,7 +62,7 @@ function relink(link: Link, which: 'from' | 'to', end: LinkEnd): Link {
 
 /** `scaling`: the gesture edits a move, whose scale is uniform about the centre, so only corners make sense. */
 function anchorsFor(item: Item, scaling: boolean): string[] {
-  if (scaling || item.type === 'text' || item.type === 'icon') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+  if (scaling || item.type === 'text' || item.type === 'icon' || item.image?.shape === 'circle') return ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
   return ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 }
 
@@ -376,11 +378,20 @@ export function EditorStage() {
       if (item) updateItem(item.id, { sounds: { ...item.sounds, in: { source: sourceFromName(sound), volume: 1 } } });
       return;
     }
+    const dropped = Array.from(event.dataTransfer.files);
+    if (dropped.length && scale > 0) {
+      event.preventDefault();
+      const [x, y] = toCanvas(event.clientX, event.clientY);
+      void addImageFiles(dropped, { x, y }).then((problems) => {
+        if (problems.length) useNotice.getState().show(problems.join(' · '));
+      });
+      return;
+    }
     const data = readLibraryDrag(event.dataTransfer);
     if (!data || scale === 0) return;
     event.preventDefault();
     const [x, y] = toCanvas(event.clientX, event.clientY);
-    addItem(data.type, { center: { x, y }, iconName: data.iconName });
+    addItem(data.type, { center: { x, y }, iconName: data.iconName, imageFile: data.imageFile });
   };
 
   return (
@@ -388,7 +399,7 @@ export function EditorStage() {
       className="stage-wrap"
       ref={wrapRef}
       onDragOver={(event) => {
-        if (hasLibraryDrag(event.dataTransfer) || hasSoundDrag(event.dataTransfer)) event.preventDefault();
+        if (hasLibraryDrag(event.dataTransfer) || hasSoundDrag(event.dataTransfer) || event.dataTransfer.types.includes('Files')) event.preventDefault();
       }}
       onDrop={onDrop}
     >
@@ -642,7 +653,7 @@ export function EditorStage() {
             <Transformer
               ref={transformerRef}
               enabledAnchors={selected ? anchorsFor(selected, editingMove) : []}
-              keepRatio={selected?.type === 'text' || selected?.type === 'icon' || editingMove}
+              keepRatio={selected?.type === 'text' || selected?.type === 'icon' || selected?.type === 'image' || editingMove}
               centeredScaling={editingMove}
               flipEnabled={false}
               rotateAnchorOffset={sizes.rotate}

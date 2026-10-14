@@ -5,6 +5,7 @@ const MIME = 'application/x-motion-item';
 export interface LibraryDragData {
   type: ItemType;
   iconName?: string;
+  imageFile?: string;
 }
 
 export function startLibraryDrag(dataTransfer: DataTransfer, data: LibraryDragData): void {

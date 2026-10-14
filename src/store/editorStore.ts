@@ -9,6 +9,7 @@ import { normalizeGlow } from '../engine/glow';
 import { normalizeMoves, offsetMoves, poseAt, type MoveLookup } from '../engine/move';
 import { newStep, normalizeSteps, stepIndexAt, stepSpans } from '../engine/steps';
 import { drawContext } from '../render/describe';
+import { knownImageSize } from '../model/imageSizes';
 import { fitTextBox } from '../model/textFit';
 import { clamp, round2 } from '../model/math';
 import { idBase, uniqueId } from '../model/ids';
@@ -33,7 +34,7 @@ export interface EditorState {
   selectedId: string | null;
   time: number;
   playing: boolean;
-  addItem: (type: ItemType, opts?: { center?: { x: number; y: number }; iconName?: string }) => string;
+  addItem: (type: ItemType, opts?: { center?: { x: number; y: number }; iconName?: string; imageFile?: string }) => string;
   /** Adds an arrow between two ends (items or points) and selects it; returns its id. */
   connect: (from: LinkEnd, to: LinkEnd) => string;
   /** Adds a box (a circle for circles, copying size and style) at `at`, connected from `from`; returns its id. */
@@ -206,6 +207,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
               projectDuration: project.duration,
               existing: idHolders(project),
               iconName: opts.iconName,
+              imageFile: opts.imageFile,
+              imageSize: opts.imageFile ? knownImageSize(opts.imageFile) : undefined,
             });
             const placed = placeInTime(draft, project, time);
             commit({ ...project, items: [...project.items, placed.item] }, { selectedId: placed.item.id, time: placed.time });

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './app/App';
 import { useFiles } from './assets/files';
+import { syncImageSizes } from './images/sync';
 import { ensureFonts } from './render/fonts';
 import { useEditor } from './store/useEditor';
 import { saveProject, saveSceneText } from './store/persistence';
@@ -19,6 +20,11 @@ useEditor.subscribe((state, previous) => {
 });
 
 void useFiles.getState().init();
+
+// A picture that arrives (My images read, or a picture added) sizes the images that name it without a size.
+useFiles.subscribe((state, previous) => {
+  if (state.images !== previous.images) syncImageSizes();
+});
 
 // Render only once Inter is loaded: canvas text and text-box measuring both depend on it.
 void ensureFonts().finally(() => {

@@ -10,6 +10,7 @@ import { createItem } from '../model/createItem';
 import { newPattern } from '../model/pattern';
 import { drawContext, linkPath } from '../render/describe';
 import { round2 } from '../model/math';
+import { setImageSizeLookup } from '../model/imageSizes';
 
 const fresh = () => createEditorStore(defaultProject());
 const items = (store: ReturnType<typeof fresh>) => store.getState().project.items;
@@ -743,5 +744,16 @@ describe('steps in the store', () => {
     store.getState().updateItem(a, { glow: { windows: [{ item: s1 }], color: '#ffffff', strength: 1, breathe: false, focus: false } });
     store.getState().removeStep(s1);
     expect(items(store)[0].glow).toBeUndefined();
+  });
+
+  it('adds an image at its picture shape', () => {
+    setImageSizeLookup((file) => (file === 'shot.png' ? { width: 1000, height: 500 } : undefined));
+    const store = createEditorStore(defaultProject());
+    const id = store.getState().addItem('image', { imageFile: 'shot.png', center: { x: 540, y: 960 } });
+    const item = store.getState().project.items.find((i) => i.id === id)!;
+    expect(item.image?.file).toBe('shot.png');
+    expect([item.width, item.height]).toEqual([600, 300]);
+    expect(store.getState().sceneText).toContain('image: shot.png');
+    setImageSizeLookup(() => undefined);
   });
 });

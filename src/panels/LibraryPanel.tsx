@@ -5,9 +5,10 @@ import { Icon } from '../ui/Icon';
 import { TYPE_ICON } from '../ui/typeIcons';
 import { IconPicker } from './IconPicker';
 import { startLibraryDrag } from './libraryDrag';
+import { ImagesPanel } from './ImagesPanel';
 import { SoundsPanel } from './SoundsPanel';
 
-type LibraryTab = 'shapes' | 'sounds';
+type LibraryTab = 'shapes' | 'images' | 'sounds';
 
 const SHAPES: { type: ItemType; label: string }[] = [
   { type: 'rect', label: 'Rectangle' },
@@ -29,14 +30,16 @@ export function LibraryPanel({ draggable = true, onAdded }: { draggable?: boolea
   return (
     <aside className="panel library">
       <div className="segmented library-switch" role="tablist" aria-label="Library">
-        {(['shapes', 'sounds'] as const).map((id) => (
+        {(['shapes', 'images', 'sounds'] as const).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
-            {id === 'shapes' ? 'Shapes' : 'Sounds'}
+            {id === 'shapes' ? 'Shapes' : id === 'images' ? 'Images' : 'Sounds'}
           </button>
         ))}
       </div>
       {tab === 'sounds' ? (
         <SoundsPanel draggable={draggable} onAdded={onAdded} />
+      ) : tab === 'images' ? (
+        <ImagesPanel draggable={draggable} onAdded={onAdded} />
       ) : (
         <>
       <h3 className="panel-title">Shapes</h3>

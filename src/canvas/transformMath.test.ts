@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dragPatch, transformPatch } from './transformMath';
-import { REST } from '../engine/resolveItem';
+import { REST, resolveItem } from '../engine/resolveItem';
 import { createItem } from '../model/createItem';
 import type { Item, ItemType } from '../model/types';
 
@@ -74,6 +74,14 @@ describe('transformPatch', () => {
     const text = make('text', { text: { ...base.text!, pill: { enabled: true, color: '#333333', padding: 40 } } });
     const patch = transformPatch(text, REST, { x: 500, y: 400, scaleX: 10, scaleY: 10, rotation: 0 });
     expect(patch.text).toMatchObject({ fontSize: 400, pill: { padding: 200 } });
+  });
+
+  it('keeps a circle image square', () => {
+    const item = { ...createItem('image', { center: { x: 100, y: 100 }, time: 0, projectDuration: 10, existing: [], imageFile: 'a.png' }), width: 200, height: 200, image: { file: 'a.png', fit: 'cover' as const, shape: 'circle' as const } };
+    const r = resolveItem(item, 1);
+    const patch = transformPatch(item, r, { x: 100, y: 100, scaleX: 1.5, scaleY: 1.2, rotation: 0 });
+    expect(patch.width).toBe(300);
+    expect(patch.height).toBe(300);
   });
 });
 

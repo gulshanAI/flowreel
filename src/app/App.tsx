@@ -11,11 +11,14 @@ import { useEditor } from '../store/useEditor';
 import { useLayout, type Layout } from '../ui/useMediaQuery';
 import { PhoneShell } from './PhoneShell';
 import { usePlayback } from './usePlayback';
+import { usePasteImages } from '../images/paste';
+import { NoticeBar } from '../ui/NoticeBar';
 import { useShortcuts } from './useShortcuts';
 
 export function App() {
   usePlayback();
   useShortcuts();
+  usePasteImages();
   const layout = useLayout();
   const [exporting, setExporting] = useState(false);
   const openExport = () => setExporting(true);
@@ -25,6 +28,7 @@ export function App() {
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       <AiDrawer />
       <RecordOverlay />
+      <NoticeBar />
     </>
   );
 }
