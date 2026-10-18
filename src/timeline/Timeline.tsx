@@ -198,7 +198,9 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">No items yet</div>}
-          <SoundLabels />
+          <div className="tl-sounds">
+            <SoundLabels />
+          </div>
         </div>
         <div className="tl-tracks" ref={tracksRef}>
           <div className="tl-ruler" onPointerDown={startScrub}>
@@ -234,7 +236,11 @@ export function Timeline({ toolbar = true }: { toolbar?: boolean }) {
             </div>
           ))}
           {rows.length === 0 && <div className="tl-empty">Each item you add gets a bar here.</div>}
-          {pps > 0 && <SoundTracks pps={pps} timeAt={timeAt} onScrub={startRowScrub} />}
+          {pps > 0 && (
+            <div className="tl-sounds">
+              <SoundTracks pps={pps} timeAt={timeAt} onScrub={startRowScrub} />
+            </div>
+          )}
           {pps > 0 && <div className="tl-playhead" style={{ left: time * pps }} />}
         </div>
       </div>

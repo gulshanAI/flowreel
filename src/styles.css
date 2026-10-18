@@ -30,7 +30,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   height: 100vh;
   height: 100dvh;
   grid-template-columns: 248px minmax(0, 1fr) 288px;
-  grid-template-rows: 52px minmax(0, 1fr) 232px;
+  /* --timeline-height is dragged by the timeline's top edge; a short window still keeps 160 px of canvas (timelineHeight.ts). */
+  grid-template-rows: 52px minmax(0, 1fr) clamp(128px, var(--timeline-height, 232px), 100% - 212px);
   grid-template-areas: 'top top top' 'lib canvas props' 'time time time';
 }
 
@@ -152,6 +153,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-playhead { position: absolute; top: 0; bottom: 0; z-index: 3; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 .tl-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 8px solid var(--accent); }
 .tl-empty { padding: 16px; color: var(--faint); }
+/* Voice, Music and Effects stay in view at the bottom while the item rows scroll; above move blocks, under the playhead. */
+.tl-sounds { position: sticky; bottom: 0; z-index: 3; background: var(--panel); border-top: 1px solid var(--border); }
+.tl-resizer { grid-area: time; align-self: start; z-index: 5; height: 8px; margin-top: -4px; cursor: row-resize; touch-action: none; outline: none; }
+.tl-resizer::after { content: ''; display: block; height: 2px; margin-top: 3px; transition: background 0.12s; }
+.tl-resizer:hover::after, .tl-resizer:active::after, .tl-resizer:focus-visible::after { background: var(--accent); }
 
 /* export dialog */
 .overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); }

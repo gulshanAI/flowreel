@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { EditorStage } from '../canvas/EditorStage';
 import { LibraryPanel } from '../panels/LibraryPanel';
 import { RightPanel, type RightTab } from '../panels/RightPanel';
 import { TopBar } from '../panels/TopBar';
 import { Timeline } from '../timeline/Timeline';
+import { TimelineResizer } from '../timeline/TimelineResizer';
+import { loadTimelineHeight } from '../timeline/timelineHeight';
 import { ExportDialog } from '../export/ExportDialog';
 import { AiDrawer } from '../ai/AiDrawer';
 import { RecordOverlay } from '../audio/RecordOverlay';
@@ -36,8 +38,9 @@ export function App() {
 /** Library, canvas and Properties/Code side by side, with the timeline below: desktop and compact. */
 function DesktopShell({ layout, onExport }: { layout: Layout; onExport: () => void }) {
   const [rightTab, setRightTab] = useState<RightTab>('properties');
+  const [timelineHeight, setTimelineHeight] = useState(loadTimelineHeight);
   return (
-    <div className={`app${rightTab === 'code' ? ' code-open' : ''}`}>
+    <div className={`app${rightTab === 'code' ? ' code-open' : ''}`} style={{ '--timeline-height': `${timelineHeight}px` } as CSSProperties}>
       <TopBar
         layout={layout}
         onExport={onExport}
@@ -52,6 +55,7 @@ function DesktopShell({ layout, onExport }: { layout: Layout; onExport: () => vo
       </main>
       <RightPanel tab={rightTab} onTab={setRightTab} />
       <Timeline />
+      <TimelineResizer height={timelineHeight} onHeight={setTimelineHeight} />
     </div>
   );
 }
