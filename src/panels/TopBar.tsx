@@ -40,6 +40,7 @@ export function TopBar({ layout, onExport, onPattern }: { layout: Layout; onExpo
         if (window.confirm('Open a project file? This replaces the current project; you can undo it.')) openRef.current?.click();
       },
     },
+    { label: 'About Flowreel', icon: 'info', onSelect: () => window.open('/about/', '_blank', 'noopener') },
   ];
 
   return (

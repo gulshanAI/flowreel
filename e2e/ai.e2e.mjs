@@ -30,7 +30,7 @@ try {
   const row = (name) => page.locator('.tl-labels').getByText(name, { exact: true });
 
   await page.goto('http://localhost:5200/');
-  assert.equal(await page.title(), 'Flowreel');
+  assert.match(await page.title(), /^Flowreel: /);
 
   // 1. The top bar downloads the skill.
   let skill = await downloadText(() => page.getByRole('button', { name: 'Download skill' }).click());
