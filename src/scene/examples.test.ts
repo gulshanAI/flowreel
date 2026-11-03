@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import schema from '../../public/scene.schema.json';
 import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
@@ -44,6 +44,14 @@ describe('examples, guide and schema agree', () => {
     ['two kinds in one item', { items: [{ text: 'a', box: 'b' }] }],
     ['typewriter on a box', { items: [{ box: 'b', in: 'typewriter' }] }],
     ['a named color', { items: [{ box: 'b', fill: 'red' }] }],
+    ['an unknown theme', { canvas: { theme: 'neon' } }],
+    ['an unknown theme colour', { canvas: { theme: { base: 'paper', glow: '#ffffff' } } }],
+    ['a colour name inside a theme', { canvas: { theme: { base: 'paper', accent: 'card' } } }],
+    ['an unknown font', { items: [{ text: 'a', font: 'comic' }] }],
+    ['a font on an icon', { items: [{ icon: 'database', font: 'mono' }] }],
+    ['a shadow on text', { items: [{ text: 'a', shadow: true }] }],
+    ['a pill border on a box', { items: [{ box: 'a', pillBorder: '#000000' }] }],
+    ['an unknown colour name', { items: [{ box: 'a', fill: 'red' }] }],
     ['an unknown canvas size', { canvas: { size: 'big' } }],
     ['an unknown arrow side', { items: [{ arrow: 'a.middle -> b' }] }],
     ['a flow that is not a whole number', { items: [{ arrow: 'a -> b', flow: 2.5 }] }],
@@ -83,6 +91,21 @@ describe('examples, guide and schema agree', () => {
   ])('the schema rejects %s, like the editor does', (_name, scene) => {
     expect(validate(scene)).toBe(false);
     expect(sceneToProject(JSON.stringify(scene)).problems.length).toBeGreaterThan(0);
+  });
+
+  it('accepts the theme keys the editor reads', () => {
+    const scene = {
+      canvas: { theme: { base: 'paper', accent: '#7c3aed' }, font: 'jakarta' },
+      items: [
+        { id: 'a', text: 'a', font: 'mono', fontWeight: 'extrabold', pill: 'text', pillBorder: 'none', color: 'background' },
+        { id: 'b', box: 'b', fill: 'card', shadow: 'soft' },
+        { circle: 'c', shadow: true },
+        { image: 'a.png', shadow: 'hard' },
+        { arrow: 'a -> b', color: 'accent', flow: 2, flowColor: 'success' },
+      ],
+    };
+    expect(validate(scene), JSON.stringify(validate.errors)).toBe(true);
+    expect(sceneToProject(stringify(scene)).problems).toEqual([]);
   });
 
   it('accepts every image key in the schema', () => {

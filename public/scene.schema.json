@@ -43,6 +43,12 @@
             }
           ]
         },
+        "theme": {
+          "$ref": "#/$defs/theme"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        },
         "background": {
           "$ref": "#/$defs/color"
         },
@@ -116,7 +122,8 @@
     },
     "color": {
       "type": "string",
-      "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|none|transparent)$"
+      "description": "A hex color, none/transparent, or a theme colour name (background, text, muted, card, border, pill, accent, success, danger, info; write the lowercase name) that resolves against the canvas theme.",
+      "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|none|transparent|background|text|muted|card|border|pill|accent|success|danger|info)$"
     },
     "point": {
       "type": "array",
@@ -180,10 +187,12 @@
         500,
         600,
         700,
+        800,
         "regular",
         "medium",
         "semibold",
-        "bold"
+        "bold",
+        "extrabold"
       ]
     },
     "animCommon": {
@@ -640,6 +649,12 @@
         },
         "out": {
           "$ref": "#/$defs/animCommon"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        },
+        "pillBorder": {
+          "$ref": "#/$defs/color"
         }
       },
       "unevaluatedProperties": false
@@ -697,6 +712,12 @@
         },
         "out": {
           "$ref": "#/$defs/animCommon"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        },
+        "shadow": {
+          "$ref": "#/$defs/shadow"
         }
       },
       "unevaluatedProperties": false
@@ -750,6 +771,12 @@
         },
         "out": {
           "$ref": "#/$defs/animCommon"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        },
+        "shadow": {
+          "$ref": "#/$defs/shadow"
         }
       },
       "unevaluatedProperties": false
@@ -870,6 +897,9 @@
         },
         "out": {
           "$ref": "#/$defs/animCommon"
+        },
+        "shadow": {
+          "$ref": "#/$defs/shadow"
         }
       },
       "unevaluatedProperties": false
@@ -1820,6 +1850,81 @@
           }
         }
       }
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$"
+    },
+    "font": {
+      "description": "inter (default), jakarta (Plus Jakarta Sans) or mono (JetBrains Mono).",
+      "enum": [
+        "inter",
+        "jakarta",
+        "mono"
+      ]
+    },
+    "shadow": {
+      "description": "A drop shadow: true or soft, hard, or false/none for none.",
+      "enum": [
+        true,
+        false,
+        "soft",
+        "hard",
+        "none"
+      ]
+    },
+    "theme": {
+      "description": "A preset (dark or paper), or a mapping with a base and hex overrides for the theme colours.",
+      "oneOf": [
+        {
+          "enum": [
+            "dark",
+            "paper"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "enum": [
+                "dark",
+                "paper"
+              ]
+            },
+            "background": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "text": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "muted": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "card": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "border": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "pill": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "accent": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "success": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "danger": {
+              "$ref": "#/$defs/hexColor"
+            },
+            "info": {
+              "$ref": "#/$defs/hexColor"
+            }
+          }
+        }
+      ]
     }
   }
 }
