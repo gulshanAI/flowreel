@@ -70,8 +70,15 @@ const BASE_COLORS: Record<ThemeName, ThemeColors> = {
 };
 
 export function buildTheme(spec: ThemeSpec = { base: 'dark' }): Theme {
-  const colors: ThemeColors = { ...BASE_COLORS[spec.base], ...spec.colors };
-  if (spec.base === 'paper') {
+  // A base this version doesn't know (from a newer save) is dark; only text colours for known tokens override it.
+  const base: ThemeName = spec.base === 'paper' ? 'paper' : 'dark';
+  const colors: ThemeColors = { ...BASE_COLORS[base] };
+  const overrides: Record<string, unknown> = spec.colors ?? {};
+  for (const token of COLOR_TOKENS) {
+    const color = overrides[token];
+    if (typeof color === 'string') colors[token] = color;
+  }
+  if (base === 'paper') {
     return {
       name: 'paper',
       colors,
@@ -106,7 +113,8 @@ const cache = new WeakMap<ThemeSpec, Theme>();
 /** The project's theme (dark when it has none), built once per spec object. */
 export function themeOf(project: Pick<Project, 'theme'>): Theme {
   const spec = project.theme;
-  if (!spec) return DARK_THEME;
+  // Anything but a mapping (a malformed save) is no theme.
+  if (!spec || typeof spec !== 'object') return DARK_THEME;
   let theme = cache.get(spec);
   if (!theme) {
     theme = buildTheme(spec);

@@ -217,3 +217,33 @@ describe('item sounds in saves', () => {
     expect(isProject(withSteps([good], { at: [1, 2] }))).toBe(false);
   });
 });
+
+describe('themes and fonts in saves', () => {
+  const at = { center: { x: 540, y: 960 }, time: 0, projectDuration: 10, existing: [] };
+  const box = createItem('rect', at);
+  const text = createItem('text', at);
+  const themed = {
+    ...defaultProject(),
+    theme: { base: 'paper', colors: { accent: '#7c3aed' } },
+    font: 'mono',
+    items: [{ ...box, style: { ...box.style, shadow: 'hard' } }, { ...text, text: { ...text.text!, font: 'jakarta', pill: { ...text.text!.pill, border: '#1c2116' } } }],
+  };
+
+  it('accepts a themed project, and an old project without any of the new fields', () => {
+    expect(isProject(themed)).toBe(true);
+    expect(isProject({ ...defaultProject(), items: [box, text] })).toBe(true);
+  });
+
+  it.each([
+    ['a theme written as a string', { theme: 'paper' }],
+    ['a theme base it does not know', { theme: { base: 'neon' } }],
+    ['a theme colour that is not text', { theme: { base: 'paper', colors: { accent: 7 } } }],
+    ['theme colours that are not a mapping', { theme: { base: 'paper', colors: '#ffffff' } }],
+    ['a font it does not know', { font: 'comic' }],
+    ['a shadow it does not know', { items: [{ ...box, style: { ...box.style, shadow: 'blurry' } }] }],
+    ['a pill outline that is not text', { items: [{ ...text, text: { ...text.text!, pill: { ...text.text!.pill, border: 3 } } }] }],
+    ['a text font it does not know', { items: [{ ...text, text: { ...text.text!, font: 'comic' } }] }],
+  ])('rejects %s', (_name, bad) => {
+    expect(isProject({ ...themed, ...bad })).toBe(false);
+  });
+});

@@ -42,6 +42,20 @@ describe('themes', () => {
     expect(projectFont({})).toBe('inter');
   });
 
+  it('builds the dark theme for a base it does not know (a newer save)', () => {
+    expect(buildTheme({ base: 'neon' } as never)).toEqual(DARK_THEME);
+  });
+
+  it('ignores colours that are absent, not text, or for tokens it does not know', () => {
+    const colors = { accent: undefined, text: 7, glow: '#123456', danger: '#ff0000' };
+    expect(buildTheme({ base: 'paper', colors } as never).colors).toEqual({ ...buildTheme({ base: 'paper' }).colors, danger: '#ff0000' });
+  });
+
+  it('themeOf gives the dark theme for a theme that is not a mapping, without throwing', () => {
+    expect(themeOf({ theme: 'paper' } as never)).toBe(DARK_THEME);
+    expect(projectFont({ theme: 'paper' } as never)).toBe('inter');
+  });
+
   it('fontFamily maps names, absent is Inter', () => {
     expect(fontFamily()).toBe('Inter');
     expect(fontFamily('mono')).toBe('JetBrains Mono');

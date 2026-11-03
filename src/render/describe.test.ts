@@ -810,6 +810,11 @@ describe('fonts, pill outlines and shadows', () => {
     expect(drawn[drawn.length - 1].config).not.toHaveProperty('shadowColor');
   });
 
+  it('draws no shadow for a kind it does not know (a newer save)', () => {
+    const rect = { ...make('rect'), style: { ...make('rect').style, shadow: 'blurry' as 'soft' } };
+    expect(first(rect)).not.toHaveProperty('shadowColor');
+  });
+
   it('keeps the glow halo centred on an item with a drop shadow', () => {
     const rect = styled(make('rect', { glow: newGlow([{ from: 0, to: null }]) }), 'hard');
     const behind = describeItem(rect, { ...REST, glow: 0.5 }, ctx({ theme: paper })).behind ?? [];

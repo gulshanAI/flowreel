@@ -252,7 +252,8 @@ function glowCopy(body: NodeDesc, item: Item, glow: Glow, amount: number, ctx: D
 /** The drop shadow an item's style asks for, in the theme's look; nothing when it has none. */
 function shadowLook(item: Item, ctx: DrawContext): Record<string, unknown> {
   const kind = item.style.shadow;
-  if (!kind) return {};
+  // A kind this version doesn't know (from a newer save) draws no shadow.
+  if (kind !== 'soft' && kind !== 'hard') return {};
   const { color, opacity, blur, offset } = ctx.theme.shadows[kind];
   return { shadowColor: color, shadowOpacity: opacity, shadowBlur: blur, shadowOffsetX: offset[0], shadowOffsetY: offset[1], shadowForStrokeEnabled: false };
 }

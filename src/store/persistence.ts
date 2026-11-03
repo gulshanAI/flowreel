@@ -1,5 +1,7 @@
 import type { Project } from '../model/types';
 import { PATTERN_DIRECTIONS, PATTERN_FADES, PATTERN_MOTIONS, PATTERN_TYPES } from '../model/pattern';
+import { COLOR_TOKENS, THEME_NAMES } from '../model/theme';
+import { FONT_NAMES } from '../model/fonts';
 
 export const STORAGE_KEY = 'motion-poc:project';
 
@@ -16,8 +18,17 @@ const isImageProps = (value: unknown): boolean =>
   (value.pan === undefined || ['left', 'right', 'up', 'down'].includes(value.pan as string));
 const isString = (value: unknown): value is string => typeof value === 'string';
 
+const isFontName = (value: unknown) => FONT_NAMES.includes(value as never);
+
 function isStyle(value: unknown): boolean {
-  return isObject(value) && isString(value.fill) && isString(value.stroke) && isNumber(value.strokeWidth) && isNumber(value.cornerRadius);
+  return (
+    isObject(value) &&
+    isString(value.fill) &&
+    isString(value.stroke) &&
+    isNumber(value.strokeWidth) &&
+    isNumber(value.cornerRadius) &&
+    (value.shadow === undefined || value.shadow === 'soft' || value.shadow === 'hard')
+  );
 }
 
 function isAnim(value: unknown): boolean {
@@ -35,7 +46,9 @@ function isTextProps(value: unknown): boolean {
     isObject(value.pill) &&
     typeof value.pill.enabled === 'boolean' &&
     isString(value.pill.color) &&
-    isNumber(value.pill.padding)
+    isNumber(value.pill.padding) &&
+    (value.pill.border === undefined || isString(value.pill.border)) &&
+    (value.font === undefined || isFontName(value.font))
   );
 }
 
@@ -174,6 +187,13 @@ const isStep = (value: unknown) =>
   isObject(value.move) &&
   Object.values(value.move).every(isChange);
 
+/** A theme: a base this version knows, and colour overrides as text (only known tokens are read). */
+const isThemeSpec = (value: unknown) =>
+  isObject(value) &&
+  THEME_NAMES.includes(value.base as never) &&
+  (value.colors === undefined ||
+    (isObject(value.colors) && !Array.isArray(value.colors) && COLOR_TOKENS.every((token) => isOptional((value.colors as Record<string, unknown>)[token], isString))));
+
 const isCaptionStyle = (value: unknown) =>
   isObject(value) && isPoint(value.at) && isNumber(value.fontSize) && isString(value.color) && typeof value.pill === 'boolean';
 
@@ -205,6 +225,8 @@ export function isProject(value: unknown): value is Project {
     isObject(value) &&
     typeof value.name === 'string' &&
     typeof value.background === 'string' &&
+    (value.theme === undefined || isThemeSpec(value.theme)) &&
+    (value.font === undefined || isFontName(value.font)) &&
     (value.pattern === undefined || isPattern(value.pattern)) &&
     isNumber(value.width) &&
     isNumber(value.height) &&
