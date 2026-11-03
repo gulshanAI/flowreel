@@ -219,3 +219,20 @@ describe('joinedLines', () => {
     expect(joinedLines({ ...p, steps: undefined }).size).toBe(0);
   });
 });
+
+describe('themed captions', () => {
+  const say = (theme?: Project['theme']): Project => ({ ...project([], [step('s1', { say: 'hello' })]), ...(theme && { theme }) });
+  it('paper captions are cream on an ink pill, no outline, in the theme font', () => {
+    const c = effectiveProject(say({ base: 'paper' })).items.find((i) => isCaption(i.id))!;
+    expect(c.text!.pill).toMatchObject({ enabled: true, color: '#1c2116', border: 'transparent' });
+    expect(c.text!.color).toBe('#f7f3ea');
+    expect(c.text!.font).toBe('jakarta');
+  });
+  it('dark captions are unchanged', () => {
+    const c = effectiveProject(say()).items.find((i) => isCaption(i.id))!;
+    expect(c.text!.pill.enabled).toBe(false);
+    expect(c.text!.pill.color).toBe('#2e2e33');
+    expect('border' in c.text!.pill).toBe(false);
+    expect('font' in c.text!).toBe(false);
+  });
+});

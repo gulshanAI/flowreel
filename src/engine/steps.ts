@@ -12,6 +12,7 @@ import {
 } from '../model/defaults';
 import { clamp, round2 } from '../model/math';
 import { createItem } from '../model/createItem';
+import { projectFont, themeOf } from '../model/theme';
 import { fitTextBox } from '../model/textFit';
 import { phaseDurations } from './resolveItem';
 
@@ -126,10 +127,12 @@ export function joinedLines(project: Project): Set<string> {
 /** One text item per step that says something, in the caption style, on screen while its step is. */
 function captionItems(project: Project, steps: readonly Step[], spans: readonly StepSpan[]): Item[] {
   const style = project.captions ?? defaultCaptions(project);
+  const theme = themeOf(project);
+  const font = projectFont(project);
   const fade = { type: 'fade' as const, duration: CAPTION_FADE, easing: 'easeOut' as const };
   return steps.flatMap((step, k) => {
     if (!step.say.trim()) return [];
-    const base = createItem('text', { center: { x: style.at[0], y: style.at[1] }, time: 0, projectDuration: project.duration, existing: [] });
+    const base = createItem('text', { center: { x: style.at[0], y: style.at[1] }, time: 0, projectDuration: project.duration, existing: [], theme, font });
     const item: Item = {
       ...base,
       id: `${CAPTION_PREFIX}${step.id}`,
@@ -138,7 +141,7 @@ function captionItems(project: Project, steps: readonly Step[], spans: readonly 
       end: spans[k].end,
       animIn: fade,
       animOut: fade,
-      text: { ...base.text!, content: step.say, fontSize: style.fontSize, color: style.color, align: 'center', pill: { ...base.text!.pill, enabled: style.pill } },
+      text: { ...base.text!, content: step.say, fontSize: style.fontSize, color: style.color, align: 'center', pill: { ...base.text!.pill, enabled: style.pill, color: theme.captions.pillColor, ...(theme.name === 'dark' ? {} : { border: 'transparent' }) } },
     };
     return [fitTextBox(item)];
   });

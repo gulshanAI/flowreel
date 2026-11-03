@@ -1,5 +1,7 @@
 import type { Anim, AnimType, Item, Move, Pattern, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
 import type { ImageSizeLookup } from '../model/imageSizes';
+import { buildTheme, DARK_THEME, type Theme } from '../model/theme';
+import type { FontName } from '../model/fonts';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import {
   COMMON_ANIMS,
@@ -12,7 +14,6 @@ import {
   DURATION_MAX,
   DURATION_MIN,
   inAnimsFor,
-  PALETTE,
 } from '../model/defaults';
 import { clamp, round2 } from '../model/math';
 import { stepMembership, stepSpans, stepTiming } from '../engine/steps';
@@ -96,6 +97,11 @@ function sceneAnim(own: SceneAnim | undefined, fallback: SceneAnim | undefined, 
   return { type: pick.type, duration: pick.duration ?? DEFAULT_ANIM_DURATION, easing: pick.easing ?? DEFAULT_EASING };
 }
 
+/** The font a scene item's text uses: its own, else the scene's. */
+function fontOf(s: SceneItem, font: FontName): FontName {
+  return s.font ?? font;
+}
+
 function labelStyle(s: SceneItem): Partial<TextProps> {
   const style: Partial<TextProps> = {};
   if (s.fontSize !== undefined) style.fontSize = s.fontSize;
@@ -106,9 +112,10 @@ function labelStyle(s: SceneItem): Partial<TextProps> {
 }
 
 /** The item's kind, size, style, text and animations: everything except position and timing. */
-function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, measure?: MeasureText, imageSize: ImageSizeLookup = () => undefined): Item {
+function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, theme: Theme, sceneFont: FontName, measure?: MeasureText, imageSize: ImageSizeLookup = () => undefined): Item {
   const type = KIND_TYPE[s.kind];
-  const item = createItem(type, { center: { x: 0, y: 0 }, time: 0, projectDuration: length, existing: [], iconName: s.icon, measure, imageFile: s.image, imageSize: s.image ? imageSize(s.image) : undefined });
+  const font = fontOf(s, sceneFont);
+  const item = createItem(type, { theme, font, center: { x: 0, y: 0 }, time: 0, projectDuration: length, existing: [], iconName: s.icon, measure, imageFile: s.image, imageSize: s.image ? imageSize(s.image) : undefined });
   item.id = id;
   item.name = s.name ?? id;
   if (s.size) [item.width, item.height] = s.size;
@@ -122,6 +129,11 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
   if (s.radius !== undefined) item.style.cornerRadius = s.radius;
   if (stroked && s.color !== undefined) item.style.stroke = s.color;
   if (s.thickness !== undefined) item.style.strokeWidth = s.thickness;
+  if (s.shadow === 'soft' || s.shadow === 'hard') item.style.shadow = s.shadow;
+  const pillBorder = (text: TextProps): TextProps => {
+    if (s.pillBorder === undefined) return text;
+    return { ...text, pill: { ...text.pill, border: s.pillBorder } };
+  };
 
   if (type === 'text') {
     const text: TextProps = { ...item.text!, ...labelStyle(s), content: s.label ?? '' };
@@ -129,12 +141,12 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
       text.pill = { ...text.pill, enabled: s.pill !== false, ...(typeof s.pill === 'string' ? { color: s.pill } : {}) };
     }
     if (s.pillPadding !== undefined) text.pill = { ...text.pill, padding: s.pillPadding };
-    item.text = text;
+    item.text = pillBorder(text);
   } else if (type === 'rect' || type === 'circle') {
-    item.text = s.label ? { ...defaultLabel(), ...labelStyle(s), content: s.label } : undefined;
+    item.text = s.label ? pillBorder({ ...defaultLabel(theme, font), ...labelStyle(s), content: s.label }) : undefined;
   } else if (type === 'meter') {
     // A meter's `color` is its bar; the label only takes a size.
-    item.text = s.label ? meterLabel(s.label, s.fontSize) : undefined;
+    item.text = s.label ? meterLabel(s.label, s.fontSize, theme, font) : undefined;
     item.meter = {
       ...item.meter!,
       ...(s.level && { level: s.level }),
@@ -162,10 +174,10 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
       route: s.route ?? defaultRoute(s.link.from, s.link.to),
       dash: s.dash ?? false,
       heads: s.heads ?? defaultHeads(type),
-      ...(s.flow ? { flow: { dots: s.flow, speed: s.flowSpeed ?? FLOW_SPEED, color: s.flowColor ?? PALETTE.accent } } : {}),
+      ...(s.flow ? { flow: { dots: s.flow, speed: s.flowSpeed ?? FLOW_SPEED, color: s.flowColor ?? theme.colors.accent } } : {}),
     };
   }
-  if ((type === 'line' || type === 'arrow') && s.label) item.text = linkLabel(s.label, s.fontSize);
+  if ((type === 'line' || type === 'arrow') && s.label) item.text = linkLabel(s.label, s.fontSize, theme, font);
   if (s.loop) {
     const duration = s.loop.duration ?? LOOP_DEFAULTS[s.loop.type].duration;
     item.loop = {
@@ -176,11 +188,11 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
       start: s.start ?? { delay: 0 },
       on: s.on ?? 'rhythm',
       strength: s.strength ?? 1,
-      color: s.loopColor ?? PALETTE.accent,
+      color: s.loopColor ?? theme.colors.accent,
     };
   }
   if (s.glow) {
-    item.glow = { ...newGlow(s.glow), color: s.glowColor ?? PALETTE.accent, strength: s.glowStrength ?? 1, breathe: s.breathe ?? false, focus: s.focus ?? false };
+    item.glow = { ...newGlow(s.glow), color: s.glowColor ?? theme.colors.accent, strength: s.glowStrength ?? 1, breathe: s.breathe ?? false, focus: s.focus ?? false };
   }
   if (s.moves?.length) item.moves = s.moves.map(sceneMove).sort((a, b) => a.start - b.start);
   if (s.sounds) {
@@ -196,9 +208,9 @@ function buildItem(s: SceneItem, id: string, scene: SceneDoc, length: number, me
 }
 
 /** A pattern from scene code: its type's defaults, its motion's defaults, then the values given. */
-export function resolvePattern(s: ScenePattern | null | undefined): Pattern | undefined {
+export function resolvePattern(s: ScenePattern | null | undefined, theme: Theme = DARK_THEME): Pattern | undefined {
   if (!s) return undefined;
-  const base = newPattern(s.type);
+  const base = { ...newPattern(s.type), color: theme.patternColor };
   const pattern = s.motion ? withMotion(base, s.motion) : base;
   for (const [key, value] of Object.entries(s)) {
     if (value !== undefined) (pattern as unknown as Record<string, unknown>)[key] = value;
@@ -221,17 +233,21 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText, imageSize?:
   const problems: Problem[] = [];
   const fail = (path: Path, message: string) => problems.push({ path, message });
   const fallback = defaultProject();
+  const theme = buildTheme(scene.canvas.theme);
+  const sceneFont = scene.canvas.font ?? theme.font;
   // With steps the video is at least as long as they are (a shorter length grows to fit them, as in the editor).
   const length = scene.steps.length ? Math.max(scene.canvas.length ?? 0, stepsLength(scene.steps)) : (scene.canvas.length ?? DEFAULT_LENGTH);
   const project: Project = {
     name: scene.name ?? fallback.name,
     width: normalizeCanvasSide(scene.canvas.width, fallback.width),
     height: normalizeCanvasSide(scene.canvas.height, fallback.height),
-    background: scene.canvas.background ?? fallback.background,
+    background: scene.canvas.background ?? theme.colors.background,
     duration: length,
     items: [],
   };
-  const pattern = resolvePattern(scene.canvas.pattern);
+  if (scene.canvas.theme) project.theme = scene.canvas.theme;
+  if (scene.canvas.font) project.font = scene.canvas.font;
+  const pattern = resolvePattern(scene.canvas.pattern, theme);
   if (pattern) project.pattern = pattern;
   const { items: ids, sounds: soundIds, steps: stepIds } = sceneIds(scene);
   const index = new Map(ids.map((id, i) => [id, i]));
@@ -240,7 +256,7 @@ export function resolveScene(scene: SceneDoc, measure?: MeasureText, imageSize?:
     if (i === undefined) fail(path, `no item with id "${ref}"${didYouMean(ref, ids)}`);
     return i;
   };
-  const items = scene.items.map((s, i) => buildItem(s, ids[i], scene, length, measure, imageSize));
+  const items = scene.items.map((s, i) => buildItem(s, ids[i], scene, length, theme, sceneFont, measure, imageSize));
 
   // Placement, following helpers to the items they refer to.
   const centers: ([number, number] | undefined)[] = [];

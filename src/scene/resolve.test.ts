@@ -465,3 +465,58 @@ describe('image items', () => {
     expect(item.style).toEqual({ fill: '#111111', stroke: '#ffffff', strokeWidth: 3, cornerRadius: 12 });
   });
 });
+
+describe('themed scenes', () => {
+  const proj = (yaml: string): Project => {
+    const r = sceneToProject(yaml);
+    expect(r.problems).toEqual([]);
+    return r.project!;
+  };
+  const paper = 'canvas: { theme: paper }\n';
+
+  it('paper colours items, labels, lines and the background', () => {
+    const p = proj(`${paper}items:\n  - { box: a }\n  - { text: hi, pill: true }\n  - { arrow: [[0, 0], [10, 0]] }\n`);
+    expect(p.background).toBe('#f7f3ea');
+    expect(p.theme).toEqual({ base: 'paper' });
+    expect(p.items[0].style).toMatchObject({ fill: '#ffffff', stroke: '#1c2116' });
+    expect(p.items[1].text!.pill).toMatchObject({ color: '#d8f35c', border: '#1c2116' });
+    expect(p.items[1].text!.font).toBe('jakarta');
+    expect(p.items[2].style.stroke).toBe('#1c2116');
+  });
+
+  it('accents come from the theme: glow, loop, flow, meter', () => {
+    const p = proj(`${paper}items:\n  - { id: a, box: A, at: [100, 100], glow: [2s - 4s], loop: ping }\n  - { id: b, box: B, at: [300, 100] }\n  - { arrow: a -> b, flow: 3 }\n  - { meter: m }\n`);
+    expect(p.items[0].glow!.color).toBe('#ff6b2c');
+    expect(p.items[0].loop!.color).toBe('#ff6b2c');
+    expect(p.items[2].link!.flow!.color).toBe('#ff6b2c');
+    expect(p.items[3].meter!.color).toBe('#ff6b2c');
+    expect(p.items[3].style.fill).toBe('#ffffff');
+  });
+
+  it('pattern colour follows the theme', () => {
+    expect(proj('canvas: { theme: paper, pattern: dots }\nitems: []\n').pattern!.color).toBe('#1c2116');
+    expect(proj('canvas: { pattern: dots }\nitems: []\n').pattern!.color).toBe('#ffffff');
+    expect(resolvePattern({ type: 'dots' })!.color).toBe('#ffffff');
+  });
+
+  it('canvas font applies to text and labels; an item font wins', () => {
+    const p = proj('canvas: { font: mono }\nitems:\n  - { text: hi }\n  - { box: x }\n  - { text: yo, font: inter }\n');
+    expect(p.font).toBe('mono');
+    expect(p.items[0].text!.font).toBe('mono');
+    expect(p.items[1].text!.font).toBe('mono');
+    expect('font' in p.items[2].text!).toBe(false);
+  });
+
+  it('shadow and pillBorder', () => {
+    const p = proj(`${paper}items:\n  - { box: a, shadow: soft }\n  - { box: b, shadow: none }\n  - { text: t, pill: true, pillBorder: none }\n`);
+    expect(p.items[0].style.shadow).toBe('soft');
+    expect('shadow' in p.items[1].style).toBe(false);
+    expect(p.items[2].text!.pill.border).toBe('transparent');
+  });
+
+  it('an unthemed scene has no theme or font keys', () => {
+    const p = proj('items:\n  - { box: a }\n');
+    expect('theme' in p).toBe(false);
+    expect('font' in p).toBe(false);
+  });
+});
