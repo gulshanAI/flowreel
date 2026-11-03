@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createItem, itemTiming } from './createItem';
 import { fitTextBox } from './textFit';
+import { buildTheme } from './theme';
+import { defaultMeter } from './createItem';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const base = { center: { x: 540, y: 960 }, time: 0, projectDuration: 10, existing: [], measure };
@@ -85,5 +87,32 @@ describe('fitTextBox', () => {
     expect(meter.text).toMatchObject({ content: 'Memory', fontSize: 28, fontWeight: 500 });
     expect(meter.meter).toEqual({ level: { from: 0, to: 100 }, warn: false, percent: true, color: '#f5a524' });
     expect(meter.style).toMatchObject({ fill: '#161618', stroke: '#2c2c31', strokeWidth: 2 });
+  });
+});
+
+describe('createItem themes', () => {
+  const paper = buildTheme({ base: 'paper' });
+  it('paper rect uses paper card and border', () => {
+    const item = createItem('rect', { ...base, theme: paper });
+    expect(item.style.fill).toBe('#ffffff');
+    expect(item.style.stroke).toBe('#1c2116');
+  });
+  it('paper text carries colour, pill, border and font', () => {
+    const item = createItem('text', { ...base, theme: paper });
+    expect(item.text).toMatchObject({ color: '#1c2116', font: 'jakarta' });
+    expect(item.text?.pill).toMatchObject({ color: '#d8f35c', border: '#1c2116' });
+  });
+  it('dark text has no font and no pill border keys', () => {
+    const item = createItem('text', base);
+    expect(item.text).not.toHaveProperty('font');
+    expect(item.text?.pill).not.toHaveProperty('border');
+  });
+  it('paper meter is accent coloured', () => {
+    expect(defaultMeter(paper).color).toBe('#ff6b2c');
+  });
+  it('measure receives the font', () => {
+    const seen: unknown[] = [];
+    createItem('text', { ...base, theme: paper, measure: (t, s, _w, f) => (seen.push(f), t.length * s * 0.5) });
+    expect(seen).toContain('jakarta');
   });
 });

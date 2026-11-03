@@ -57,7 +57,7 @@ export const CANVAS_PRESETS: Record<string, [number, number]> = {
 export const DEFAULT_LENGTH = 10;
 
 export const FONT_WEIGHTS: Record<string, FontWeight> = { regular: 400, medium: 500, semibold: 600, bold: 700 };
-export const WEIGHT_NAMES: Record<FontWeight, string> = { 400: 'regular', 500: 'medium', 600: 'semibold', 700: 'bold' };
+export const WEIGHT_NAMES: Record<FontWeight, string> = { 400: 'regular', 500: 'medium', 600: 'semibold', 700: 'bold', 800: 'extrabold' };
 
 export interface SceneAnim {
   type: AnimType;

@@ -1,3 +1,4 @@
+import { themeOf } from './theme';
 import type { AnimType, CaptionStyle, Easing, ItemType, Project } from './types';
 
 export const SLIDE_OFFSET = 60;
@@ -18,12 +19,10 @@ export const MAX_STEPS = 60;
 /** Seconds a step caption takes to fade in and out. */
 export const CAPTION_FADE = 0.3;
 
-export const defaultCaptions = (project: Pick<Project, 'width' | 'height'>): CaptionStyle => ({
-  at: [project.width / 2, project.height - 200],
-  fontSize: 40,
-  color: PALETTE.text,
-  pill: false,
-});
+export const defaultCaptions = (project: Pick<Project, 'width' | 'height' | 'theme'>): CaptionStyle => {
+  const { color, pill } = themeOf(project).captions;
+  return { at: [project.width / 2, project.height - 200], fontSize: 40, color, pill };
+};
 export const CANVAS_MIN = 200;
 export const CANVAS_MAX = 3840;
 export const DURATION_MIN = 1;

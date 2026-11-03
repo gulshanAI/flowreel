@@ -1,3 +1,6 @@
+import type { FontName } from './fonts';
+import type { ThemeSpec } from './theme';
+
 export type ItemType = 'rect' | 'circle' | 'line' | 'arrow' | 'text' | 'icon' | 'meter' | 'image';
 
 export type AnimType =
@@ -22,7 +25,7 @@ export interface Anim {
   easing: Easing;
 }
 
-export type FontWeight = 400 | 500 | 600 | 700;
+export type FontWeight = 400 | 500 | 600 | 700 | 800;
 
 export interface TextProps {
   content: string;
@@ -30,7 +33,9 @@ export interface TextProps {
   fontWeight: FontWeight;
   color: string;
   align: 'left' | 'center' | 'right';
-  pill: { enabled: boolean; color: string; padding: number };
+  /** Absent means Inter. */
+  font?: FontName;
+  pill: { enabled: boolean; color: string; padding: number; border?: string };
 }
 
 export interface ItemStyle {
@@ -38,6 +43,8 @@ export interface ItemStyle {
   stroke: string;
   strokeWidth: number;
   cornerRadius: number;
+  /** A drop shadow; none when absent. */
+  shadow?: 'soft' | 'hard';
 }
 
 export type Route = 'elbow' | 'curve' | 'straight';
@@ -303,6 +310,10 @@ export interface Project {
   width: number;
   height: number;
   background: string;
+  /** The colour theme and its overrides; dark when absent. */
+  theme?: ThemeSpec;
+  /** The project's font; the theme's when absent. */
+  font?: FontName;
   /** Drawn over the background colour; none when absent. */
   pattern?: Pattern;
   /** Sounds on the timeline; none when absent. */
