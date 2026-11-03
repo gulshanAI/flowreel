@@ -6,7 +6,9 @@ import { sceneToProject } from '../scene';
 import { newLoop } from '../engine/loop';
 import { newGlow } from '../engine/glow';
 import { newClip } from '../model/sound';
-import { createItem } from '../model/createItem';
+import { createItem, linkLabel } from '../model/createItem';
+import { projectLook } from '../model/theme';
+import { parse } from 'yaml';
 import { newPattern } from '../model/pattern';
 import { drawContext, linkPath } from '../render/describe';
 import { round2 } from '../model/math';
@@ -755,5 +757,54 @@ describe('steps in the store', () => {
     expect([item.width, item.height]).toEqual([600, 300]);
     expect(store.getState().sceneText).toContain('image: shot.png');
     setImageSizeLookup(() => undefined);
+  });
+});
+
+describe("editor-made items in a themed scene", () => {
+  const fromScene = (text: string) => createEditorStore(sceneToProject(text).project!, text);
+  const MONO = '# mono scene\ncanvas:\n  font: mono\nitems:\n  - id: a # the box\n    box: A\n    at: [540, 600]\n';
+  const PAPER = '# paper scene\ncanvas:\n  theme: paper\nitems:\n  - id: a # the box\n    box: A\n    at: [540, 600]\n';
+
+  it('adds a meter in the canvas font and keeps the comments in the code', () => {
+    const store = fromScene(MONO);
+    const id = store.getState().addItem('meter');
+    expect(items(store).find((item) => item.id === id)!.text!.font).toBe('mono');
+    const text = store.getState().sceneText;
+    expect(text).toContain('# mono scene');
+    expect(text).toContain('# the box');
+    expect(text).toContain(`id: ${id}`);
+  });
+
+  it('adds an arrow label the way the panel does and keeps the comments in the code', () => {
+    const store = fromScene(MONO);
+    const id = store.getState().connect({ item: 'a' }, { point: [540, 1500] });
+    const { theme, font } = projectLook(store.getState().project);
+    store.getState().updateItem(id, { text: { ...linkLabel('', undefined, theme, font), content: 'GET' } });
+    const text = store.getState().sceneText;
+    expect(text).toContain('# mono scene');
+    expect(text).toContain('# the box');
+    expect(text).toContain('label: GET');
+  });
+
+  it("adds items in the scene's theme, writing none of its defaults", () => {
+    const store = fromScene(PAPER);
+    const id = store.getState().addItem('rect');
+    expect(items(store).find((item) => item.id === id)!.style.fill).toBe('#ffffff');
+    const text = store.getState().sceneText;
+    expect(text).toContain('# paper scene');
+    expect(text).toContain('# the box');
+    const written = parse(text).items.find((item: { id: string }) => item.id === id);
+    expect(written).not.toHaveProperty('fill');
+    expect(written).not.toHaveProperty('border');
+  });
+
+  it('connects in the scene theme', () => {
+    const store = fromScene(PAPER);
+    const id = store.getState().connectToNew({ item: 'a' }, [540, 1400])!;
+    const arrow = items(store).find((item) => item.link)!;
+    expect(arrow.style.stroke).toBe('#1c2116');
+    expect(items(store).find((item) => item.id === id)!.style.fill).toBe('#ffffff');
+    expect(store.getState().sceneText).toContain('# the box');
+    expect(parse(store.getState().sceneText).items.every((item: Record<string, unknown>) => !('fill' in item) && !('color' in item))).toBe(true);
   });
 });

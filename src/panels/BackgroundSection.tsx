@@ -1,7 +1,6 @@
 import type { Pattern, PatternDirection, PatternFade, PatternMotion, PatternType } from '../model/types';
 import {
   newPattern,
-  PATTERN_COLOR,
   PATTERN_LIMITS,
   PATTERN_TYPES,
   usesAngle,
@@ -14,6 +13,7 @@ import {
   withType,
 } from '../model/pattern';
 import { useEditor } from '../store/useEditor';
+import { themeOf } from '../model/theme';
 import { ColorField, NumberField, Section, SelectField } from './fields';
 import { PatternTile } from './PatternTile';
 
@@ -64,7 +64,7 @@ export function BackgroundSection() {
   // A new type brings its own look; the colour, fade and motion carry over. The current type keeps its settings.
   const chooseType = (type: PatternType | null) => {
     if ((pattern?.type ?? null) === type) return;
-    updateProject({ pattern: type ? (pattern ? withType(pattern, type) : newPattern(type)) : undefined });
+    updateProject({ pattern: type ? (pattern ? withType(pattern, type) : { ...newPattern(type), color: themeOf(project).patternColor }) : undefined });
   };
   return (
     <Section title="Background">
@@ -76,7 +76,7 @@ export function BackgroundSection() {
             type={type}
             label={type ? PATTERN_LABELS[type] : 'None'}
             background={project.background}
-            color={pattern?.color ?? PATTERN_COLOR}
+            color={pattern?.color ?? themeOf(project).patternColor}
             selected={(pattern?.type ?? null) === type}
             onSelect={() => chooseType(type)}
           />

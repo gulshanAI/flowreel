@@ -117,3 +117,9 @@ export function themeOf(project: Pick<Project, 'theme'>): Theme {
 
 export const projectFont = (project: Pick<Project, 'theme' | 'font'>): FontName =>
   project.font ?? themeOf(project).font;
+
+/** The theme and font new items and labels take in this project. */
+export const projectLook = (project: Pick<Project, 'theme' | 'font'>): { theme: Theme; font: FontName } => ({
+  theme: themeOf(project),
+  font: projectFont(project),
+});

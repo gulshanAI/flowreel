@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sameItem, samePattern, sameTheme } from './compare';
 import { newPattern, withMotion } from '../model/pattern';
-import { createItem, defaultLabel } from '../model/createItem';
+import { createItem, defaultLabel, linkLabel } from '../model/createItem';
 import { newLoop } from '../engine/loop';
 import type { Item, ItemType } from '../model/types';
 
@@ -89,6 +89,15 @@ describe('themes, fonts, shadows and pill outlines', () => {
     expect(sameItem(on, { ...on, text: { ...on.text!, font: 'mono' } })).toBe(false);
     expect(sameItem(on, { ...on, text: { ...on.text!, pill: { ...pill, border: 'transparent' } } })).toBe(true);
     expect(sameItem(on, { ...on, text: { ...on.text!, pill: { ...pill, border: '#000000' } } })).toBe(false);
+  });
+
+  it("ignores the font of line, arrow and meter labels, which scene code can't set (they take the canvas font)", () => {
+    const arrow: Item = { ...make('arrow'), text: linkLabel('GET') };
+    expect(sameItem(arrow, { ...arrow, text: { ...arrow.text!, font: 'mono' } })).toBe(true);
+    const meter = make('meter');
+    expect(sameItem(meter, { ...meter, text: { ...meter.text!, font: 'mono' } })).toBe(true);
+    const box: Item = { ...make('rect'), text: { ...defaultLabel(), content: 'A' } };
+    expect(sameItem(box, { ...box, text: { ...box.text!, font: 'mono' } })).toBe(false);
   });
 
   it('notices a shadow', () => {

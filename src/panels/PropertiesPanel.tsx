@@ -12,6 +12,7 @@ import { GLOW_FADE, MAX_GLOW_WINDOWS, MIN_GLOW_WINDOW, newGlow } from '../engine
 import { drawContext, linkPath } from '../render/describe';
 import { joinedLines, stepMembership } from '../engine/steps';
 import { useEditor } from '../store/useEditor';
+import { projectLook } from '../model/theme';
 import { IconButton } from '../ui/IconButton';
 import { ColorField, NumberField, Section, SelectField, useEditGesture } from './fields';
 import { CanvasSizeField } from './CanvasSizeField';
@@ -29,6 +30,9 @@ const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: 600, label: 'Semibold' },
   { value: 700, label: 'Bold' },
 ];
+
+/** The project's theme and font, read when a new label, flow, loop or glow is made so it takes the scene's look. */
+const currentLook = () => projectLook(useEditor.getState().project);
 
 const ALIGNS: { value: TextProps['align']; label: string }[] = [
   { value: 'left', label: 'Left' },
@@ -203,7 +207,14 @@ function ItemProperties({ item }: { item: Item }) {
                 Remove
               </button>
             ) : (
-              <button type="button" className="link-btn" onClick={() => update({ text: defaultLabel() })}>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  const { theme, font } = currentLook();
+                  update({ text: defaultLabel(theme, font) });
+                }}
+              >
                 Add
               </button>
             )
@@ -402,7 +413,7 @@ function ArrowSection({ item, update }: { item: Item; update: (patch: Partial<It
           value={link.flow?.dots ?? 0}
           min={0}
           max={50}
-          onChange={(dots) => setLink({ flow: dots >= 1 ? { ...(link.flow ?? newFlow(dots)), dots: Math.round(dots) } : undefined })}
+          onChange={(dots) => setLink({ flow: dots >= 1 ? { ...(link.flow ?? { ...newFlow(dots), color: currentLook().theme.colors.accent }), dots: Math.round(dots) } : undefined })}
         />
         {link.flow && <NumberField label="Speed" value={link.flow.speed} min={40} max={2000} step={20} onChange={(speed) => setLink({ flow: { ...link.flow!, speed } })} />}
         {link.flow && <ColorField label="Dots" value={link.flow.color} onChange={(color) => setLink({ flow: { ...link.flow!, color } })} />}
@@ -424,7 +435,10 @@ function LabelField({ item, update }: { item: Item; update: (patch: Partial<Item
           value={label?.content ?? ''}
           placeholder="none"
           aria-label="Label"
-          onChange={(e) => update({ text: e.target.value ? { ...(label ?? linkLabel('')), content: e.target.value } : undefined })}
+          onChange={(e) => {
+            const { theme, font } = currentLook();
+            update({ text: e.target.value ? { ...(label ?? linkLabel('', undefined, theme, font)), content: e.target.value } : undefined });
+          }}
           {...gesture}
         />
       </label>
@@ -466,7 +480,10 @@ function MeterSection({ item, update }: { item: Item; update: (patch: Partial<It
             value={label?.content ?? ''}
             placeholder="none"
             aria-label="Meter label"
-            onChange={(e) => update({ text: e.target.value ? { ...(label ?? meterLabel('')), content: e.target.value } : undefined })}
+            onChange={(e) => {
+              const { theme, font } = currentLook();
+              update({ text: e.target.value ? { ...(label ?? meterLabel('', undefined, theme, font)), content: e.target.value } : undefined });
+            }}
             {...gesture}
           />
         </label>
@@ -545,7 +562,7 @@ function LoopSection({ item, update }: { item: Item; update: (patch: Partial<Ite
   // A new type brings its own length and spacing; the rest of the settings carry over.
   const setType = (type: LoopType | '') => {
     if (!type) update({ loop: undefined });
-    else update({ loop: { ...newLoop(type), ...(loop && { repeat: loop.repeat, start: loop.start, on: loop.on, strength: loop.strength, color: loop.color }) } });
+    else update({ loop: { ...newLoop(type), color: currentLook().theme.colors.accent, ...(loop && { repeat: loop.repeat, start: loop.start, on: loop.on, strength: loop.strength, color: loop.color }) } });
   };
   return (
     <Section title="Loop">
@@ -610,7 +627,7 @@ function GlowSection({ item, update }: { item: Item; update: (patch: Partial<Ite
     <Section
       title="Glow"
       actions={
-        <button type="button" className="link-btn" onClick={() => update({ glow: glow ? undefined : newGlow([windowAt(item, time)]) })}>
+        <button type="button" className="link-btn" onClick={() => update({ glow: glow ? undefined : { ...newGlow([windowAt(item, time)]), color: currentLook().theme.colors.accent } })}>
           {glow ? 'Remove' : 'Add'}
         </button>
       }

@@ -3,6 +3,7 @@ import { temporal } from 'zundo';
 import type { Item, ItemType, Move, Link, LinkEnd, Point, Project, Side, SoundClip, Step, SoundKind, SoundSource } from '../model/types';
 import { DURATION_MAX, DURATION_MIN, defaultCaptions, defaultProject } from '../model/defaults';
 import { createItem, itemTiming } from '../model/createItem';
+import { projectLook } from '../model/theme';
 import { clipDefaults, ITEM_SOUND_MOMENTS, KIND_KEY, newClip, normalizeClip, normalizeItemSound, takenIds } from '../model/sound';
 import { phaseDurations } from '../engine/resolveItem';
 import { normalizeGlow } from '../engine/glow';
@@ -205,6 +206,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
           addItem: (type, opts = {}) => {
             const { project, time } = get();
             const draft = createItem(type, {
+              ...projectLook(project),
               center: opts.center ?? { x: project.width / 2, y: project.height / 2 },
               time,
               projectDuration: project.duration,
@@ -220,7 +222,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
 
           connect: (from, to) => {
             const { project, time } = get();
-            const draft = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: idHolders(project) });
+            const draft = createItem('arrow', { ...projectLook(project), center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: idHolders(project) });
             const link: Link = { from, to, route: defaultRoute(from, to), dash: false, heads: 'end' };
             const placed = placeInTime({ ...draft, link }, project, time);
             commit({ ...project, items: [...project.items, placed.item] }, { selectedId: placed.item.id, time: placed.time });
@@ -232,7 +234,8 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             const source = project.items.find((item) => item.id === from.item);
             if (!source || contains(boundsOf(source), at)) return null;
             const type: ItemType = source.type === 'circle' ? 'circle' : 'rect';
-            let shape = createItem(type, { center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: idHolders(project) });
+            const look = projectLook(project);
+            let shape = createItem(type, { ...look, center: { x: at[0], y: at[1] }, time, projectDuration: project.duration, existing: idHolders(project) });
             if (source.type === type) {
               shape = { ...shape, width: source.width, height: source.height, x: at[0] - source.width / 2, y: at[1] - source.height / 2, style: { ...source.style } };
             }
@@ -240,7 +243,7 @@ export function createEditorStore(initial: Project = defaultProject(), initialSc
             shape = { ...shape, x: round2(x), y: round2(y) };
             const placedShape = placeInTime(shape, project, time);
             const items = [...project.items, placedShape.item];
-            const arrow = createItem('arrow', { center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: [...items, ...(project.sounds ?? []), ...(project.steps ?? [])] });
+            const arrow = createItem('arrow', { ...look, center: { x: 0, y: 0 }, time, projectDuration: project.duration, existing: [...items, ...(project.sounds ?? []), ...(project.steps ?? [])] });
             const link: Link = { from, to: { item: placedShape.item.id }, route: 'elbow', dash: false, heads: 'end' };
             const placedArrow = placeInTime({ ...arrow, link }, project, time);
             commit({ ...project, items: [...items, placedArrow.item] }, { selectedId: placedShape.item.id, time: placedShape.time });

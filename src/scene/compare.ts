@@ -1,10 +1,11 @@
-import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
+import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
 import { defaultCaptions } from '../model/defaults';
 import { COLOR_TOKENS, type ThemeSpec } from '../model/theme';
 import type { FontName } from '../model/fonts';
 import { sameLevel } from '../model/meter';
 import { ITEM_SOUND_MOMENTS, sameSource } from '../model/sound';
 import { patternFields } from './patternFields';
+import { KEYS_FOR, TYPE_KIND } from './format';
 
 /** Scene code rounds to hundredths, so positions and sizes compare with a little slack. */
 export const near = (a: number, b: number, tolerance = 0.05): boolean => Math.abs(a - b) <= tolerance;
@@ -96,10 +97,13 @@ export const textFont = (text: TextProps): FontName => text.font ?? 'inter';
 export const pillOutline = (text: TextProps): string => text.pill.border ?? 'transparent';
 
 /**
- * Text that scene code can tell apart: an empty label is no label, pill details only count when it's on, no font is
- * Inter and no pill outline is none.
+ * Text of an item of this type that scene code can tell apart: an empty label is no label, pill details only count when
+ * it's on, no font is Inter, no pill outline is none, and the font only counts for kinds that take a `font` key (line,
+ * arrow and meter labels always take the canvas font).
  */
-export function sameText(a: TextProps | undefined, b: TextProps | undefined, isText: boolean): boolean {
+export function sameText(a: TextProps | undefined, b: TextProps | undefined, type: ItemType): boolean {
+  const isText = type === 'text';
+  const ownFont = KEYS_FOR[TYPE_KIND[type]].includes('font');
   const shown = (t?: TextProps) => (t && (isText || t.content) ? t : undefined);
   const x = shown(a);
   const y = shown(b);
@@ -112,7 +116,7 @@ export function sameText(a: TextProps | undefined, b: TextProps | undefined, isT
     x.content === y.content &&
     near(x.fontSize, y.fontSize) &&
     x.fontWeight === y.fontWeight &&
-    textFont(x) === textFont(y) &&
+    (!ownFont || textFont(x) === textFont(y)) &&
     x.color === y.color &&
     x.align === y.align &&
     pill
@@ -220,7 +224,7 @@ export function sameItem(a: Item, b: Item): boolean {
     near(a.style.strokeWidth, b.style.strokeWidth) &&
     near(a.style.cornerRadius, b.style.cornerRadius) &&
     a.style.shadow === b.style.shadow &&
-    sameText(a.text, b.text, a.type === 'text') &&
+    sameText(a.text, b.text, a.type) &&
     a.icon?.name === b.icon?.name &&
     sameImage(a.image, b.image) &&
     sameMeter(a.meter, b.meter) &&

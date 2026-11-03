@@ -16,6 +16,7 @@ import { hasLibraryDrag, hasSoundDrag, readLibraryDrag, readSoundDrag } from '..
 import { useElementSize } from '../ui/useElementSize';
 import { useTouch } from '../ui/useMediaQuery';
 import { linkLabel } from '../model/createItem';
+import { projectLook } from '../model/theme';
 import { defaultRoute, moveLink, withEnd } from '../model/links';
 import { round2 } from '../model/math';
 import { sourceFromName } from '../model/sound';
@@ -352,7 +353,8 @@ export function EditorStage() {
     if (!item) return;
     const content = value.trim();
     if ((item.text?.content ?? '') === content) return;
-    updateItem(id, { text: content ? { ...(item.text ?? linkLabel('')), content } : undefined });
+    const { theme, font } = projectLook(live.current.project);
+    updateItem(id, { text: content ? { ...(item.text ?? linkLabel('', undefined, theme, font)), content } : undefined });
   };
 
   /** Applies what a gesture on a step-controlled item changed. False when nothing changed (refused, or off screen): the node goes back. */
