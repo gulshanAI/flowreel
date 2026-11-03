@@ -251,7 +251,7 @@ function shadowLook(item: Item, ctx: DrawContext): Record<string, unknown> {
   const kind = item.style.shadow;
   if (!kind) return {};
   const { color, opacity, blur, offset } = ctx.theme.shadows[kind];
-  return { shadowColor: color, shadowOpacity: opacity, shadowBlur: blur, shadowOffsetX: offset[0], shadowOffsetY: offset[1] };
+  return { shadowColor: color, shadowOpacity: opacity, shadowBlur: blur, shadowOffsetX: offset[0], shadowOffsetY: offset[1], shadowForStrokeEnabled: false };
 }
 
 /** Glow nodes for an item whose main shape is `body`, wide halo first (none while its glow is off). */

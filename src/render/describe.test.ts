@@ -727,8 +727,8 @@ describe('image items', () => {
 
 describe('fonts, pill outlines and shadows', () => {
   const paper = buildTheme({ base: 'paper' });
-  const soft = { shadowColor: '#1c2116', shadowOpacity: 0.16, shadowBlur: 24, shadowOffsetX: 0, shadowOffsetY: 10 };
-  const hard = { shadowColor: '#1c2116', shadowOpacity: 1, shadowBlur: 0, shadowOffsetX: 8, shadowOffsetY: 8 };
+  const soft = { shadowForStrokeEnabled: false, shadowColor: '#1c2116', shadowOpacity: 0.16, shadowBlur: 24, shadowOffsetX: 0, shadowOffsetY: 10 };
+  const hard = { shadowForStrokeEnabled: false, shadowColor: '#1c2116', shadowOpacity: 1, shadowBlur: 0, shadowOffsetX: 8, shadowOffsetY: 8 };
   const withText = (text: Partial<NonNullable<Item['text']>>) => {
     const base = make('text');
     return make('text', { text: { ...base.text!, ...text } });
@@ -758,6 +758,7 @@ describe('fonts, pill outlines and shadows', () => {
     expect(first(styled(make('rect'), 'soft'))).toMatchObject(soft);
     expect(first(styled(make('rect'), 'hard'))).toMatchObject(hard);
     expect(first(make('rect'))).not.toHaveProperty('shadowColor');
+    expect(first(make('rect'))).not.toHaveProperty('shadowForStrokeEnabled');
   });
 
   it('shadows a circle from the theme, and not without one', () => {
@@ -775,6 +776,8 @@ describe('fonts, pill outlines and shadows', () => {
     expect(look(image)).not.toHaveProperty('shadowColor');
     const filled = styled({ ...image, style: { ...image.style, fill: '#ffffff' } }, 'hard');
     expect(look(filled)).toMatchObject(hard);
+    const drawn = describeItem(filled, REST, ctx({ theme: paper, image: () => picture })).children;
+    expect(drawn[drawn.length - 1].config).not.toHaveProperty('shadowColor');
   });
 
   it('keeps the glow halo centred on an item with a drop shadow', () => {
