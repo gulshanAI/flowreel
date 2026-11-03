@@ -1,4 +1,4 @@
-# Database partitioning, part 1 (Hinglish, 61.3 s, paper theme); steps timed to the ElevenLabs voice.
+# Database partitioning, part 1 (Hinglish, 60.9 s, paper theme); steps timed to the ElevenLabs voice.
 version: 1
 name: Database Partitioning (Hinglish)
 canvas:
@@ -15,15 +15,15 @@ defaults:
   in: fade 0.4s
   out: fade 0.3s
 sounds:
-  - voice: elevenlabs_2026-11-03t11_47_23_gulshan_ivc_sp100_s50_sb75_v4.mp3   # upload the ElevenLabs file as is
+  - voice: elevenlabs_2026-11-03t12_14_36_gulshan_ivc_sp100_s50_sb75_v4.mp3   # upload the ElevenLabs file as is
   - music: music-tech
     volume: 35%
   - { sound: impact, at: 0.06, volume: 90% }   # export drops the first ~50 ms, so not at 0
-  - { sound: swoosh, at: 15.3, volume: 18% }
-  - { sound: click-2, at: 16.8, volume: 80% }
-  - { sound: click-2, at: 18.2, volume: 80% }
-  - { sound: pop-3, at: 19.3, volume: 35% }
-  - { sound: riser, at: 56.1, volume: 13% }
+  - { sound: swoosh, at: 15.15, volume: 18% }
+  - { sound: click-2, at: 17.55, volume: 80% }
+  - { sound: click-2, at: 18.62, volume: 80% }
+  - { sound: pop-3, at: 19.57, volume: 35% }
+  - { sound: riser, at: 55.45, volume: 13% }
 items:
   # 1 · Hook (0 s)
   - { id: hNum, text: 10 CRORE, fontSize: 150, fontWeight: extrabold, at: [540, 520], in: pop 0.4s back }
@@ -31,19 +31,19 @@ items:
 
   # Table: scrolling rows slide under the solid header/footer
   - { id: tCard, box: "", size: [940, 970], at: [540, 955], radius: 24, shadow: soft, sound: whoosh 8% }
-  - { id: r0, box: "   #48211  ·  2025-03-12  ·  ₹1,240", size: [860, 54], at: [540, 733], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.3 - 13.4, in: slideUp 0.3s, sound: typing 30%, moves: [{ time: 6.5 - 7.5, to: [540, 535] }] }
-  - { id: r1, box: "   #48212  ·  2025-07-03  ·  ₹5,600", size: [860, 54], at: [540, 799], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.37 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 601] }] }
-  - { id: r2, box: "   #48213  ·  2025-01-28  ·  ₹8,900", size: [860, 54], at: [540, 865], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.44 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 667] }] }
-  - { id: r3, box: "   #48214  ·  2025-05-19  ·  ₹2,100", size: [860, 54], at: [540, 931], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.51 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 733] }, { time: 11.5 - 12, opacity: 0.25 }] }
-  - { id: r4, box: "   #48215  ·  2025-10-04  ·  ₹3,450", size: [860, 54], at: [540, 997], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.58 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 799] }, { time: 11.5 - 12, fill: pill, border: border }] }
-  - { id: r5, box: "   #48216  ·  2025-12-22  ·  ₹9,990", size: [860, 54], at: [540, 1063], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.65 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 865] }, { time: 11.5 - 12, opacity: 0.25 }] }
-  - { id: r6, box: "   #48217  ·  2025-10-17  ·  ₹7,200", size: [860, 54], at: [540, 1129], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.72 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 931] }, { time: 11.5 - 12, fill: pill, border: border }] }
-  - { id: r7, box: "   #48218  ·  2025-02-09  ·  ₹7,400", size: [860, 54], at: [540, 1195], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.79 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 997] }, { time: 11.5 - 12, opacity: 0.25 }] }
-  - { id: r8, box: "   #48219  ·  2025-08-30  ·  ₹4,320", size: [860, 54], at: [540, 1261], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.85 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 1063] }, { time: 11.5 - 12, opacity: 0.25 }] }
-  - { id: r9, box: "   #48220  ·  2025-10-26  ·  ₹1,875", size: [860, 54], at: [540, 1327], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.85 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 1129] }, { time: 11.5 - 12, fill: pill, border: border }] }
-  - { id: r10, box: "   #48221  ·  2025-06-14  ·  ₹2,640", size: [860, 54], at: [540, 1393], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.85 - 13.4, in: slideUp 0.3s, moves: [{ time: 6.5 - 7.5, to: [540, 1195] }, { time: 11.5 - 12, opacity: 0.25 }] }
+  - { id: r0, box: "   #48211  ·  2025-03-12  ·  ₹1,240", size: [860, 54], at: [540, 733], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.27 - 13, in: slideUp 0.3s, sound: typing 30%, moves: [{ time: 6.4 - 7.4, to: [540, 535] }] }
+  - { id: r1, box: "   #48212  ·  2025-07-03  ·  ₹5,600", size: [860, 54], at: [540, 799], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.34 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 601] }] }
+  - { id: r2, box: "   #48213  ·  2025-01-28  ·  ₹8,900", size: [860, 54], at: [540, 865], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.41 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 667] }] }
+  - { id: r3, box: "   #48214  ·  2025-05-19  ·  ₹2,100", size: [860, 54], at: [540, 931], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.48 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 733] }, { time: 11.3 - 11.8, opacity: 0.25 }] }
+  - { id: r4, box: "   #48215  ·  2025-10-04  ·  ₹3,450", size: [860, 54], at: [540, 997], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.55 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 799] }, { time: 11.3 - 11.8, fill: pill, border: border }] }
+  - { id: r5, box: "   #48216  ·  2025-12-22  ·  ₹9,990", size: [860, 54], at: [540, 1063], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.62 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 865] }, { time: 11.3 - 11.8, opacity: 0.25 }] }
+  - { id: r6, box: "   #48217  ·  2025-10-17  ·  ₹7,200", size: [860, 54], at: [540, 1129], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.69 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 931] }, { time: 11.3 - 11.8, fill: pill, border: border }] }
+  - { id: r7, box: "   #48218  ·  2025-02-09  ·  ₹7,400", size: [860, 54], at: [540, 1195], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.76 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 997] }, { time: 11.3 - 11.8, opacity: 0.25 }] }
+  - { id: r8, box: "   #48219  ·  2025-08-30  ·  ₹4,320", size: [860, 54], at: [540, 1261], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.82 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 1063] }, { time: 11.3 - 11.8, opacity: 0.25 }] }
+  - { id: r9, box: "   #48220  ·  2025-10-26  ·  ₹1,875", size: [860, 54], at: [540, 1327], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.82 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 1129] }, { time: 11.3 - 11.8, fill: pill, border: border }] }
+  - { id: r10, box: "   #48221  ·  2025-06-14  ·  ₹2,640", size: [860, 54], at: [540, 1393], fill: background, border: none, font: mono, fontSize: 30, align: left, time: 2.82 - 13, in: slideUp 0.3s, moves: [{ time: 6.4 - 7.4, to: [540, 1195] }, { time: 11.3 - 11.8, opacity: 0.25 }] }
   - { id: sTrack, box: "", size: [6, 500], at: [990, 965], fill: background, border: none, radius: 3 }
-  - { id: sThumb, box: "", size: [8, 60], at: [990, 745], fill: muted, border: none, radius: 4, moves: [{ time: 6.5 - 7.5, to: [990, 1180] }] }
+  - { id: sThumb, box: "", size: [8, 60], at: [990, 745], fill: muted, border: none, radius: 4, moves: [{ time: 6.4 - 7.4, to: [990, 1180] }] }
   - { id: tHead, box: "", size: [940, 230], at: [540, 585], radius: 24 }
   - { id: tIcon, icon: table, size: 56, color: accent, at: [140, 560] }
   - { id: tName, text: transactions, fontSize: 52, fontWeight: extrabold, rightOf: tIcon, gap: 18, glow: p1, glowColor: accent }
@@ -54,10 +54,10 @@ items:
   - { id: qRun, text: Query running…, fontSize: 44, fontWeight: bold, color: accent, rightOf: qSpin, gap: 20, sound: tick 30% }
   - { id: hDb, icon: database, size: 300, at: [540, 1080], in: pop 0.5s back, loop: ping, every: 1s, loopColor: accent }
 
-  # 2 · The problem (6.2 s)
+  # 2 · The problem (6.1 s)
   - { id: needPill, text: "Need: October data only", fontSize: 52, fontWeight: extrabold, pill: true, at: [540, 300], in: pop 0.4s back, sound: ding 8% }
 
-  # 3 · Partitioning (13.25 s)
+  # 3 · Partitioning (12.85 s)
   - { id: pTag, text: DATABASE, fontSize: 40, fontWeight: bold, color: background, pill: text, at: [540, 300], in: pop 0.4s back }
   - { id: pTitle, text: PARTITIONING, fontSize: 96, fontWeight: extrabold, pill: true, at: [540, 420], in: slideUp 0.5s, sound: whoosh 8% }
   - { id: frame, box: "", size: [960, 560], at: [540, 950], fill: "#efe8da", radius: 28, glow: [s4a, s4b], glowColor: accent, sound: pop 40% }
@@ -78,7 +78,7 @@ items:
   - { id: nov, box: NOV, size: [200, 120], at: [640, 1070], color: card, fontSize: 40, fontWeight: extrabold }
   - { id: dec, box: DEC, size: [200, 120], at: [840, 1070], color: card, fontSize: 40, fontWeight: extrabold }
 
-  # 4 · How it works (22.4 s)
+  # 4 · How it works (21.63 s)
   - { id: fLbl, text: transactions, fontSize: 34, fontWeight: bold, color: background, pill: text, at: [210, 670], in: pop 0.4s back }
   - { id: app, icon: laptop, size: 110, color: info, at: [540, 220], in: pop 0.4s back }
   - { id: aLbl, text: Application, fontSize: 30, color: muted, at: [540, 310] }
@@ -88,7 +88,7 @@ items:
   - { id: skipTxt, text: 11 partitions skipped, fontSize: 44, fontWeight: bold, color: card, pill: danger, at: [540, 1320], in: pop 0.4s back, sound: thud 20% }
   - { id: gArr, arrow: qPill.bottom -> oct.top, route: straight, color: success, thickness: 5, flow: 4, flowColor: success, sound: swoosh 18% }
 
-  # 5 · Partition pruning (34.6 s)
+  # 5 · Partition pruning (34.1 s)
   - { id: ppT1, text: PARTITION, fontSize: 110, fontWeight: extrabold, at: [540, 270], in: slideUp 0.4s, sound: impact 70% }
   - { id: ppT2, text: PRUNING, fontSize: 110, fontWeight: extrabold, pill: true, pillPadding: 14, at: [540, 435], in: pop 0.5s back }
   - { id: defTxt, text: "= Skip irrelevant partitions", fontSize: 40, color: muted, at: [540, 590], in: slideUp 0.4s }
@@ -97,7 +97,7 @@ items:
   - { id: resLbl, text: October rows only, fontSize: 32, color: success, rightOf: res, gap: 16 }
   - { id: stream, arrow: oct.bottom -> res.top, color: success, thickness: 4, flow: 6, flowSpeed: 260, flowColor: success }
 
-  # 6 · EXPLAIN (40 s)
+  # 6 · EXPLAIN (39.55 s)
   - { id: expTag, text: EXPLAIN, fontSize: 34, fontWeight: bold, color: background, pill: text, at: [540, 210], in: pop 0.4s back }
   - { id: sqlCard, box: "", size: [940, 300], at: [540, 430], radius: 20, shadow: soft }
   - { id: sqlCode, text: "EXPLAIN SELECT * FROM transactions\nWHERE created_at >= '2025-10-01'\n  AND created_at <  '2025-11-01';", fontSize: 32, fontWeight: medium, font: mono, align: left, at: [540, 430], in: typewriter 1.6s, sound: typing 40% }
@@ -109,7 +109,7 @@ items:
   - { id: noteTxt, text: Query filters + indexes matter, fontSize: 38, fontWeight: bold, pill: "#ffd8a8", at: [575, 1090], in: pop 0.4s back, sound: pop-3 35% }
   - { id: noteIcon, icon: triangle-alert, size: 56, color: accent, leftOf: noteTxt, gap: 14, in: pop 0.4s back, sound: notify 50% }
 
-  # 7 · Part 2 teaser (51.4 s)
+  # 7 · Part 2 teaser (50.85 s)
   - { id: srvIcon, icon: server, size: 48, color: muted, at: [300, 595] }
   - { id: srvLbl, text: DB Server, fontSize: 30, fontWeight: bold, rightOf: srvIcon, gap: 12 }
   - { id: cap, meter: Storage, size: [600, 64], at: [540, 1050], level: 40% -> 100% 1.2s, warn: true, in: pop 0.4s back }
@@ -127,36 +127,36 @@ items:
 
 steps:
   # 1 · Hook (0 s)
-  - { id: h1, say: Das crore transactions!, hold: 2.15, add: [hNum, hRows, hDb] }
+  - { id: h1, say: Das crore transactions!, hold: 2.12, add: [hNum, hRows, hDb] }
   - id: h2
     say: Sirf October ka data chahiye…
-    hold: 2
+    hold: 2.05
     transition: 0.6
     add: [tCard, sTrack, sThumb, tHead, tIcon, tName, tCount, tCols, tFoot]
     move: { hDb: { scale: 7, opacity: 0 }, hNum: { to: [540, 240], scale: 0.8 }, hRows: { to: [540, 375], scale: 0.8 } }
-  - { id: h3, say: "…toh query itni slow kyun?", hold: 2.05, remove: [hDb], add: [qSpin, qRun] }
+  - { id: h3, say: "…toh query itni slow kyun?", hold: 1.93, remove: [hDb], add: [qSpin, qRun] }
 
-  # 2 · The problem (6.2 s)
-  - { id: p1, say: Ek hi table mein poore saal ka data, hold: 2.35, move: { tName: { color: accent } } }
-  - { id: p2, say: Chahiye bas October ki transactions, hold: 4.7, remove: [hNum, hRows], add: [needPill] }
+  # 2 · The problem (6.1 s)
+  - { id: p1, say: Ek hi table mein poore saal ka data, hold: 2.3, move: { tName: { color: accent } } }
+  - { id: p2, say: Chahiye bas October ki transactions, hold: 4.45, remove: [hNum, hRows], add: [needPill] }
 
-  # 3 · Partitioning (13.25 s)
+  # 3 · Partitioning (12.85 s)
   - id: s3a
     say: Is table ko date ke basis par…
-    hold: 2.05
+    hold: 2.3
     remove: [tCard, sTrack, sThumb, tHead, tIcon, tName, tCount, tCols, tFoot, qSpin, qRun, needPill]
     add: [pTag, pTitle, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
   - id: s3b
     say: …partitions mein baant dete hain
-    hold: 1.5
+    hold: 2.4
     transition: 0.9
     ease: spring
     move: { jan: [180, 780], feb: [420, 780], mar: [660, 780], apr: [900, 780], may: [180, 950], jun: [420, 950], jul: [660, 950], aug: [900, 950], sep: [180, 1120], oct: [420, 1120], nov: [660, 1120], dec: [900, 1120] }
-  - { id: s3c, say: January alag…, hold: 1.4, transition: 0.4, move: { jan: { color: text } } }
-  - { id: s3d, say: …February alag…, hold: 1.1, transition: 0.4, move: { feb: { color: text } } }
+  - { id: s3c, say: January alag…, hold: 1.07, transition: 0.4, move: { jan: { color: text } } }
+  - { id: s3d, say: …February alag…, hold: 0.95, transition: 0.4, move: { feb: { color: text } } }
   - id: s3e
     say: …aur October bilkul alag
-    hold: 3.1
+    hold: 2.06
     transition: 0.5
     move:
       oct: { fill: pill, color: text, scale: 1.08 }
@@ -172,17 +172,17 @@ steps:
       nov: { color: muted }
       dec: { color: muted }
 
-  # 4 · How it works (22.4 s)
+  # 4 · How it works (21.63 s)
   - id: s4a
     say: App ke liye ye ab bhi ek hi table
-    hold: 3
+    hold: 3.06
     remove: [pTag, pTitle]
     add: [frame, fLbl, app, aLbl]
     move: { oct: { fill: card, color: muted, scale: 1 } }
-  - { id: s4b, say: October ki date range se query karo…, hold: 2.85, transition: 1, add: [qPill, qArr, qDoc], move: { qDoc: { along: qArr } } }
+  - { id: s4b, say: October ki date range se query karo…, hold: 3.08, transition: 1, add: [qPill, qArr, qDoc], move: { qDoc: { along: qArr } } }
   - id: s4c
     say: …baaki 11 partitions seedha skip!
-    hold: 4.25
+    hold: 4.18
     remove: [qDoc, qArr]
     add: [skipTxt]
     move:
@@ -198,16 +198,16 @@ steps:
       sep: { opacity: 0.2 }
       nov: { opacity: 0.2 }
       dec: { opacity: 0.2 }
-  - { id: s4d, say: Sirf October scan hota hai, hold: 2.1, add: [gArr] }
+  - { id: s4d, say: Sirf October scan hota hai, hold: 2.15, add: [gArr] }
 
-  # 5 · Partition pruning (34.6 s)
-  - { id: s5a, say: Ise kehte hain Partition Pruning, hold: 2.3, remove: [app, aLbl, qPill, gArr, skipTxt], add: [ppT1, ppT2] }
-  - { id: s5b, say: Sirf kaam ka partition padhta hai, hold: 3.1, add: [defTxt, okCheck, res, resLbl] }
+  # 5 · Partition pruning (34.1 s)
+  - { id: s5a, say: Ise kehte hain Partition Pruning, hold: 2.32, remove: [app, aLbl, qPill, gArr, skipTxt], add: [ppT1, ppT2] }
+  - { id: s5b, say: Sirf kaam ka partition padhta hai, hold: 3.13, add: [defTxt, okCheck, res, resLbl] }
 
-  # 6 · EXPLAIN (40 s)
+  # 6 · EXPLAIN (39.55 s)
   - id: s6a
     say: Explain plan mein khud check karo…
-    hold: 1.85
+    hold: 1.7
     transition: 0.9
     remove: [ppT1, ppT2, defTxt, okCheck, res, resLbl]
     add: [expTag, sqlCard, sqlCode]
@@ -226,14 +226,14 @@ steps:
       oct: { to: [480, 1415], scale: 0.55 }
       nov: { to: [600, 1415], scale: 0.5 }
       dec: { to: [720, 1415], scale: 0.5 }
-  - { id: s6b, say: …kaunse partitions scan hue, hold: 1.8, add: [planCard, planHead, planRow, planNote] }
-  - { id: s6c, say: Har query ko fast nahi banati!, hold: 4.25, add: [noteIcon] }
-  - { id: s6d, say: Partition key pe filter + indexes, hold: 3.5, add: [noteTxt] }
+  - { id: s6b, say: …kaunse partitions scan hue, hold: 1.83, add: [planCard, planHead, planRow, planNote] }
+  - { id: s6c, say: Har query ko fast nahi banati!, hold: 4.33, add: [noteIcon] }
+  - { id: s6d, say: Partition key pe filter + indexes, hold: 3.44, add: [noteTxt] }
 
-  # 7 · Part 2 teaser (51.4 s)
+  # 7 · Part 2 teaser (50.85 s)
   - id: s7a
     say: Par agar data itna badh jaaye…
-    hold: 1.9
+    hold: 1.84
     transition: 0.9
     remove: [expTag, sqlCard, sqlCode, planCard, planHead, planRow, planNote, noteIcon, noteTxt, frame, fLbl]
     add: [srv, srvIcon, srvLbl]
@@ -250,10 +250,10 @@ steps:
       oct: { to: [480, 870], scale: 0.5, fill: card, color: muted }
       nov: { to: [600, 870], scale: 0.5, opacity: 1 }
       dec: { to: [720, 870], scale: 0.5, opacity: 1 }
-  - { id: s7cap, say: "…ek server sambhaal na paaye? Tab kya?", hold: 2.8, add: [cap, capAlert], move: { srv: { border: danger } } }
+  - { id: s7cap, say: "…ek server sambhaal na paaye? Tab kya?", hold: 2.72, add: [cap, capAlert], move: { srv: { border: danger } } }
   - id: s7c
     say: Yahin aati hai… Sharding!
-    hold: 2
+    hold: 2.04
     transition: 1
     ease: spring
     remove: [cap, capAlert]
@@ -274,6 +274,6 @@ steps:
       dec: { to: [920, 1326], scale: 0.35 }
   - id: s7d
     say: Next reel mein! ahabyte follow karo
-    hold: 3.2
+    hold: 3.45
     remove: [srv, srvIcon, srvLbl, sh1, sh2, sh3, shL1, shL2, shL3, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
     add: [endTag, endTitle, brand, brandIcon]
