@@ -627,3 +627,28 @@ describe('image items sized from My images', () => {
     expect(patched).toMatch(/image: a\.png[^\n]*size: \[300, 150\]/);
   });
 });
+
+describe('patching a themed scene', () => {
+  it('keeps colour names in moves when an item is dragged', () => {
+    const text = `canvas:
+  theme: paper
+items:
+  - id: a
+    box: a
+    at: [200, 300]
+    moves:
+      - time: 1
+        fill: success
+`;
+    const project = load(text);
+    const dragged = edit(project, 'a', (item) => ({
+      ...moved(item, 40, 0),
+      moves: [...item.moves!, { start: 5, end: 5.6, easing: 'easeInOut', scale: 2 }],
+    }));
+    const out = patchScene(text, dragged, measure);
+    expect(out).toContain('fill: success');
+    expect(out).toContain('theme: paper');
+    expect(out).not.toContain('#2f9e44');
+    expect(out).toContain('- time: 5 - 5.6\n        scale: 2');
+  });
+});

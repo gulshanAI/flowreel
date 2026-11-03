@@ -138,11 +138,11 @@ class Reader {
   color(value: unknown, path: Path, names = true): string | undefined {
     if (typeof value === 'string') {
       const color = value.trim().toLowerCase();
-      if (names && (COLOR_TOKENS as readonly string[]).includes(color)) return this.theme.colors[color as ColorToken];
-      if (!names && (COLOR_TOKENS as readonly string[]).includes(color)) {
+      if ((COLOR_TOKENS as readonly string[]).includes(color)) {
+        if (names) return this.theme.colors[color as ColorToken];
         return this.fail(path, `a theme colour must be a hex color like "#f5a524", not the name "${color}"`);
       }
-      if (color === 'none' || color === 'transparent') return 'transparent';
+      if (names && (color === 'none' || color === 'transparent')) return 'transparent';
       if (HEX.test(color)) {
         return color.length === 4 ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}` : color;
       }
@@ -863,8 +863,9 @@ function readChange(r: Reader, value: Obj, path: Path, kind: Kind | undefined, i
 }
 
 /** One move read on its own, without reporting problems: undefined when it has any. */
-export function readMoveValue(value: unknown, kind: Kind): SceneMove | undefined {
+export function readMoveValue(value: unknown, kind: Kind, theme?: Theme): SceneMove | undefined {
   const r = new Reader();
+  if (theme) r.theme = theme;
   const move = readMove(r, value, [], kind);
   return r.problems.length ? undefined : move;
 }

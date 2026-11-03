@@ -11,6 +11,7 @@ import { patternFields, patternKeyApplies, patternValue } from './patternFields'
 import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
 import { parseYaml } from './parse';
 import { readMoveValue, readScene } from './read';
+import { buildTheme } from '../model/theme';
 import { KIND_KEY } from '../model/sound';
 import { resolveScene, sceneIds, sceneMove } from './resolve';
 import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameImage, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions } from './compare';
@@ -458,9 +459,10 @@ function patchMoves(doc: Document, node: YAMLMap, want: Item): void {
   }
   const kind = TYPE_KIND[want.type];
   const entries = seq.items as unknown[];
+  const theme = buildTheme(readScene(doc.toJS()).scene.canvas.theme);
   const written = (entry: unknown) => {
     if (!isMap(entry)) return undefined;
-    const move = readMoveValue(entry.toJSON(), kind);
+    const move = readMoveValue(entry.toJSON(), kind, theme);
     return move && JSON.stringify(moveValue(sceneMove(move)));
   };
   const used = new Set<number>();

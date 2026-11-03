@@ -602,6 +602,12 @@ describe('readScene: themes, fonts and colour names', () => {
     expect(bad.scene.canvas.theme).toEqual({ base: 'paper' });
   });
 
+  it('refuses none and transparent as theme colours', () => {
+    const { scene, problems } = withTheme({ base: 'paper', accent: 'none' });
+    expect(problems.map((p) => p.path.join('.'))).toEqual(['canvas.theme.accent']);
+    expect(scene.canvas.theme).toEqual({ base: 'paper' });
+  });
+
   it('resolves colour names against the theme', () => {
     const paper = withTheme('paper', [{ box: 'a', fill: 'card', border: 'border' }]).scene.items[0];
     expect(paper).toMatchObject({ fill: '#ffffff', border: '#1c2116' });
