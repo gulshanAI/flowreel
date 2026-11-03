@@ -21,16 +21,16 @@ useEditor.subscribe((state, previous) => {
 
 void useFiles.getState().init();
 
-// Canvas text and text-box measuring both depend on Inter (a fallback font measures differently).
+// Canvas text and text-box measuring both depend on the bundled fonts (a fallback font measures differently).
 const fontsLoaded = ensureFonts().catch(() => undefined);
 
 // A picture that arrives (My images read, or a picture added) sizes the images that name it without a size, and moves
-// the items placed from them; the code is resolved again once Inter is loaded, so its text boxes measure as they did.
+// the items placed from them; the code is resolved again once the bundled fonts are loaded, so its text boxes measure as they did.
 useFiles.subscribe((state, previous) => {
   if (state.images !== previous.images) void fontsLoaded.then(() => syncImageSizes());
 });
 
-// Render only once Inter is loaded.
+// Render only once the bundled fonts are loaded.
 void fontsLoaded.then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

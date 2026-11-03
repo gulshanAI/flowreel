@@ -1856,7 +1856,7 @@
       "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$"
     },
     "font": {
-      "description": "inter (default), jakarta (Plus Jakarta Sans) or mono (JetBrains Mono).",
+      "description": "inter (Inter), jakarta (Plus Jakarta Sans) or mono (JetBrains Mono). The canvas font defaults to the theme's font (inter for dark, jakarta for paper); an item's font defaults to the canvas font.",
       "enum": [
         "inter",
         "jakarta",

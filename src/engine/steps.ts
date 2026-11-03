@@ -141,7 +141,7 @@ function captionItems(project: Project, steps: readonly Step[], spans: readonly 
       end: spans[k].end,
       animIn: fade,
       animOut: fade,
-      text: { ...base.text!, content: step.say, fontSize: style.fontSize, color: style.color, align: 'center', pill: { ...base.text!.pill, enabled: style.pill, color: theme.captions.pillColor, ...(theme.name === 'dark' ? {} : { border: 'transparent' }) } },
+      text: { ...base.text!, content: step.say, fontSize: style.fontSize, color: style.color, align: 'center', pill: { ...base.text!.pill, enabled: style.pill, color: theme.captions.pillColor, ...(theme.pillBorder === 'transparent' ? {} : { border: 'transparent' }) } },
     };
     return [fitTextBox(item)];
   });

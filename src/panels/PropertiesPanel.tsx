@@ -29,6 +29,7 @@ const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: 500, label: 'Medium' },
   { value: 600, label: 'Semibold' },
   { value: 700, label: 'Bold' },
+  { value: 800, label: 'ExtraBold' },
 ];
 
 /** The project's theme and font, read when a new label, flow, loop or glow is made so it takes the scene's look. */

@@ -3,7 +3,6 @@ import { fontFamily, type FontName } from './fonts';
 
 export type MeasureText = (text: string, fontSize: number, fontWeight: number, font?: FontName) => number;
 
-export const FONT_FAMILY = 'Inter';
 export const LINE_HEIGHT = 1.2;
 
 let context: CanvasRenderingContext2D | null | undefined;
