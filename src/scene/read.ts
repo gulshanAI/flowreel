@@ -27,6 +27,7 @@ import {
   KINDS,
   MOVE_CHANGE_KEYS,
   MOVE_KEYS,
+  STEP_CHANGE_KEYS,
   LOOP_KEYS,
   MUSIC_ONLY_KEYS,
   PATTERN_KEYS,
@@ -910,8 +911,6 @@ function idList(r: Reader, value: unknown, path: Path): string[] {
     return ref === undefined ? [] : [ref];
   });
 }
-
-const STEP_CHANGE_KEYS = ['to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
 
 /** A step change: a place `[x, y]`, or a mapping of move keys without time and ease. */
 function readStepChange(r: Reader, value: unknown, path: Path, kind?: Kind): SceneChange | undefined {

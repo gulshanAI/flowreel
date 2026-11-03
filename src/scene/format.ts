@@ -235,6 +235,8 @@ export const CAPTION_KEYS = ['at', 'fontSize', 'color', 'pill'] as const;
 export const MOVE_KEYS = ['time', 'to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color', 'ease'] as const;
 /** A move changes at least one of these. */
 export const MOVE_CHANGE_KEYS = ['to', 'along', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
+/** A step change's keys: a move's without time and ease (the step times it). */
+export const STEP_CHANGE_KEYS = ['to', 'along', 'turn', 'scale', 'rotate', 'opacity', 'fill', 'border', 'color'] as const;
 
 export const GLOW_KEYS = ['glow', 'glowColor', 'glowStrength', 'breathe', 'focus'] as const;
 export const IMAGE_KEYS = ['fit', 'shape', 'zoom', 'pan'] as const;

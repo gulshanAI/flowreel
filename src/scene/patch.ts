@@ -5,7 +5,7 @@ import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
-import { CLIP_KEYS, IMAGE_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
+import { CLIP_KEYS, IMAGE_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_CHANGE_KEYS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
 import { patternFields, patternKeyApplies, patternValue } from './patternFields';
 import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
 import { parseYaml } from './parse';
@@ -377,6 +377,9 @@ function stepNode(doc: Document, step: Step) {
   return node;
 }
 
+/** A step change as written keys (just a place is written `[x, y]`). */
+const changeKeys = (change: unknown): Record<string, unknown> => (Array.isArray(change) ? { to: change } : (change as Record<string, unknown>));
+
 /** Edits a step key by key, and its changes id by id, so comments on what didn't change stay. */
 function patchStep(doc: Document, node: YAMLMap, have: Step, want: Step): void {
   const before = stepValue(have);
@@ -397,8 +400,12 @@ function patchStep(doc: Document, node: YAMLMap, have: Step, want: Step): void {
   }
   for (const id of wantIds) {
     const next = changeValue(want.move[id]);
-    const previous = have.move[id];
-    if (!previous || JSON.stringify(changeValue(previous)) !== JSON.stringify(next) || !moves.has(id)) setValue(doc, moves, id, next);
+    const previous = have.move[id] && changeValue(have.move[id]);
+    const written = moves.get(id, true);
+    if (previous !== undefined && moves.has(id) && JSON.stringify(previous) === JSON.stringify(next)) continue;
+    // A change that stays a mapping is edited key by key, so the keys that still say the same keep their colour names and comments.
+    if (previous !== undefined && isMap(written) && !Array.isArray(next)) patchEntry(doc, written, STEP_CHANGE_KEYS, changeKeys(previous), changeKeys(next));
+    else setValue(doc, moves, id, next);
   }
   const rank = (key: unknown) => wantIds.indexOf(String(isScalar(key) ? key.value : key));
   moves.items.sort((a, b) => rank(a.key) - rank(b.key));
@@ -538,13 +545,19 @@ function patchMoves(doc: Document, node: YAMLMap, want: Item): void {
       return fresh;
     }
     const entry = entries[k] as YAMLMap;
-    const before = entry.toJSON() as Record<string, unknown>;
-    for (const key of MOVE_KEYS) {
-      if (w[key] === undefined) entry.delete(key);
-      else if (JSON.stringify(before[key]) !== JSON.stringify(w[key])) setValue(doc, entry, key, w[key]);
-    }
+    // Compared as the code reads (colour names as the theme's colours), so a key that still says the same stays as written.
+    const move = readMoveValue(entry.toJSON(), kind, theme);
+    patchEntry(doc, entry, MOVE_KEYS, move ? moveValue(sceneMove(move)) : (entry.toJSON() as Record<string, unknown>), w);
     return entry;
   }) as typeof seq.items;
+}
+
+/** Edits a move or a step change key by key: a key that goes is removed, and only a key whose value differs is set. */
+function patchEntry(doc: Document, node: YAMLMap, keys: readonly string[], before: Record<string, unknown>, after: Record<string, unknown>): void {
+  for (const key of keys) {
+    if (after[key] === undefined) node.delete(key);
+    else if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) setValue(doc, node, key, after[key]);
+  }
 }
 
 function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, controlled: boolean, theme: Theme, font: FontName): void {

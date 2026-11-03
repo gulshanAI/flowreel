@@ -651,6 +651,40 @@ items:
     expect(out).not.toContain('#2f9e44');
     expect(out).toContain('- time: 5 - 5.6\n        scale: 2');
   });
+
+  it('keeps the colour name of a move that is retimed; only its time changes', () => {
+    const text = `canvas:
+  theme: paper
+items:
+  - id: a
+    box: a
+    at: [200, 300]
+    moves:
+      - time: 1 - 2 # turns green
+        fill: success
+`;
+    const retimed = edit(load(text), 'a', (item) => ({ ...item, moves: [{ ...item.moves![0], start: 1.5, end: 2.5 }] }));
+    expect(patched(retimed, text)).toBe(text.replace('time: 1 - 2', 'time: 1.5 - 2.5'));
+  });
+
+  it("keeps the colour name of a step change when only its opacity changes", () => {
+    const text = `canvas:
+  theme: paper
+items:
+  - id: a
+    box: a
+    at: [200, 300]
+steps:
+  - add: a
+  - move:
+      a:
+        border: danger # turns red
+        opacity: 1
+`;
+    const project = load(text);
+    const steps = project.steps!.map((s, i) => (i === 1 ? { ...s, move: { a: { ...s.move.a, opacity: 0.5 } } } : s));
+    expect(patched({ ...project, steps }, text)).toBe(text.replace('opacity: 1', 'opacity: 0.5'));
+  });
 });
 
 describe('patching the look of a themed scene', () => {
