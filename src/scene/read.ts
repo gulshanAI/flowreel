@@ -1,4 +1,6 @@
 import type { Easing, FontWeight, ImageZoom, LinkEnd } from '../model/types';
+import { COLOR_TOKENS, THEME_NAMES, buildTheme, type ColorToken, type Theme, type ThemeSpec } from '../model/theme';
+import { FONT_NAMES } from '../model/fonts';
 import { DEFAULT_ZOOM, IMAGE_FITS, IMAGE_SHAPES, PAN_DIRECTIONS, ZOOM_RANGE, isImageFileName } from '../model/image';
 import { CANVAS_MAX, CANVAS_MIN, DEFAULT_MOVE_LENGTH, DURATION_MAX, DURATION_MIN, DEFAULT_STEP_HOLD, MAX_MOVES, MAX_STEPS, MIN_MOVE_LENGTH, MIN_STEP_HOLD, MOVE_SCALE } from '../model/defaults';
 import { moveColorKeys } from '../engine/move';
@@ -74,7 +76,8 @@ const show = (value: unknown) => (value === undefined ? 'nothing' : JSON.stringi
 
 const TOP_KEYS = ['version', 'name', 'canvas', 'defaults', 'sounds', 'items', 'steps'];
 const PERCENT = /^\s*(\d*\.?\d+)\s*%\s*$/;
-const CANVAS_KEYS = ['size', 'background', 'pattern', 'length', 'captions'];
+const CANVAS_KEYS = ['size', 'theme', 'font', 'background', 'pattern', 'length', 'captions'];
+const SHADOWS = ['soft', 'hard', 'true', 'false', 'none'];
 const ID = '[A-Za-z_][A-Za-z0-9_-]*';
 const TIME_RANGE = /^\s*(\d*\.?\d+)\s*(?:-|–|to)\s*(\d*\.?\d+)?\s*$/;
 const DURATION = /^(\d*\.?\d+)(s|ms)?$/;
@@ -93,6 +96,8 @@ const toSeconds = (amount: string, unit?: string) => Number(amount) / (unit === 
 /** Collects problems (with their paths) while checking plain values read from YAML or JSON. */
 class Reader {
   readonly problems: Problem[] = [];
+  /** The theme colour names resolve against; the dark preset until the canvas says otherwise. */
+  theme: Theme = buildTheme();
 
   fail(path: Path, message: string): undefined {
     this.problems.push({ path, message });
@@ -129,9 +134,14 @@ class Reader {
     return this.fail(path, `expected an item id (letters, digits, _ or -), got ${show(value)}`);
   }
 
-  color(value: unknown, path: Path): string | undefined {
+  /** A colour: hex, none, or (unless `names` is false) a theme colour name. */
+  color(value: unknown, path: Path, names = true): string | undefined {
     if (typeof value === 'string') {
       const color = value.trim().toLowerCase();
+      if (names && (COLOR_TOKENS as readonly string[]).includes(color)) return this.theme.colors[color as ColorToken];
+      if (!names && (COLOR_TOKENS as readonly string[]).includes(color)) {
+        return this.fail(path, `a theme colour must be a hex color like "#f5a524", not the name "${color}"`);
+      }
       if (color === 'none' || color === 'transparent') return 'transparent';
       if (HEX.test(color)) {
         return color.length === 4 ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}` : color;
@@ -140,7 +150,12 @@ class Reader {
     if (value === null) {
       return this.fail(path, 'missing color: quote hex colors in YAML, like "#f5a524" (an unquoted # starts a comment)');
     }
-    return this.fail(path, `${show(value)} is not a color; use a hex color like "#f5a524" or none`);
+    return this.fail(
+      path,
+      names
+        ? `${show(value)} is not a color; use a hex color like "#f5a524", none, or a theme colour name: ${COLOR_TOKENS.join(', ')}`
+        : `${show(value)} is not a color; use a hex color like "#f5a524"`,
+    );
   }
 
   point(value: unknown, path: Path): Point | undefined {
@@ -353,10 +368,17 @@ class Reader {
     return volume === undefined ? undefined : { source, volume };
   }
 
+  shadow(value: unknown, path: Path): 'soft' | 'hard' | 'none' | undefined {
+    if (value === true) return 'soft';
+    if (value === false) return 'none';
+    if (value === 'soft' || value === 'hard' || value === 'none') return value;
+    return this.fail(path, `unknown shadow ${show(value)}${typeof value === 'string' ? didYouMean(value, SHADOWS) : ''}; use one of: ${SHADOWS.join(', ')}`);
+  }
+
   fontWeight(value: unknown, path: Path): FontWeight | undefined {
-    if (value === 400 || value === 500 || value === 600 || value === 700) return value;
+    if (value === 400 || value === 500 || value === 600 || value === 700 || value === 800) return value;
     if (typeof value === 'string' && value.toLowerCase() in FONT_WEIGHTS) return FONT_WEIGHTS[value.toLowerCase()];
-    return this.fail(path, `expected regular, medium, semibold, bold or 400–700, got ${show(value)}`);
+    return this.fail(path, `expected regular, medium, semibold, bold, extrabold or 400–800, got ${show(value)}`);
   }
 }
 
@@ -409,10 +431,38 @@ function readCanvas(r: Reader, value: unknown, scene: SceneDoc): void {
     const size = canvasSize(r, value.size, ['canvas', 'size']);
     if (size) [scene.canvas.width, scene.canvas.height] = size;
   }
+  if (value.theme !== undefined) readTheme(r, value.theme, scene);
+  if (value.font !== undefined) scene.canvas.font = r.oneOf(value.font, FONT_NAMES, ['canvas', 'font'], 'font');
   if (value.background !== undefined) scene.canvas.background = r.color(value.background, ['canvas', 'background']);
   if (value.pattern !== undefined) scene.canvas.pattern = readPattern(r, value.pattern, ['canvas', 'pattern']);
   if (value.length !== undefined) scene.canvas.length = r.number(value.length, ['canvas', 'length'], DURATION_MIN, DURATION_MAX);
   if (value.captions !== undefined) readCaptions(r, value.captions, scene);
+}
+
+/** `paper`, or a mapping with a base and token colours (hex only). Sets the theme colour names resolve against. */
+function readTheme(r: Reader, value: unknown, scene: SceneDoc): void {
+  const path: Path = ['canvas', 'theme'];
+  let spec: ThemeSpec | undefined;
+  if (typeof value === 'string') {
+    const base = r.oneOf(value.trim().toLowerCase(), THEME_NAMES, path, 'theme');
+    spec = base && { base };
+  } else if (isObj(value)) {
+    r.keys(value, ['base', ...COLOR_TOKENS], path, 'a theme');
+    const base = value.base === undefined ? 'dark' : r.oneOf(value.base, THEME_NAMES, [...path, 'base'], 'theme');
+    spec = { base: base ?? 'dark' };
+    const colors: Partial<Record<ColorToken, string>> = {};
+    for (const token of COLOR_TOKENS) {
+      if (value[token] === undefined) continue;
+      const color = r.color(value[token], [...path, token], false);
+      if (color !== undefined) colors[token] = color;
+    }
+    if (Object.keys(colors).length > 0) spec.colors = colors;
+  } else {
+    r.fail(path, `expected a theme like "paper" or a mapping with a base, got ${show(value)}`);
+  }
+  if (!spec) return;
+  scene.canvas.theme = spec;
+  r.theme = buildTheme(spec);
 }
 
 function readCaptions(r: Reader, value: unknown, scene: SceneDoc): void {
@@ -632,6 +682,9 @@ function readItem(r: Reader, raw: unknown, path: Path): SceneItem | undefined {
   if (raw.fontWeight !== undefined) item.fontWeight = r.fontWeight(raw.fontWeight, at('fontWeight'));
   if (raw.align !== undefined) item.align = r.oneOf(raw.align, ALIGNS, at('align'), 'alignment');
   if (raw.pill !== undefined) item.pill = typeof raw.pill === 'boolean' ? raw.pill : r.color(raw.pill, at('pill'));
+  if (raw.pillBorder !== undefined) item.pillBorder = r.color(raw.pillBorder, at('pillBorder'));
+  if (raw.font !== undefined) item.font = r.oneOf(raw.font, FONT_NAMES, at('font'), 'font');
+  if (raw.shadow !== undefined) item.shadow = r.shadow(raw.shadow, at('shadow'));
   if (raw.pillPadding !== undefined) item.pillPadding = r.number(raw.pillPadding, at('pillPadding'), 0, 200);
   if (raw.route !== undefined) item.route = r.oneOf(raw.route, ROUTE_NAMES, at('route'), 'route');
   if (raw.dash !== undefined) item.dash = r.bool(raw.dash, at('dash'));

@@ -1,3 +1,5 @@
+import type { FontName } from '../model/fonts';
+import type { ThemeSpec } from '../model/theme';
 import type { AnimType, CaptionStyle, Easing, FontWeight, GlowWindow, Heads, ImageFit, ImageShape, ImageZoom, ItemSoundMoment, ItemType, LinkEnd, Loop, LoopType, MeterLevel, PanDirection, Pattern, PatternType, Point, Route, Side, SoundKind, SoundSource, TextProps } from '../model/types';
 
 export const KINDS = ['text', 'box', 'circle', 'icon', 'line', 'arrow', 'meter', 'image'] as const;
@@ -56,7 +58,7 @@ export const CANVAS_PRESETS: Record<string, [number, number]> = {
 };
 export const DEFAULT_LENGTH = 10;
 
-export const FONT_WEIGHTS: Record<string, FontWeight> = { regular: 400, medium: 500, semibold: 600, bold: 700 };
+export const FONT_WEIGHTS: Record<string, FontWeight> = { regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800 };
 export const WEIGHT_NAMES: Record<FontWeight, string> = { 400: 'regular', 500: 'medium', 600: 'semibold', 700: 'bold', 800: 'extrabold' };
 
 export interface SceneAnim {
@@ -128,9 +130,14 @@ export interface SceneItem {
   thickness?: number;
   fontSize?: number;
   fontWeight?: FontWeight;
+  font?: FontName;
+  /** Box, circle and image: a drop shadow (`none` = switched off). */
+  shadow?: 'soft' | 'hard' | 'none';
   align?: TextProps['align'];
   /** true for the default pill color, or a color. */
   pill?: boolean | string;
+  /** The pill's outline colour (`transparent` = none). */
+  pillBorder?: string;
   pillPadding?: number;
   /** Sounds on its moments: when it appears, when it leaves, each loop cycle. */
   sounds?: Partial<Record<ItemSoundMoment, { source: SoundSource; volume?: number }>>;
@@ -170,7 +177,7 @@ export const SOUND_KEY_MOMENT: Record<ItemSoundKey, ItemSoundMoment> = { sound: 
 
 export interface SceneDoc {
   name?: string;
-  canvas: { width: number; height: number; background?: string; pattern?: ScenePattern | null; length?: number; captions?: Partial<CaptionStyle> };
+  canvas: { width: number; height: number; theme?: ThemeSpec; font?: FontName; background?: string; pattern?: ScenePattern | null; length?: number; captions?: Partial<CaptionStyle> };
   defaults: { in?: SceneAnim; out?: SceneAnim };
   sounds: SceneClip[];
   items: SceneItem[];
@@ -235,13 +242,13 @@ export const TRIGGERS: readonly Loop['on'][] = ['rhythm', 'arrivals'];
 
 /** Keys each kind accepts. */
 export const KEYS_FOR: Record<Kind, readonly string[]> = {
-  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillPadding', ...LOOPING, ...GLOW_KEYS],
-  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...LABEL, ...LOOPING, ...GLOW_KEYS],
-  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', ...LABEL, ...LOOPING, ...GLOW_KEYS],
+  text: ['text', ...COMMON, ...PLACED, ...LABEL, 'pill', 'pillBorder', 'font', 'pillPadding', ...LOOPING, ...GLOW_KEYS],
+  box: ['box', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', 'shadow', 'font', ...LABEL, ...LOOPING, ...GLOW_KEYS],
+  circle: ['circle', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'shadow', 'font', ...LABEL, ...LOOPING, ...GLOW_KEYS],
   icon: ['icon', ...COMMON, ...PLACED, 'size', 'color', 'thickness', ...LOOPING, ...GLOW_KEYS],
   line: ['line', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
   arrow: ['arrow', ...COMMON, 'route', 'color', 'thickness', 'label', 'fontSize', 'dash', 'heads', ...FLOW, ...GLOW_KEYS],
-  image: ['image', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', ...IMAGE_KEYS, ...LOOPING, ...GLOW_KEYS],
+  image: ['image', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'radius', 'shadow', ...IMAGE_KEYS, ...LOOPING, ...GLOW_KEYS],
   meter: ['meter', ...COMMON, ...PLACED, 'size', 'fill', 'border', 'borderWidth', 'color', 'fontSize', 'level', 'warn', 'percent', ...LOOPING, ...GLOW_KEYS],
 };
 

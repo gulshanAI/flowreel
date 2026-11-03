@@ -571,3 +571,105 @@ describe('image items', () => {
     expect(bad.problems[0].message).toContain("color doesn't apply to image moves");
   });
 });
+
+describe('readScene: themes, fonts and colour names', () => {
+  const withTheme = (theme: unknown, items: Record<string, unknown>[] = [], canvas: Record<string, unknown> = {}) =>
+    read({ canvas: { theme, ...canvas }, items });
+  const at = (value: unknown) => read(value).problems.map((p) => `${p.path.join('.')}: ${p.message}`);
+
+  it('reads a theme name or a mapping', () => {
+    expect(withTheme('paper').scene.canvas.theme).toEqual({ base: 'paper' });
+    expect(withTheme('paper').problems).toEqual([]);
+    expect(withTheme({ base: 'paper', accent: '#7c3aed' }).scene.canvas.theme).toEqual({ base: 'paper', colors: { accent: '#7c3aed' } });
+    expect(withTheme({ accent: '#7C3' }).scene.canvas.theme).toEqual({ base: 'dark', colors: { accent: '#77cc33' } });
+  });
+
+  it('suggests the theme and token names it knows', () => {
+    const name = withTheme('papper').problems;
+    expect(name).toHaveLength(1);
+    expect(name[0].path).toEqual(['canvas', 'theme']);
+    expect(name[0].message).toContain('did you mean "paper"');
+    const token = withTheme({ base: 'paper', accnt: '#000' }).problems;
+    expect(token).toHaveLength(1);
+    expect(token[0].path).toEqual(['canvas', 'theme', 'accnt']);
+    expect(token[0].message).toContain('did you mean "accent"');
+  });
+
+  it('keeps invalid theme colours out of the spec and refuses token names there', () => {
+    const bad = withTheme({ base: 'paper', accent: 'red', pill: 'card' });
+    expect(bad.problems.map((p) => p.path.join('.'))).toEqual(['canvas.theme.pill', 'canvas.theme.accent']);
+    expect(bad.problems[0].message).toContain('hex');
+    expect(bad.scene.canvas.theme).toEqual({ base: 'paper' });
+  });
+
+  it('resolves colour names against the theme', () => {
+    const paper = withTheme('paper', [{ box: 'a', fill: 'card', border: 'border' }]).scene.items[0];
+    expect(paper).toMatchObject({ fill: '#ffffff', border: '#1c2116' });
+    expect(item({ box: 'a', fill: 'accent' }).fill).toBe('#f5a524');
+    expect(item({ box: 'a', fill: ' Accent ' }).fill).toBe('#f5a524');
+    const custom = withTheme({ base: 'paper', accent: '#7c3aed' }, [{ icon: 'check', color: 'accent' }]).scene.items[0];
+    expect(custom.color).toBe('#7c3aed');
+  });
+
+  it('resolves colour names everywhere a colour goes', () => {
+    const { scene, problems } = read({
+      canvas: { theme: 'paper', background: 'card', pattern: { type: 'dots', color: 'muted' }, captions: { color: 'background' } },
+      items: [
+        {
+          id: 'a', box: 'a', moves: [{ time: '1 - 2', fill: 'success' }], glow: true, glowColor: 'info', loopColor: 'danger', loop: 'pulse',
+        },
+        { id: 'b', box: 'b' },
+        { id: 'l', arrow: 'a -> b', flow: 2, flowColor: 'accent' },
+        { id: 't', text: 'x', pill: 'text', pillBorder: 'border' },
+      ],
+      steps: [{ add: 'a', move: { a: { color: 'danger' } } }],
+    });
+    expect(problems.map((p) => `${p.path.join('.')}: ${p.message}`)).toEqual([]);
+    expect(scene.canvas.background).toBe('#ffffff');
+    expect(scene.canvas.pattern).toMatchObject({ color: '#6e6a5c' });
+    expect(scene.canvas.captions).toEqual({ color: '#f7f3ea' });
+    expect(scene.items[0]).toMatchObject({ glowColor: '#1c7ed6', loopColor: '#e03131' });
+    expect(scene.items[0].moves?.[0].fill).toBe('#2f9e44');
+    expect(scene.items[2].flowColor).toBe('#ff6b2c');
+    expect(scene.items[3]).toMatchObject({ pill: '#1c2116', pillBorder: '#1c2116' });
+    expect(scene.steps[0].move.a.color).toBe('#e03131');
+  });
+
+  it('still refuses other colour words, and lists the names', () => {
+    const msg = messages({ items: [{ box: 'a', fill: 'red' }] })[0];
+    expect(msg).toContain('not a color');
+    expect(msg).toContain('accent');
+  });
+
+  it('reads fonts for the canvas and for text, boxes and circles', () => {
+    expect(read({ canvas: { font: 'mono' } }).scene.canvas.font).toBe('mono');
+    expect(item({ text: 'a', font: 'jakarta' }).font).toBe('jakarta');
+    expect(item({ box: 'a', font: 'mono' }).font).toBe('mono');
+    expect(messages({ items: [{ text: 'a', font: 'comic' }] })[0]).toContain('use one of: inter, jakarta, mono');
+    expect(messages({ items: [{ icon: 'check', font: 'mono' }] })[0]).toContain(`"font" doesn't apply to`);
+  });
+
+  it('reads the extrabold weight', () => {
+    expect(item({ text: 'a', fontWeight: 'extrabold' }).fontWeight).toBe(800);
+    expect(item({ text: 'a', fontWeight: 800 }).fontWeight).toBe(800);
+    expect(messages({ items: [{ text: 'a', fontWeight: 'heavy' }] })[0]).toContain('extrabold');
+  });
+
+  it('reads shadows', () => {
+    expect(item({ box: 'a', shadow: true }).shadow).toBe('soft');
+    expect(item({ box: 'a', shadow: 'soft' }).shadow).toBe('soft');
+    expect(item({ circle: 'a', shadow: 'hard' }).shadow).toBe('hard');
+    expect(item({ image: 'a.png', shadow: 'hard' }).shadow).toBe('hard');
+    expect(item({ box: 'a', shadow: false }).shadow).toBe('none');
+    expect(item({ box: 'a', shadow: 'none' }).shadow).toBe('none');
+    const bad = messages({ items: [{ box: 'a', shadow: 'big' }] })[0];
+    expect(bad).toContain('soft, hard, true, false, none');
+    expect(messages({ items: [{ text: 'a', shadow: true }] })[0]).toContain(`doesn't apply`);
+  });
+
+  it('reads the pill outline', () => {
+    expect(item({ text: 'a', pill: true, pillBorder: '#123' }).pillBorder).toBe('#112233');
+    expect(item({ text: 'a', pill: true, pillBorder: 'none' }).pillBorder).toBe('transparent');
+    expect(at({ items: [{ box: 'a', pillBorder: 'none' }] })[0]).toContain(`doesn't apply`);
+  });
+});
