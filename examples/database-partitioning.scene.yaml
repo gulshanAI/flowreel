@@ -17,7 +17,7 @@ defaults:
 sounds:
   - voice: elevenlabs_2026-11-03t12_14_36_gulshan_ivc_sp100_s50_sb75_v4.mp3   # upload the ElevenLabs file as is
   - music: music-tech
-    volume: 18%
+    volume: 8%
   - { sound: impact, at: 0.06, volume: 90% }   # export drops the first ~50 ms, so not at 0
   - { sound: swoosh, at: 15.15, volume: 18% }
   - { sound: click-2, at: 17.55, volume: 80% }
