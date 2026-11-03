@@ -9,6 +9,7 @@ import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/create
 import { defaultProject } from '../model/defaults';
 import type { Item, ItemType, Link } from '../model/types';
 import type { LoadedImage } from './imageLayout';
+import { buildTheme, DARK_THEME } from '../model/theme';
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const noIcons: IconLookup = () => undefined;
@@ -19,6 +20,7 @@ const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   bounds: () => undefined,
   obstacles: [],
   background: '#0b0b0c',
+  theme: DARK_THEME,
   startOf: () => undefined,
   arrivals: () => [],
   spanOf: () => undefined,
@@ -720,5 +722,65 @@ describe('image items', () => {
       return picture();
     });
     expect(sizes).toEqual([1216]);
+  });
+});
+
+describe('fonts, pill outlines and shadows', () => {
+  const paper = buildTheme({ base: 'paper' });
+  const soft = { shadowColor: '#1c2116', shadowOpacity: 0.16, shadowBlur: 24, shadowOffsetX: 0, shadowOffsetY: 10 };
+  const hard = { shadowColor: '#1c2116', shadowOpacity: 1, shadowBlur: 0, shadowOffsetX: 8, shadowOffsetY: 8 };
+  const withText = (text: Partial<NonNullable<Item['text']>>) => {
+    const base = make('text');
+    return make('text', { text: { ...base.text!, ...text } });
+  };
+  const first = (item: Item, theme = paper) => describeItem(item, REST, ctx({ theme })).children[0].config;
+  const styled = (item: Item, shadow?: 'soft' | 'hard'): Item => ({ ...item, style: { ...item.style, ...(shadow && { shadow }) } });
+
+  it('draws text in the item font, Inter when none, and weight 800', () => {
+    expect(describeItem(withText({ font: 'mono' }), REST, ctx()).children[0].config.fontFamily).toBe('JetBrains Mono');
+    expect(describeItem(withText({}), REST, ctx()).children[0].config.fontFamily).toBe('Inter');
+    expect(describeItem(withText({ fontWeight: 800 }), REST, ctx()).children[0].config.fontStyle).toBe('800');
+  });
+
+  it('draws box labels in the label font', () => {
+    const rect = make('rect', { text: { ...defaultLabel(), font: 'jakarta' } });
+    expect(describeItem(rect, REST, ctx()).children[1].config.fontFamily).toBe('Plus Jakarta Sans');
+  });
+
+  it('outlines a pill with its border colour, and not when absent or transparent', () => {
+    const pill = { enabled: true, color: '#333333', padding: 16 };
+    expect(describeItem(withText({ pill: { ...pill, border: '#1c2116' } }), REST, ctx()).children[0].config).toMatchObject({ stroke: '#1c2116', strokeWidth: 3 });
+    expect(describeItem(withText({ pill }), REST, ctx()).children[0].config).not.toHaveProperty('stroke');
+    expect(describeItem(withText({ pill: { ...pill, border: 'transparent' } }), REST, ctx()).children[0].config).not.toHaveProperty('stroke');
+  });
+
+  it('shadows a rect from the theme, and not without one', () => {
+    expect(first(styled(make('rect'), 'soft'))).toMatchObject(soft);
+    expect(first(styled(make('rect'), 'hard'))).toMatchObject(hard);
+    expect(first(make('rect'))).not.toHaveProperty('shadowColor');
+  });
+
+  it('shadows a circle from the theme, and not without one', () => {
+    expect(first(styled(make('circle'), 'soft'))).toMatchObject(soft);
+    expect(first(styled(make('circle'), 'hard'))).toMatchObject(hard);
+    expect(first(make('circle'))).not.toHaveProperty('shadowColor');
+  });
+
+  it('shadows an image frame from the theme, and not without one', () => {
+    const picture = { source: {} as CanvasImageSource, width: 100, height: 100 } as LoadedImage;
+    const image = make('image', { width: 200, height: 100, image: { file: 'a.png', fit: 'cover', shape: 'rect' } });
+    const look = (item: Item) => describeItem(item, REST, ctx({ theme: paper, image: () => picture })).children[0].config;
+    expect(look(styled(image, 'soft'))).toMatchObject(soft);
+    expect(look(styled(image, 'hard'))).toMatchObject(hard);
+    expect(look(image)).not.toHaveProperty('shadowColor');
+    const filled = styled({ ...image, style: { ...image.style, fill: '#ffffff' } }, 'hard');
+    expect(look(filled)).toMatchObject(hard);
+  });
+
+  it('keeps the glow halo centred on an item with a drop shadow', () => {
+    const rect = styled(make('rect', { glow: newGlow([{ from: 0, to: null }]) }), 'hard');
+    const behind = describeItem(rect, { ...REST, glow: 0.5 }, ctx({ theme: paper })).behind ?? [];
+    expect(behind.length).toBeGreaterThan(0);
+    for (const node of behind) expect(node.config).toMatchObject({ shadowOffsetX: 0, shadowOffsetY: 0 });
   });
 });

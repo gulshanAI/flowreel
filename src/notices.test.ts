@@ -13,4 +13,8 @@ describe('third-party notices', () => {
     expect(root).toContain('--enable-encoder=aac');
     expect(root).toContain('public/sounds/LICENSES.md');
   });
+
+  it('name the bundled fonts and their licence', () => {
+    for (const name of ['Inter', 'Plus Jakarta Sans', 'JetBrains Mono', 'SIL Open Font License']) expect(root).toContain(name);
+  });
 });

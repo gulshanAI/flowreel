@@ -6,13 +6,15 @@ import { ease } from '../engine/easing';
 import { PALETTE } from '../model/defaults';
 import { levelAt, METER_LABEL_SIZE, warnColor } from '../model/meter';
 import { flowArrivals, flowDots } from './flow';
-import { FONT_FAMILY, LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
+import { LINE_HEIGHT, measureTextWidth, pillPadding } from '../model/textFit';
 import { clamp } from '../model/math';
 import { boundsOf, type Bounds, type Box } from './geometry';
 import { flatten, partialPath, pathBox, pathLength, pointAlong } from './paths';
 import { applyMoves, poseAt, posedItem, type MoveLookup } from '../engine/move';
 import { linksTo } from '../model/links';
 import { effectiveProject, stepSpans } from '../engine/steps';
+import { fontFamily } from '../model/fonts';
+import { themeOf, type Theme } from '../model/theme';
 import { routePath, type RouteEnd } from './routing';
 import { gifFrame, imageProgress, imageRenderSize, imageWindow, type ImageLookup } from './imageLayout';
 import { imageRadius } from '../model/image';
@@ -78,6 +80,8 @@ export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
   flowLength?: (line: Item) => number;
   /** Canvas colour, behind line labels. */
   background: string;
+  /** The project's theme: where drop shadows get their look. */
+  theme: Theme;
 }
 
 export function drawContext(project: Project, icon: IconLookup, image: ImageLookup = () => undefined, placeholders = false): DrawContext {
@@ -130,6 +134,7 @@ export function drawContext(project: Project, icon: IconLookup, image: ImageLook
     during: (start, end, t) =>
       timed.filter((o) => o.start < end && start < o.end).map((o) => (t === undefined ? o.box : (boundsAt(o.id, t) ?? o.box))),
     background: shown.background,
+    theme: themeOf(shown),
     startOf: (id) => spans.get(id)?.start,
     spanOf: (id) => spans.get(id),
     path: (lineId, t, mover) => {
@@ -212,7 +217,8 @@ const GLOW_ICON_STROKE = 1;
 /** A copy of one of the item's shapes in the glow colour, drawn behind the item, which hides all but its rim and halo. */
 function glowCopy(body: NodeDesc, item: Item, glow: Glow, amount: number, ctx: DrawContext): NodeDesc | undefined {
   const { color } = glow;
-  const look = { shadowColor: color, shadowOpacity: 1, opacity: amount };
+  // A drop shadow the item carries must not shift the halo: it stays centred.
+  const look = { shadowColor: color, shadowOpacity: 1, shadowOffsetX: 0, shadowOffsetY: 0, opacity: amount };
   const c = body.config as Record<string, number>;
   switch (body.kind) {
     case 'Rect':
@@ -238,6 +244,14 @@ function glowCopy(body: NodeDesc, item: Item, glow: Glow, amount: number, ctx: D
         config: { ...c, stroke: color, ...(body.kind === 'Arrow' && { fill: color }), strokeWidth: c.strokeWidth + GLOW_LINE, dashEnabled: false, ...look },
       };
   }
+}
+
+/** The drop shadow an item's style asks for, in the theme's look; nothing when it has none. */
+function shadowLook(item: Item, ctx: DrawContext): Record<string, unknown> {
+  const kind = item.style.shadow;
+  if (!kind) return {};
+  const { color, opacity, blur, offset } = ctx.theme.shadows[kind];
+  return { shadowColor: color, shadowOpacity: opacity, shadowBlur: blur, shadowOffsetX: offset[0], shadowOffsetY: offset[1] };
 }
 
 /** Glow nodes for an item whose main shape is `body`, wide halo first (none while its glow is off). */
@@ -301,7 +315,7 @@ function textNode(text: TextProps, box: TextBox): NodeDesc {
       height: box.height,
       text: box.text,
       fontSize: text.fontSize,
-      fontFamily: FONT_FAMILY,
+      fontFamily: fontFamily(text.font),
       fontStyle: String(text.fontWeight),
       fill: text.color,
       align: box.align ?? text.align,
@@ -345,7 +359,7 @@ function labelNodes(item: Item, [x, y]: Point, background: string): NodeDesc[] {
         ...box,
         text: label.content,
         fontSize: label.fontSize,
-        fontFamily: FONT_FAMILY,
+        fontFamily: fontFamily(label.font),
         fontStyle: String(label.fontWeight),
         fill: item.style.stroke,
         align: 'center',
@@ -450,7 +464,7 @@ function meterNodes(item: Item, r: Resolved): NodeDesc[] {
           height: row,
           text: line.text,
           fontSize,
-          fontFamily: FONT_FAMILY,
+          fontFamily: fontFamily(item.text?.font),
           fontStyle: String(line.weight),
           fill: color,
           align,
@@ -519,14 +533,14 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
     case 'rect':
       children.push({
         kind: 'Rect',
-        config: { x: 0, y: 0, width: w, height: h, fill, stroke, strokeWidth, cornerRadius: Math.min(cornerRadius, w / 2, h / 2) },
+        config: { x: 0, y: 0, width: w, height: h, fill, stroke, strokeWidth, cornerRadius: Math.min(cornerRadius, w / 2, h / 2), ...shadowLook(item, ctx) },
       });
       pushLabel();
       break;
     case 'circle':
       children.push({
         kind: 'Ellipse',
-        config: { x: w / 2, y: h / 2, radiusX: w / 2, radiusY: h / 2, fill, stroke, strokeWidth },
+        config: { x: w / 2, y: h / 2, radiusX: w / 2, radiusY: h / 2, fill, stroke, strokeWidth, ...shadowLook(item, ctx) },
       });
       pushLabel();
       break;
@@ -534,9 +548,13 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
       if (!item.text) break;
       const pad = pillPadding(item);
       if (item.text.pill.enabled) {
+        const border = item.text.pill.border;
         children.push({
           kind: 'Rect',
-          config: { x: 0, y: 0, width: w, height: h, fill: item.text.pill.color, cornerRadius: Math.min(h / 2, 14) },
+          config: { x: 0, y: 0, width: w, height: h, fill: item.text.pill.color,
+            cornerRadius: Math.min(h / 2, 14),
+            ...(border && border !== 'transparent' && { stroke: border, strokeWidth: 3 }),
+          },
         });
       }
       const content = item.text.content;
@@ -592,11 +610,14 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
       }
       // The glow follows the frame, whatever the picture inside it shows.
       frameBody = { kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, cornerRadius: radius, fill: '#000000' } };
-      if (fill && fill !== 'transparent') children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, fill, cornerRadius: radius } });
+      // The drop shadow goes on the fill when there is one, else on the picture.
+      const filled = !!fill && fill !== 'transparent';
+      const shadow = shadowLook(item, ctx);
+      if (filled) children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, fill, cornerRadius: radius, ...shadow } });
       const win = imageWindow(look, { width: w, height: h }, item.image, imageProgress(item, t));
       const source = look.frames?.length && look.delays ? look.frames[gifFrame(look.delays, t - item.start)] : look.source;
       const round = item.image.fit === 'cover' ? radius : Math.min(radius, win.dest.width / 2, win.dest.height / 2);
-      children.push({ kind: 'Image', config: { ...win.dest, image: source, crop: win.crop, cornerRadius: round } });
+      children.push({ kind: 'Image', config: { ...win.dest, image: source, crop: win.crop, cornerRadius: round, ...(!filled && shadow) } });
       if (strokeWidth > 0 && stroke !== 'transparent') {
         children.push({ kind: 'Rect', config: { x: 0, y: 0, width: w, height: h, stroke, strokeWidth, cornerRadius: radius, fillEnabled: false } });
       }
