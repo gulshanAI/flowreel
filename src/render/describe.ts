@@ -13,8 +13,8 @@ import { flatten, partialPath, pathBox, pathLength, pointAlong } from './paths';
 import { applyMoves, poseAt, posedItem, type MoveLookup } from '../engine/move';
 import { linksTo } from '../model/links';
 import { effectiveProject, stepSpans } from '../engine/steps';
-import { fontFamily } from '../model/fonts';
-import { themeOf, type Theme } from '../model/theme';
+import { fontFamily, type FontName } from '../model/fonts';
+import { projectFont, themeOf, type Theme } from '../model/theme';
 import { routePath, type RouteEnd } from './routing';
 import { gifFrame, imageProgress, imageRenderSize, imageWindow, type ImageLookup } from './imageLayout';
 import { imageRadius } from '../model/image';
@@ -82,6 +82,8 @@ export interface DrawContext extends LoopTiming, GlowTiming, MoveLookup {
   background: string;
   /** The project's theme: where drop shadows get their look. */
   theme: Theme;
+  /** The scene's font, for text that has no label of its own to take one from (an unlabelled meter's percentage). */
+  font: FontName;
 }
 
 export function drawContext(project: Project, icon: IconLookup, image: ImageLookup = () => undefined, placeholders = false): DrawContext {
@@ -135,6 +137,7 @@ export function drawContext(project: Project, icon: IconLookup, image: ImageLook
       timed.filter((o) => o.start < end && start < o.end).map((o) => (t === undefined ? o.box : (boundsAt(o.id, t) ?? o.box))),
     background: shown.background,
     theme: themeOf(shown),
+    font: projectFont(shown),
     startOf: (id) => spans.get(id)?.start,
     spanOf: (id) => spans.get(id),
     path: (lineId, t, mover) => {
@@ -347,7 +350,7 @@ function lineNode(item: Item, link: Link, points: number[]): NodeDesc {
 function labelNodes(item: Item, [x, y]: Point, background: string): NodeDesc[] {
   const label = item.text!;
   const lines = label.content.split('\n');
-  const textWidth = Math.max(...lines.map((line) => measureTextWidth(line, label.fontSize, label.fontWeight)));
+  const textWidth = Math.max(...lines.map((line) => measureTextWidth(line, label.fontSize, label.fontWeight, label.font)));
   const width = textWidth + 2 * LABEL_PAD_X + 2;
   const height = lines.length * label.fontSize * LINE_HEIGHT + 2 * LABEL_PAD_Y;
   const box = { x: x - width / 2, y: y - height / 2, width, height };
@@ -432,14 +435,16 @@ const METER_MIN_TRACK = 8;
 const METER_MIN_ROW = 10;
 
 /** Label and live percentage on top, then a capsule track with the bar filling it (from the bottom when tall). */
-function meterNodes(item: Item, r: Resolved): NodeDesc[] {
+function meterNodes(item: Item, r: Resolved, ctx: DrawContext): NodeDesc[] {
   const meter = item.meter;
   if (!meter) return [];
   const w = Math.max(0, item.width);
   const h = Math.max(0, item.height);
   const value = clamp(levelAt(meter.level, settledTime(item, r), settledLength(item)), 0, 100);
   const label = item.text?.content ? item.text : undefined;
-  const color = item.text?.color ?? PALETTE.text;
+  // Without a label, the percentage takes the theme's text colour and the scene's font.
+  const color = item.text?.color ?? ctx.theme.colors.text;
+  const font = item.text ? item.text.font : ctx.font;
   const vertical = h > w;
   const lines = [
     ...(label ? [{ text: label.content, weight: label.fontWeight }] : []),
@@ -464,7 +469,7 @@ function meterNodes(item: Item, r: Resolved): NodeDesc[] {
           height: row,
           text: line.text,
           fontSize,
-          fontFamily: fontFamily(item.text?.font),
+          fontFamily: fontFamily(font),
           fontStyle: String(line.weight),
           fill: color,
           align,
@@ -574,7 +579,7 @@ export function describeItem(source: Item, r: Resolved, ctx: DrawContext, t = so
       break;
     }
     case 'meter':
-      children.push(...meterNodes(item, r));
+      children.push(...meterNodes(item, r, ctx));
       break;
     case 'icon': {
       if (!item.icon) break;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { backdropOpacity, describeItem, drawContext, frameAt, iconRenderSize, linkPath, type DrawContext, type IconLookup } from './describe';
 import { newLoop } from '../engine/loop';
 import { effectiveProject, newStep } from '../engine/steps';
@@ -7,9 +7,17 @@ import type { Bounds } from './geometry';
 import { REST } from '../engine/resolveItem';
 import { createItem, defaultLabel, linkLabel, meterLabel } from '../model/createItem';
 import { defaultProject } from '../model/defaults';
-import type { Item, ItemType, Link } from '../model/types';
+import type { Item, ItemType, Link, Project } from '../model/types';
 import type { LoadedImage } from './imageLayout';
 import { buildTheme, DARK_THEME } from '../model/theme';
+import type { FontName } from '../model/fonts';
+import { measureTextWidth } from '../model/textFit';
+
+// Without a canvas the real measure can't tell fonts apart: wrapped so a test can stub it.
+vi.mock('../model/textFit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../model/textFit')>();
+  return { ...actual, measureTextWidth: vi.fn(actual.measureTextWidth) };
+});
 
 const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
 const noIcons: IconLookup = () => undefined;
@@ -21,6 +29,7 @@ const ctx = (over: Partial<DrawContext> = {}): DrawContext => ({
   obstacles: [],
   background: '#0b0b0c',
   theme: DARK_THEME,
+  font: 'inter',
   startOf: () => undefined,
   arrivals: () => [],
   spanOf: () => undefined,
@@ -172,6 +181,19 @@ describe('describeItem lines and arrows', () => {
     expect(describeItem(labelled, { ...REST, drawProgress: 0.4 }, linked).children.map((n) => n.kind)).toEqual(['Arrow']);
   });
 
+  it('sizes the label chip in the label font', () => {
+    // Mono glyphs measure wider than Inter's here: a chip measured in Inter would be too narrow for the label.
+    vi.mocked(measureTextWidth).mockImplementation((text, fontSize, _weight, font) => text.length * fontSize * (font === 'mono' ? 0.6 : 0.5));
+    try {
+      const label = linkLabel('HTTPS');
+      const chip = (font?: FontName) => describeItem(arrow({}, { text: { ...label, font } }), REST, linked).children[1].config.width as number;
+      expect(chip('mono')).toBe(5 * label.fontSize * 0.6 + 22);
+      expect(chip('mono')).toBeGreaterThan(chip());
+    } finally {
+      vi.mocked(measureTextWidth).mockReset();
+    }
+  });
+
   it('gives a hit path along the whole route', () => {
     expect(describeItem(arrow(), { ...REST, drawProgress: 0.2 }, linked).hitPath).toEqual([110, 25, 290, 25]);
   });
@@ -231,6 +253,14 @@ describe('describeItem meters', () => {
     expect(track).toMatchObject({ y: 82, height: 318, cornerRadius: 40 });
     expect((bar.y as number) + (bar.height as number)).toBeCloseTo(396);
     expect(bar.height).toBeCloseTo(155);
+  });
+
+  it("draws an unlabelled meter's percentage in the theme's text colour and the scene font", () => {
+    const bare = meter({ text: undefined });
+    const percent = (project: Partial<Project>) => describeItem(bare, { ...REST, age: 5 }, drawContext({ ...defaultProject(), items: [bare], ...project }, noIcons)).children[0].config;
+    expect(percent({ theme: { base: 'paper' } })).toMatchObject({ text: '50%', fill: '#1c2116', fontFamily: 'Plus Jakarta Sans' });
+    expect(percent({ theme: { base: 'paper' }, font: 'mono' })).toMatchObject({ fontFamily: 'JetBrains Mono' });
+    expect(percent({})).toMatchObject({ text: '50%', fill: '#f4f4f5', fontFamily: 'Inter' });
   });
 
   it('drops the header when there is no label and no percentage', () => {
