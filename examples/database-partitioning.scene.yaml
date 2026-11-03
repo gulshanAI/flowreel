@@ -122,7 +122,7 @@ items:
   - { arrow: srv.bottom -> sh3.top, color: info, flow: 2, flowColor: info }
   - { id: endTag, text: PART 2, fontSize: 60, fontWeight: bold, color: background, pill: text, pillPadding: 18, at: [540, 760], in: pop 0.4s back, sound: whoosh 8% }
   - { id: endTitle, text: SHARDING, fontSize: 140, fontWeight: extrabold, pill: true, at: [540, 930], in: pop 0.5s back, sound: punch 20% }
-  - { id: brand, text: CodeSang, fontSize: 56, fontWeight: extrabold, at: [575, 1150], in: slideUp 0.4s, sound: jingle-outro 10% }
+  - { id: brand, text: ahabyte, fontSize: 56, fontWeight: extrabold, at: [575, 1150], in: slideUp 0.4s, sound: jingle-outro 10% }
   - { id: brandIcon, icon: code-xml, size: 64, color: accent, leftOf: brand, gap: 14, in: pop 0.4s back }
 
 steps:
@@ -273,7 +273,7 @@ steps:
       nov: { to: [840, 1326], scale: 0.35 }
       dec: { to: [920, 1326], scale: 0.35 }
   - id: s7d
-    say: Next reel mein! CodeSang follow karo
+    say: Next reel mein! ahabyte follow karo
     hold: 3.2
     remove: [srv, srvIcon, srvLbl, sh1, sh2, sh3, shL1, shL2, shL3, jan, feb, mar, apr, may, jun, jul, aug, sep, oct, nov, dec]
     add: [endTag, endTitle, brand, brandIcon]
