@@ -301,3 +301,87 @@ describe('image items', () => {
     expect(again.items).toEqual(once.items);
   });
 });
+
+describe('themes in scene code', () => {
+  const PAPER = `canvas:
+  size: 9:16
+  theme: paper
+items:
+  - { id: card, box: Orders, at: [540, 600] }
+  - { id: key, text: 10 crore rows, pill: true, at: [540, 900] }
+  - { id: lifted, box: Lifted, shadow: soft, at: [540, 1200] }
+`;
+  const load = (text: string) => {
+    const { project, problems } = sceneToProject(text, measure);
+    if (!project) throw new Error(JSON.stringify(problems));
+    return project;
+  };
+
+  it('writes a paper scene with only what differs from the theme', () => {
+    const text = serializeProject(load(PAPER));
+    expect(text).toContain('theme: paper');
+    expect(text).toContain('shadow: soft');
+    expect(text).toContain('pill: true');
+    for (const key of ['fill:', 'background:', 'pillBorder:', 'font:']) expect(text).not.toContain(key);
+  });
+
+  it('round-trips a paper scene', () => {
+    const project = load(PAPER);
+    expect(sameProject(load(serializeProject(project)), project)).toBe(true);
+  });
+
+  it('writes font only on the item whose font differs from the scene font', () => {
+    const text = serializeProject(load(PAPER.replace('pill: true,', 'pill: true, font: mono,')));
+    expect(parse(text).items.find((item: { id: string }) => item.id === 'key').font).toBe('mono');
+    expect(text.match(/font:/g)).toHaveLength(1);
+  });
+
+  it('writes an Inter item under a jakarta scene as font: inter', () => {
+    const text = serializeProject(load('canvas:\n  font: jakarta\nitems:\n  - { id: a, text: Hi, font: inter }\n  - { id: b, text: Yo }\n'));
+    expect(parse(text).canvas.font).toBe('jakarta');
+    expect(parse(text).items.map((item: { font?: string }) => item.font)).toEqual(['inter', undefined]);
+  });
+
+  it('writes a theme mapping', () => {
+    const project = load('canvas:\n  theme: { base: paper, accent: "#7c3aed" }\nitems: []\n');
+    expect(parse(serializeProject(project)).canvas.theme).toEqual({ base: 'paper', accent: '#7c3aed' });
+    expect(sameProject(load(serializeProject(project)), project)).toBe(true);
+  });
+
+  it('writes theme and font right after the size', () => {
+    const text = serializeProject(load('canvas:\n  length: 6\n  font: mono\n  theme: paper\n  size: 1:1\nitems: []\n'));
+    expect(Object.keys(parse(text).canvas)).toEqual(['size', 'theme', 'font', 'length']);
+  });
+
+  it('writes a background that differs from the theme, and a scene without a theme always writes it', () => {
+    expect(parse(serializeProject(load('canvas:\n  theme: paper\n  background: "#123456"\nitems: []\n'))).canvas.background).toBe('#123456');
+    expect(serializeProject(defaultProject())).toContain('  background: "#0b0b0c"\n');
+  });
+
+  it('writes a pill outline only where it differs from the theme', () => {
+    const paper = parse(serializeProject(load('canvas:\n  theme: paper\nitems:\n  - { id: a, text: A, pill: true, pillBorder: none }\n  - { id: b, text: B, pill: true }\n'))).items;
+    expect(paper.map((item: { pillBorder?: string }) => item.pillBorder)).toEqual(['none', undefined]);
+    const dark = parse(serializeProject(load('items:\n  - { id: a, text: A, pill: true, pillBorder: "#000000" }\n  - { id: b, text: B, pill: true }\n  - { id: c, text: C, pill: true, pillBorder: none }\n'))).items;
+    expect(dark.map((item: { pillBorder?: string }) => item.pillBorder)).toEqual(['#000000', undefined, undefined]);
+  });
+
+  it('writes weight 800 as extrabold', () => {
+    expect(serializeProject(load('items:\n  - { id: a, text: A, fontWeight: 800 }\n'))).toContain('fontWeight: extrabold');
+  });
+
+  it("leaves out the theme's accent and pattern colours", () => {
+    const text = serializeProject(
+      load(`canvas:
+  theme: paper
+  pattern: dots
+items:
+  - { id: a, box: A, at: [300, 300], glow: true, loop: ping }
+  - { id: b, box: B, at: [700, 300] }
+  - { id: l, arrow: a -> b, flow: 3 }
+  - { id: m, meter: RAM, at: [540, 900] }
+`),
+    );
+    expect(text).toContain('pattern: dots');
+    expect(text).not.toMatch(/glowColor|loopColor|flowColor|color:/);
+  });
+});

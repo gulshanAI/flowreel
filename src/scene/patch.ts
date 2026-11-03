@@ -3,7 +3,6 @@ import type { Item, Pattern, Project, SoundClip, Step } from '../model/types';
 import type { MeasureText } from '../model/textFit';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
 import { LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
-import { PALETTE } from '../model/defaults';
 import { levelText, sameLevel } from '../model/meter';
 import { round2 } from '../model/math';
 import { CLIP_KEYS, IMAGE_KEYS, GLOW_KEYS, ITEM_SOUND_KEYS, LOOP_KEYS, MOVE_KEYS, PATTERN_KEYS, PLACEMENTS, STEP_KEYS, TYPE_KIND, WEIGHT_NAMES } from './format';
@@ -11,10 +10,11 @@ import { patternFields, patternKeyApplies, patternValue } from './patternFields'
 import { knownImageSize, type ImageSizeLookup } from '../model/imageSizes';
 import { parseYaml } from './parse';
 import { readMoveValue, readScene } from './read';
-import { buildTheme } from '../model/theme';
+import { buildTheme, COLOR_TOKENS, projectFont, themeOf, type Theme, type ThemeSpec } from '../model/theme';
+import type { FontName } from '../model/fonts';
 import { KIND_KEY } from '../model/sound';
 import { resolveScene, sceneIds, sceneMove } from './resolve';
-import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameImage, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions } from './compare';
+import { near, sameAnim, sameCanvas, sameClip, sameEnd, sameFlow, sameGlow, sameImage, sameItem, sameItemSounds, sameLoop, sameMoves, samePattern, sameSteps, sameCaptions, sameTheme, pillOutline, textFont } from './compare';
 import { stepMembership } from '../engine/steps';
 import { ID_PATTERN } from '../model/ids';
 import {
@@ -39,13 +39,16 @@ import {
   sizeValue,
   STRINGIFY_OPTIONS,
   stepValue,
+  themeValue,
   timeText,
 } from './serialize';
 
 const FADE_KEYS = ['fade', 'fadeIn', 'fadeOut'];
 const PLACEMENT_KEYS = [...PLACEMENTS, 'gap'];
 const TIMING_KEYS = ['time', 'after', 'with', 'delay', 'duration'];
-const LABEL_KEYS = ['color', 'fontSize', 'fontWeight', 'align'];
+const LABEL_KEYS = ['color', 'fontSize', 'fontWeight', 'align', 'font'];
+/** Canvas keys in the order fresh code writes them. */
+const CANVAS_ORDER = ['size', 'theme', 'font', 'background', 'pattern', 'captions', 'length'];
 /** One pass fixes the edited items, a second the items whose helpers depended on them, a third confirms. */
 const MAX_PASSES = 3;
 
@@ -87,6 +90,9 @@ function patch(text: string, project: Project, measure?: MeasureText, imageSize:
     pinIds(doc, 'steps', ids.steps);
   }
   const controlled = stepMembership(wantSteps);
+  // Defaults are the wanted theme's and font's: the code ends up saying them.
+  const theme = themeOf(project);
+  const font = projectFont(project);
   let touched = restructure(doc, ids.items, project);
   touched = restructureSounds(doc, ids.sounds, project) || touched;
   touched = restructureSteps(doc, ids.steps, project) || touched;
@@ -111,7 +117,7 @@ function patch(text: string, project: Project, measure?: MeasureText, imageSize:
     if (problems.length || have.items.length !== project.items.length || haveSounds.length !== wantSounds.length || (have.steps ?? []).length !== wantSteps.length) break;
     let changed = false;
     if (!sameCanvas(have, project)) {
-      patchCanvas(doc, have, project);
+      patchCanvas(doc, have, project, theme);
       changed = true;
     }
     const seq = doc.get('items', true);
@@ -123,7 +129,7 @@ function patch(text: string, project: Project, measure?: MeasureText, imageSize:
       const isControlled = controlled.has(want.id);
       const wanted = isControlled ? { ...want, start: got.start, end: got.end } : want;
       if (!sameItem(got, wanted)) {
-        patchItem(doc, nodes[i], got, wanted, isControlled);
+        patchItem(doc, nodes[i], got, wanted, isControlled, theme, font);
         changed = true;
       }
     }
@@ -168,7 +174,7 @@ function patch(text: string, project: Project, measure?: MeasureText, imageSize:
 }
 
 /** JSON input is all flow collections and quoted strings; turn it into block YAML before patching re-prints it. */
-function toBlockStyle(node: unknown): void {
+export function toBlockStyle(node: unknown): void {
   if (isScalar(node)) {
     if (node.type === 'QUOTE_DOUBLE') node.type = undefined;
   } else if (isMap(node)) {
@@ -184,7 +190,7 @@ function toBlockStyle(node: unknown): void {
 }
 
 /** Sets a value, keeping a comment that followed the old value on its line. */
-function setValue(doc: Document, map: YAMLMap, key: string, value: unknown): void {
+export function setValue(doc: Document, map: YAMLMap, key: string, value: unknown): void {
   const previous = map.get(key, true);
   const node = doc.createNode(value);
   flowLeafArrays(node);
@@ -209,7 +215,9 @@ function restructure(doc: Document, ids: string[], project: Project): boolean {
   });
   const byId = new Map(ids.map((id, i) => [id, nodes[i]]));
   const keep = new Set([...wanted, ...(project.steps ?? []).map((step) => step.id)]);
-  list.items = project.items.map((item) => byId.get(item.id) ?? itemNode(doc, item));
+  const theme = themeOf(project);
+  const font = projectFont(project);
+  list.items = project.items.map((item) => byId.get(item.id) ?? itemNode(doc, item, theme, font));
   list.flow = false;
   // Helpers that point at removed items become fixed values.
   project.items.forEach((item, i) => {
@@ -349,7 +357,7 @@ function pruneSteps(doc: Document, project: Project): boolean {
 }
 
 /** Adds a top-level key just before `before` (or at the end when there is no `before`). */
-function insertBefore(doc: Document, key: string, value: unknown, before: string): void {
+export function insertBefore(doc: Document, key: string, value: unknown, before: string): void {
   const map = doc.contents as YAMLMap;
   const index = map.items.findIndex((pair) => isScalar(pair.key) && pair.key.value === before);
   const pair = doc.createPair(key, value);
@@ -396,13 +404,51 @@ function patchStep(doc: Document, node: YAMLMap, have: Step, want: Step): void {
   moves.items.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
-function itemNode(doc: Document, item: Item) {
-  const node = doc.createNode(sceneItemValue(item));
+function itemNode(doc: Document, item: Item, theme: Theme, font: FontName) {
+  const node = doc.createNode(sceneItemValue(item, false, theme, font));
   flowLeafArrays(node);
   return node;
 }
 
-function patchCanvas(doc: Document, have: Project, want: Project): void {
+/** Sets a canvas key; a new one goes where fresh code would put it, after the keys that come before it. */
+export function setCanvasKey(doc: Document, canvas: YAMLMap, key: string, value: unknown): void {
+  if (canvas.has(key)) {
+    setValue(doc, canvas, key, value);
+    return;
+  }
+  const earlier = CANVAS_ORDER.slice(0, Math.max(0, CANVAS_ORDER.indexOf(key)));
+  let index = -1;
+  canvas.items.forEach((pair, i) => {
+    if (isScalar(pair.key) && earlier.includes(String(pair.key.value))) index = i;
+  });
+  const node = doc.createNode(value);
+  flowLeafArrays(node);
+  canvas.items.splice(index + 1, 0, doc.createPair(key, node));
+}
+
+/** Sets, changes or removes the theme; a theme mapping is edited key by key so its comments survive. */
+export function patchTheme(doc: Document, canvas: YAMLMap, have: ThemeSpec | undefined, want: ThemeSpec | undefined): void {
+  if (!want) {
+    canvas.delete('theme');
+    return;
+  }
+  const node = canvas.get('theme', true);
+  if (!isMap(node)) {
+    setCanvasKey(doc, canvas, 'theme', themeValue(want));
+    return;
+  }
+  const before: Record<string, string | undefined> = have ? { base: have.base, ...have.colors } : {};
+  const after: Record<string, string | undefined> = { base: want.base, ...want.colors };
+  for (const key of ['base', ...COLOR_TOKENS]) {
+    if (after[key] === undefined) node.delete(key);
+    else if (before[key] === after[key]) continue;
+    // A mapping without a base (dark) gets one first, where it reads best.
+    else if (key === 'base' && !node.has('base')) node.items.unshift(doc.createPair('base', after.base));
+    else setValue(doc, node, key, after[key]);
+  }
+}
+
+function patchCanvas(doc: Document, have: Project, want: Project, theme: Theme): void {
   if (have.name !== want.name) doc.set('name', want.name);
   let canvas: unknown = doc.get('canvas', true);
   if (!isMap(canvas)) {
@@ -411,8 +457,19 @@ function patchCanvas(doc: Document, have: Project, want: Project): void {
   }
   const map = canvas as YAMLMap;
   if (have.width !== want.width || have.height !== want.height) setValue(doc, map, 'size', canvasSizeValue(want));
-  if (have.background !== want.background) setValue(doc, map, 'background', want.background);
-  if (!samePattern(have.pattern, want.pattern)) patchPattern(doc, map, have.pattern, want.pattern);
+  const themeChanged = !sameTheme(have.theme, want.theme);
+  if (themeChanged) patchTheme(doc, map, have.theme, want.theme);
+  if (have.font !== want.font) {
+    if (want.font) setCanvasKey(doc, map, 'font', want.font);
+    else map.delete('font');
+  }
+  if (themeChanged || have.background !== want.background) {
+    // A themed scene leaves out the theme's background; an unwritten one that the new theme would change is written.
+    const fallback = theme.colors.background;
+    if (want.theme && want.background === fallback) map.delete('background');
+    else if (have.background !== want.background || (!map.has('background') && want.background !== fallback)) setValue(doc, map, 'background', want.background);
+  }
+  if (!samePattern(have.pattern, want.pattern)) patchPattern(doc, map, have.pattern, want.pattern, theme);
   if (!sameCaptions(have, want)) {
     const captions = captionsValue(want);
     if (captions) setValue(doc, map, 'captions', captions);
@@ -422,18 +479,18 @@ function patchCanvas(doc: Document, have: Project, want: Project): void {
 }
 
 /** Sets, changes or removes the pattern; a pattern mapping is edited key by key so its comments survive. */
-function patchPattern(doc: Document, canvas: YAMLMap, have: Pattern | undefined, want: Pattern | undefined): void {
+function patchPattern(doc: Document, canvas: YAMLMap, have: Pattern | undefined, want: Pattern | undefined, theme: Theme): void {
   if (!want) {
     canvas.delete('pattern');
     return;
   }
   const node = canvas.get('pattern', true);
   if (!isMap(node)) {
-    setValue(doc, canvas, 'pattern', patternValue(want));
+    setValue(doc, canvas, 'pattern', patternValue(want, theme));
     return;
   }
-  const before = have ? patternFields(have) : {};
-  const after = patternFields(want);
+  const before = have ? patternFields(have, theme) : {};
+  const after = patternFields(want, theme);
   for (const key of PATTERN_KEYS) {
     if (after[key] === undefined && !patternKeyApplies(key, want)) node.delete(key);
     else if (JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
@@ -490,7 +547,7 @@ function patchMoves(doc: Document, node: YAMLMap, want: Item): void {
   }) as typeof seq.items;
 }
 
-function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, controlled = false): void {
+function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, controlled: boolean, theme: Theme, font: FontName): void {
   const set: Setter = (key, value) => setValue(doc, node, key, value);
   const remove: Remover = (keys) => keys.forEach((key) => node.delete(key));
   const kind = TYPE_KIND[want.type];
@@ -498,17 +555,17 @@ function patchItem(doc: Document, node: YAMLMap, have: Item, want: Item, control
     if (want.name === want.id) remove(['name']);
     else set('name', want.name);
   }
-  if (want.type === 'line' || want.type === 'arrow') patchLine(set, remove, kind, have, want);
+  if (want.type === 'line' || want.type === 'arrow') patchLine(set, remove, kind, have, want, theme);
   else patchPlacement(set, remove, have, want);
   if (!near(have.opacity, want.opacity, 0.005)) {
     if (want.opacity === 1) remove(['opacity']);
     else set('opacity', round2(want.opacity));
   }
-  patchStyle(set, have, want);
-  patchText(set, remove, kind, have, want);
-  if (want.type === 'meter') patchMeter(set, remove, have, want);
-  if (!sameLoop(have.loop, want.loop)) patchKeys(set, remove, LOOP_KEYS, loopValues(have), loopValues(want));
-  if (!sameGlow(have.glow, want.glow)) patchKeys(set, remove, GLOW_KEYS, glowValues(have), glowValues(want));
+  patchStyle(set, remove, have, want);
+  patchText(set, remove, kind, have, want, theme, font);
+  if (want.type === 'meter') patchMeter(set, remove, have, want, theme);
+  if (!sameLoop(have.loop, want.loop)) patchKeys(set, remove, LOOP_KEYS, loopValues(have, theme), loopValues(want, theme));
+  if (!sameGlow(have.glow, want.glow)) patchKeys(set, remove, GLOW_KEYS, glowValues(have, theme), glowValues(want, theme));
   if (!sameItemSounds(have.sounds, want.sounds)) patchKeys(set, remove, ITEM_SOUND_KEYS, itemSoundValues(have), itemSoundValues(want));
   if (!sameMoves(have.moves, want.moves)) patchMoves(doc, node, want);
   if (want.icon && have.icon?.name !== want.icon.name) set('icon', want.icon.name);
@@ -539,7 +596,7 @@ function patchKeys(set: Setter, remove: Remover, keys: readonly string[], before
   }
 }
 
-function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
+function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want: Item, theme: Theme): void {
   const a = have.link;
   const b = want.link;
   if (!b) return;
@@ -565,8 +622,8 @@ function patchLine(set: Setter, remove: Remover, kind: string, have: Item, want:
         if (f.speed === FLOW_SPEED) remove(['flowSpeed']);
         else set('flowSpeed', round2(f.speed));
       }
-      if ((a?.flow?.color ?? PALETTE.accent) !== f.color) {
-        if (f.color === PALETTE.accent) remove(['flowColor']);
+      if ((a?.flow?.color ?? theme.colors.accent) !== f.color) {
+        if (f.color === theme.colors.accent) remove(['flowColor']);
         else set('flowColor', colorValue(f.color));
       }
     }
@@ -597,9 +654,13 @@ function patchPlacement(set: Setter, remove: Remover, have: Item, want: Item): v
   }
 }
 
-function patchStyle(set: Setter, have: Item, want: Item): void {
+function patchStyle(set: Setter, remove: Remover, have: Item, want: Item): void {
   const a = have.style;
   const b = want.style;
+  if ((want.type === 'rect' || want.type === 'circle' || want.type === 'image') && a.shadow !== b.shadow) {
+    if (b.shadow) set('shadow', b.shadow);
+    else remove(['shadow']);
+  }
   if (want.type === 'rect' || want.type === 'circle' || want.type === 'meter') {
     if (a.fill !== b.fill) set('fill', colorValue(b.fill));
     if (a.stroke !== b.stroke) set('border', colorValue(b.stroke));
@@ -617,7 +678,7 @@ function patchStyle(set: Setter, have: Item, want: Item): void {
 }
 
 /** A meter's level, switches and bar colour; defaults are removed rather than written. */
-function patchMeter(set: Setter, remove: Remover, have: Item, want: Item): void {
+function patchMeter(set: Setter, remove: Remover, have: Item, want: Item, theme: Theme): void {
   const a = have.meter;
   const b = want.meter;
   if (!b) return;
@@ -631,12 +692,12 @@ function patchMeter(set: Setter, remove: Remover, have: Item, want: Item): void 
     else set('percent', false);
   }
   if (a?.color !== b.color) {
-    if (b.color === PALETTE.accent) remove(['color']);
+    if (b.color === theme.colors.accent) remove(['color']);
     else set('color', colorValue(b.color));
   }
 }
 
-function patchText(set: Setter, remove: Remover, kind: string, have: Item, want: Item): void {
+function patchText(set: Setter, remove: Remover, kind: string, have: Item, want: Item, theme: Theme, font: FontName): void {
   if (want.type === 'image') return;
   if (want.type === 'line' || want.type === 'arrow') return;
   if (want.type === 'meter') {
@@ -667,14 +728,26 @@ function patchText(set: Setter, remove: Remover, kind: string, have: Item, want:
     return;
   }
   if (a.content !== b.content) set(kind, b.content);
+  // No font is Inter; the scene's font is left out.
+  const wantFont = textFont(b);
+  if (textFont(a) !== wantFont) {
+    if (wantFont === font) remove(['font']);
+    else set('font', wantFont);
+  }
   if (!near(a.fontSize, b.fontSize)) set('fontSize', round2(b.fontSize));
   if (a.fontWeight !== b.fontWeight) set('fontWeight', WEIGHT_NAMES[b.fontWeight]);
   if (a.color !== b.color) set('color', colorValue(b.color));
   if (a.align !== b.align) set('align', b.align);
   if (!isText) return;
   if (a.pill.enabled !== b.pill.enabled || (b.pill.enabled && a.pill.color !== b.pill.color)) {
-    if (b.pill.enabled) set('pill', pillValue(b.pill.color));
-    else remove(['pill', 'pillPadding']);
+    if (b.pill.enabled) set('pill', pillValue(b.pill.color, theme));
+    else remove(['pill', 'pillPadding', 'pillBorder']);
+  }
+  // No outline is none; the theme's outline is left out.
+  const outline = pillOutline(b);
+  if (b.pill.enabled && pillOutline(a) !== outline) {
+    if (outline === theme.pillBorder) remove(['pillBorder']);
+    else set('pillBorder', colorValue(outline));
   }
   if (b.pill.enabled && !near(a.pill.padding, b.pill.padding)) set('pillPadding', round2(b.pill.padding));
 }

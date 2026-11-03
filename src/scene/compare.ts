@@ -1,5 +1,7 @@
 import type { Anim, Flow, Glow, GlowWindow, Item, ItemSound, Link, LinkEnd, Loop, Meter, Move, Pattern, Point, Project, SoundClip, Step, StepChange, TextProps } from '../model/types';
 import { defaultCaptions } from '../model/defaults';
+import { COLOR_TOKENS, type ThemeSpec } from '../model/theme';
+import type { FontName } from '../model/fonts';
 import { sameLevel } from '../model/meter';
 import { ITEM_SOUND_MOMENTS, sameSource } from '../model/sound';
 import { patternFields } from './patternFields';
@@ -88,7 +90,15 @@ export function sameGeometry(a: Item, b: Item): boolean {
   return near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height) && near(a.rotation, b.rotation);
 }
 
-/** Text that scene code can tell apart: an empty label is no label, and pill details only count when it's on. */
+/** A text's font as scene code compares it: none is Inter. */
+export const textFont = (text: TextProps): FontName => text.font ?? 'inter';
+/** A pill's outline as scene code compares it: none and transparent are both no outline. */
+export const pillOutline = (text: TextProps): string => text.pill.border ?? 'transparent';
+
+/**
+ * Text that scene code can tell apart: an empty label is no label, pill details only count when it's on, no font is
+ * Inter and no pill outline is none.
+ */
 export function sameText(a: TextProps | undefined, b: TextProps | undefined, isText: boolean): boolean {
   const shown = (t?: TextProps) => (t && (isText || t.content) ? t : undefined);
   const x = shown(a);
@@ -96,11 +106,13 @@ export function sameText(a: TextProps | undefined, b: TextProps | undefined, isT
   if (!x || !y) return !x && !y;
   const pill =
     !isText ||
-    (x.pill.enabled === y.pill.enabled && (!x.pill.enabled || (x.pill.color === y.pill.color && near(x.pill.padding, y.pill.padding))));
+    (x.pill.enabled === y.pill.enabled &&
+      (!x.pill.enabled || (x.pill.color === y.pill.color && near(x.pill.padding, y.pill.padding) && pillOutline(x) === pillOutline(y))));
   return (
     x.content === y.content &&
     near(x.fontSize, y.fontSize) &&
     x.fontWeight === y.fontWeight &&
+    textFont(x) === textFont(y) &&
     x.color === y.color &&
     x.align === y.align &&
     pill
@@ -207,6 +219,7 @@ export function sameItem(a: Item, b: Item): boolean {
     a.style.stroke === b.style.stroke &&
     near(a.style.strokeWidth, b.style.strokeWidth) &&
     near(a.style.cornerRadius, b.style.cornerRadius) &&
+    a.style.shadow === b.style.shadow &&
     sameText(a.text, b.text, a.type === 'text') &&
     a.icon?.name === b.icon?.name &&
     sameImage(a.image, b.image) &&
@@ -226,11 +239,19 @@ export function sameItem(a: Item, b: Item): boolean {
 export const samePattern = (a: Pattern | undefined, b: Pattern | undefined): boolean =>
   JSON.stringify(a && patternFields(a)) === JSON.stringify(b && patternFields(b));
 
+/** Themes are the same when they name the same base and override the same colours. */
+export function sameTheme(a: ThemeSpec | undefined, b: ThemeSpec | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.base === b.base && COLOR_TOKENS.every((token) => a.colors?.[token] === b.colors?.[token]);
+}
+
 export function sameCanvas(a: Project, b: Project): boolean {
   return (
     a.name === b.name &&
     a.width === b.width &&
     a.height === b.height &&
+    sameTheme(a.theme, b.theme) &&
+    a.font === b.font &&
     a.background === b.background &&
     samePattern(a.pattern, b.pattern) &&
     sameCaptions(a, b) &&

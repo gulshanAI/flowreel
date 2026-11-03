@@ -13,6 +13,7 @@ import {
   usesStrength,
 } from '../model/pattern';
 import { round2 } from '../model/math';
+import { DARK_THEME, type Theme } from '../model/theme';
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -36,11 +37,11 @@ export function patternKeyApplies(key: string, p: Pattern): boolean {
   }
 }
 
-/** A pattern as scene code: its type plus each value that differs from its default and applies to it. */
-export function patternFields(p: Pattern): Record<string, unknown> {
+/** A pattern as scene code: its type plus each value that differs from its default (in the theme) and applies to it. */
+export function patternFields(p: Pattern, theme: Theme = DARK_THEME): Record<string, unknown> {
   const d = newPattern(p.type);
   const value: Record<string, unknown> = { type: p.type };
-  if (p.color !== d.color) value.color = p.color === 'transparent' ? 'none' : p.color;
+  if (p.color !== theme.patternColor) value.color = p.color === 'transparent' ? 'none' : p.color;
   if (round3(p.opacity) !== d.opacity) value.opacity = round3(p.opacity);
   if (round2(p.spacing) !== d.spacing) value.spacing = round2(p.spacing);
   if (round2(p.size) !== d.size) value.size = round2(p.size);
@@ -56,7 +57,7 @@ export function patternFields(p: Pattern): Record<string, unknown> {
 }
 
 /** `pattern: dots` when nothing differs from the type's defaults, otherwise the mapping. */
-export function patternValue(p: Pattern): string | Record<string, unknown> {
-  const fields = patternFields(p);
+export function patternValue(p: Pattern, theme: Theme = DARK_THEME): string | Record<string, unknown> {
+  const fields = patternFields(p, theme);
   return Object.keys(fields).length === 1 ? p.type : fields;
 }

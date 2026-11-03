@@ -652,3 +652,88 @@ items:
     expect(out).toContain('- time: 5 - 5.6\n        scale: 2');
   });
 });
+
+describe('patching the look of a themed scene', () => {
+  const PAPER = `canvas:
+  size: 9:16
+  theme: paper # the light look
+items:
+  - id: card # orders
+    box: Orders
+    fill: card
+    at: [540, 600]
+  - id: key
+    text: 10 crore rows
+    color: accent
+    pill: true
+    at: [540, 900]
+  - id: ok
+    icon: check
+    color: success
+    at: [540, 1200]
+`;
+  const restyled = (id: string, change: (item: Item) => Item, text = PAPER) => patched(edit(load(text), id, change), text);
+  const withText = (item: Item, text: Partial<NonNullable<Item['text']>>): Item => ({ ...item, text: { ...item.text!, ...text } });
+
+  it('writes a shadow and removes it again', () => {
+    const hard = restyled('card', (item) => ({ ...item, style: { ...item.style, shadow: 'hard' } }));
+    expect(hard).toContain('shadow: hard');
+    const none = restyled('card', (item) => ({ ...item, style: { ...item.style, shadow: undefined } }), hard);
+    expect(none).not.toContain('shadow');
+  });
+
+  it('writes a pill outline, none, and removes it when it is the theme outline again', () => {
+    const red = restyled('key', (item) => withText(item, { pill: { ...item.text!.pill, border: '#ff0000' } }));
+    expect(red).toContain('pillBorder: "#ff0000"');
+    const none = restyled('key', (item) => withText(item, { pill: { ...item.text!.pill, border: 'transparent' } }), red);
+    expect(none).toContain('pillBorder: none');
+    const back = restyled('key', (item) => withText(item, { pill: { ...item.text!.pill, border: '#1c2116' } }), none);
+    expect(back).not.toContain('pillBorder');
+  });
+
+  it('writes a font, and removes it when it is the scene font again', () => {
+    const mono = restyled('key', (item) => withText(item, { font: 'mono' }));
+    expect(mono).toContain('font: mono');
+    const back = restyled('key', (item) => withText(item, { font: 'jakarta' }), mono);
+    expect(back).not.toContain('font:');
+  });
+
+  it('writes weight 800 as extrabold', () => {
+    expect(restyled('key', (item) => withText(item, { fontWeight: 800 }))).toContain('fontWeight: extrabold');
+  });
+
+  it('leaves the theme and every colour name alone when an item is dragged', () => {
+    const out = patchScene(PAPER, edit(load(PAPER), 'card', (item) => moved(item, 60, 0)), measure);
+    expect(out).toBe(PAPER.replace('at: [540, 600]', 'at: [600, 600]'));
+  });
+
+  it("removes a meter's bar colour, a glow colour and a flow colour set back to the theme's accent", () => {
+    const text = `canvas:
+  theme: paper
+items:
+  - { id: a, box: A, at: [300, 300], glow: true, glowColor: "#000000" }
+  - { id: b, box: B, at: [700, 300] }
+  - { id: l, arrow: a -> b, flow: 3, flowColor: "#000000" }
+  - { id: m, meter: RAM, at: [540, 900], color: "#000000" }
+`;
+    const project = load(text);
+    const accent = '#ff6b2c';
+    const want = {
+      ...project,
+      items: project.items.map((item) => {
+        if (item.glow) return { ...item, glow: { ...item.glow, color: accent } };
+        if (item.link?.flow) return { ...item, link: { ...item.link, flow: { ...item.link.flow, color: accent } } };
+        if (item.meter) return { ...item, meter: { ...item.meter, color: accent } };
+        return item;
+      }),
+    };
+    expect(patched(want, text)).not.toMatch(/glowColor|flowColor|color:/);
+  });
+
+  it('writes a changed theme and font in the canvas', () => {
+    const out = patched({ ...load(PAPER), theme: { base: 'paper', colors: { accent: '#7c3aed' } }, font: 'mono' }, PAPER);
+    expect(out).toContain('# the light look');
+    expect(out).toContain('  size: 9:16\n  theme:\n');
+    expect(out).toContain('  font: mono\n');
+  });
+});

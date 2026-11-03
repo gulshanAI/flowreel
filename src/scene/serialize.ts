@@ -1,6 +1,8 @@
 import { Document, isMap, isScalar, isSeq } from 'yaml';
 import type { Anim, GlowWindow, Item, ItemSound, ItemType, Link, LinkEnd, Move, Point, Project, SoundClip, Step, StepChange } from '../model/types';
-import { DEFAULT_MOVE_EASING, DEFAULT_STEP_HOLD, DEFAULT_STEP_TRANSITION, defaultCaptions, PALETTE } from '../model/defaults';
+import { DEFAULT_MOVE_EASING, DEFAULT_STEP_HOLD, DEFAULT_STEP_TRANSITION, defaultCaptions } from '../model/defaults';
+import { COLOR_TOKENS, DARK_THEME, projectFont, themeOf, type Theme, type ThemeSpec } from '../model/theme';
+import type { FontName } from '../model/fonts';
 import { stepMembership } from '../engine/steps';
 import { createItem, defaultLabel, LINK_LABEL_SIZE, METER_LABEL_SIZE } from '../model/createItem';
 import { defaultHeads, defaultRoute, FLOW_SPEED } from '../model/links';
@@ -10,7 +12,7 @@ import { DEFAULT_ZOOM } from '../model/image';
 import { round2 } from '../model/math';
 import { clipDefaults, KIND_KEY, sourceName } from '../model/sound';
 import { CANVAS_PRESETS, DEFAULT_EASING, ITEM_SOUND_KEYS, SOUND_KEY_MOMENT, TYPE_KIND, WEIGHT_NAMES } from './format';
-import { sameAnim } from './compare';
+import { pillOutline, sameAnim, textFont } from './compare';
 import { patternValue } from './patternFields';
 
 /** No line folding; `[540, 960]` rather than `[ 540, 960 ]`. */
@@ -35,7 +37,15 @@ export function sizeValue(item: Pick<Item, 'width' | 'height'>): number | [numbe
 }
 
 export const colorValue = (color: string): string => (color === 'transparent' ? 'none' : color);
-export const pillValue = (color: string): string | true => (color === PALETTE.pill ? true : color);
+/** `true` for the theme's pill colour, else the colour. */
+export const pillValue = (color: string, theme: Theme = DARK_THEME): string | true => (color === theme.colors.pill ? true : color);
+
+/** A theme as scene code: its base name, or a mapping of the base and its colour overrides (in token order). */
+export function themeValue(spec: ThemeSpec): string | Record<string, string> {
+  const tokens = COLOR_TOKENS.filter((token) => spec.colors?.[token] !== undefined);
+  if (!tokens.length) return spec.base;
+  return { base: spec.base, ...Object.fromEntries(tokens.map((token) => [token, spec.colors![token]!])) };
+}
 
 const roundPoint = (p: Point): Point => [round2(p[0]), round2(p[1])];
 const endText = (end: LinkEnd): string =>
@@ -52,19 +62,25 @@ export function canvasSizeValue(project: Pick<Project, 'width' | 'height'>): str
   return preset ? preset[0] : `${project.width}x${project.height}`;
 }
 
-const kindDefaults = new Map<ItemType, Item>();
+const kindDefaults = new WeakMap<Theme, Map<string, Item>>();
 
-/** A fresh item of this type: what scene code produces when a key is left out. */
-export function defaultsFor(type: ItemType): Item {
-  let item = kindDefaults.get(type);
+/** A fresh item of this type in a theme and font: what scene code produces when a key is left out. */
+export function defaultsFor(type: ItemType, theme: Theme = DARK_THEME, font: FontName = theme.font): Item {
+  let byKind = kindDefaults.get(theme);
+  if (!byKind) {
+    byKind = new Map();
+    kindDefaults.set(theme, byKind);
+  }
+  const key = `${type} ${font}`;
+  let item = byKind.get(key);
   if (!item) {
-    item = createItem(type, { center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [], iconName: 'database', measure: () => 0 });
-    kindDefaults.set(type, item);
+    item = createItem(type, { theme, font, center: { x: 0, y: 0 }, time: 0, projectDuration: 10, existing: [], iconName: 'database', measure: () => 0 });
+    byKind.set(key, item);
   }
   return item;
 }
 
-function styleValues(item: Item, d: Item): Record<string, unknown> {
+function styleValues(item: Item, d: Item, theme: Theme): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   const { style } = item;
   if (item.type === 'rect' || item.type === 'circle' || item.type === 'meter') {
@@ -72,12 +88,14 @@ function styleValues(item: Item, d: Item): Record<string, unknown> {
     if (style.stroke !== d.style.stroke) value.border = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.borderWidth = round2(style.strokeWidth);
     if (item.type === 'rect' && style.cornerRadius !== d.style.cornerRadius) value.radius = round2(style.cornerRadius);
-    if (item.meter && item.meter.color !== PALETTE.accent) value.color = colorValue(item.meter.color);
+    if (item.type !== 'meter' && style.shadow) value.shadow = style.shadow;
+    if (item.meter && item.meter.color !== theme.colors.accent) value.color = colorValue(item.meter.color);
   } else if (item.type === 'image') {
     if (style.fill !== d.style.fill) value.fill = colorValue(style.fill);
     if (style.stroke !== d.style.stroke) value.border = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.borderWidth = round2(style.strokeWidth);
     if (style.cornerRadius !== d.style.cornerRadius) value.radius = round2(style.cornerRadius);
+    if (style.shadow) value.shadow = style.shadow;
   } else if (item.type !== 'text') {
     if (style.stroke !== d.style.stroke) value.color = colorValue(style.stroke);
     if (style.strokeWidth !== d.style.strokeWidth) value.thickness = round2(style.strokeWidth);
@@ -99,17 +117,20 @@ export function imageValues(item: Item): Record<string, unknown> {
   return value;
 }
 
-function textValues(item: Item): Record<string, unknown> {
+/** Text and box or circle labels: the look that differs from the theme's, and the font when it isn't the scene's. */
+function textValues(item: Item, theme: Theme, font: FontName): Record<string, unknown> {
   const text = item.text;
   if (!text || item.link || item.meter || (item.type !== 'text' && !text.content)) return {};
-  const base = item.type === 'text' ? defaultsFor('text').text! : defaultLabel();
+  const base = item.type === 'text' ? defaultsFor('text', theme, font).text! : defaultLabel(theme, font);
   const value: Record<string, unknown> = {};
   if (text.color !== base.color) value.color = colorValue(text.color);
+  if (textFont(text) !== font) value.font = textFont(text);
   if (text.fontSize !== base.fontSize) value.fontSize = round2(text.fontSize);
   if (text.fontWeight !== base.fontWeight) value.fontWeight = WEIGHT_NAMES[text.fontWeight];
   if (text.align !== base.align) value.align = text.align;
   if (item.type === 'text' && text.pill.enabled) {
-    value.pill = pillValue(text.pill.color);
+    value.pill = pillValue(text.pill.color, theme);
+    if (pillOutline(text) !== theme.pillBorder) value.pillBorder = colorValue(pillOutline(text));
     if (text.pill.padding !== base.pill.padding) value.pillPadding = round2(text.pill.padding);
   }
   return value;
@@ -130,7 +151,7 @@ function meterValues(item: Item): Record<string, unknown> {
 const secondsText = (value: number) => `${round2(value)}s`;
 
 /** A loop's keys, only where they differ from its type's defaults (the type is always written). */
-export function loopValues(item: Item): Record<string, unknown> {
+export function loopValues(item: Item, theme: Theme = DARK_THEME): Record<string, unknown> {
   const loop = item.loop;
   if (!loop) return {};
   const value: Record<string, unknown> = {
@@ -142,7 +163,7 @@ export function loopValues(item: Item): Record<string, unknown> {
   else if (loop.start.delay) value.start = secondsText(loop.start.delay);
   if (loop.on === 'arrivals') value.on = 'arrivals';
   if (loop.strength !== 1) value.strength = round2(loop.strength);
-  if (loop.color !== PALETTE.accent) value.loopColor = colorValue(loop.color);
+  if (loop.color !== theme.colors.accent) value.loopColor = colorValue(loop.color);
   return value;
 }
 
@@ -150,7 +171,7 @@ const windowText = (w: GlowWindow): string =>
   'item' in w ? w.item : w.to === null ? secondsText(w.from) : `${secondsText(w.from)} - ${secondsText(w.to)}`;
 
 /** A glow's keys: its windows (true for the whole time on screen), and its look only where it isn't the default. */
-export function glowValues(item: Item): Record<string, unknown> {
+export function glowValues(item: Item, theme: Theme = DARK_THEME): Record<string, unknown> {
   const glow = item.glow;
   if (!glow) return {};
   const [first] = glow.windows;
@@ -158,7 +179,7 @@ export function glowValues(item: Item): Record<string, unknown> {
   const value: Record<string, unknown> = {
     glow: whole ? true : glow.windows.length === 1 ? windowText(first) : glow.windows.map(windowText),
   };
-  if (glow.color !== PALETTE.accent) value.glowColor = colorValue(glow.color);
+  if (glow.color !== theme.colors.accent) value.glowColor = colorValue(glow.color);
   if (glow.strength !== 1) value.glowStrength = round2(glow.strength);
   if (glow.breathe) value.breathe = true;
   if (glow.focus) value.focus = true;
@@ -200,7 +221,7 @@ export function clipValue(clip: SoundClip): Record<string, unknown> {
 }
 
 /** Look keys of a line or arrow, only where they differ from the defaults. */
-function linkValues(item: Item, link: Link): Record<string, unknown> {
+function linkValues(item: Item, link: Link, theme: Theme): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   if (link.route !== defaultRoute(link.from, link.to)) value.route = link.route;
   if (link.dash) value.dash = true;
@@ -208,7 +229,7 @@ function linkValues(item: Item, link: Link): Record<string, unknown> {
   if (link.flow) {
     value.flow = link.flow.dots;
     if (link.flow.speed !== FLOW_SPEED) value.flowSpeed = round2(link.flow.speed);
-    if (link.flow.color !== PALETTE.accent) value.flowColor = colorValue(link.flow.color);
+    if (link.flow.color !== theme.colors.accent) value.flowColor = colorValue(link.flow.color);
   }
   if (item.text?.content) {
     value.label = item.text.content;
@@ -274,15 +295,18 @@ export function captionsValue(project: Project): Record<string, unknown> | undef
   return Object.keys(value).length ? value : undefined;
 }
 
-/** One item as scene code: explicit id, kind, geometry and timing (unless steps time it), and only the style that isn't default. */
-export function sceneItemValue(item: Item, controlled = false): Record<string, unknown> {
+/**
+ * One item as scene code: explicit id, kind, geometry and timing (unless steps time it), and only the style that isn't
+ * the default in the scene's theme and font.
+ */
+export function sceneItemValue(item: Item, controlled = false, theme: Theme = DARK_THEME, font: FontName = theme.font): Record<string, unknown> {
   const kind = TYPE_KIND[item.type];
-  const d = defaultsFor(item.type);
+  const d = defaultsFor(item.type, theme, font);
   const value: Record<string, unknown> = { id: item.id };
   if (item.name !== item.id) value.name = item.name;
   if (item.link) {
     value[kind] = linkValue(item.link);
-    Object.assign(value, linkValues(item, item.link));
+    Object.assign(value, linkValues(item, item.link, theme));
   } else {
     value[kind] = item.type === 'icon' ? (item.icon?.name ?? 'database') : item.type === 'image' ? (item.image?.file ?? 'image.png') : (item.text?.content ?? '');
     value.at = centerOf(item);
@@ -290,7 +314,16 @@ export function sceneItemValue(item: Item, controlled = false): Record<string, u
     if (item.rotation) value.rotate = round2(item.rotation);
   }
   if (item.opacity !== 1) value.opacity = round2(item.opacity);
-  Object.assign(value, styleValues(item, d), imageValues(item), textValues(item), meterValues(item), loopValues(item), glowValues(item), itemSoundValues(item));
+  Object.assign(
+    value,
+    styleValues(item, d, theme),
+    imageValues(item),
+    textValues(item, theme, font),
+    meterValues(item),
+    loopValues(item, theme),
+    glowValues(item, theme),
+    itemSoundValues(item),
+  );
   if (!controlled) value.time = timeText(item);
   if (!sameAnim(item.animIn, d.animIn)) value.in = animText(item.animIn);
   if (!sameAnim(item.animOut, d.animOut)) value.out = animText(item.animOut);
@@ -311,18 +344,24 @@ export function flowLeafArrays(node: unknown): void {
 export function serializeProject(project: Project): string {
   const controlled = stepMembership(project.steps ?? []);
   const captions = captionsValue(project);
+  const theme = themeOf(project);
+  const font = projectFont(project);
+  // Without a theme the background is always written (as it always was); with one, only when it isn't the theme's.
+  const background = !project.theme || project.background !== theme.colors.background;
   const doc = new Document({
     version: 1,
     name: project.name,
     canvas: {
       size: canvasSizeValue(project),
-      background: project.background,
-      ...(project.pattern && { pattern: patternValue(project.pattern) }),
+      ...(project.theme && { theme: themeValue(project.theme) }),
+      ...(project.font && { font: project.font }),
+      ...(background && { background: project.background }),
+      ...(project.pattern && { pattern: patternValue(project.pattern, theme) }),
       ...(captions && { captions }),
       length: round2(project.duration),
     },
     ...(project.sounds?.length ? { sounds: project.sounds.map(clipValue) } : {}),
-    items: project.items.map((item) => sceneItemValue(item, controlled.has(item.id))),
+    items: project.items.map((item) => sceneItemValue(item, controlled.has(item.id), theme, font)),
     ...(project.steps?.length ? { steps: project.steps.map(stepValue) } : {}),
   });
   flowLeafArrays(doc.contents);

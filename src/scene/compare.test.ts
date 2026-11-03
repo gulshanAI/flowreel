@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sameItem, samePattern } from './compare';
+import { sameItem, samePattern, sameTheme } from './compare';
 import { newPattern, withMotion } from '../model/pattern';
 import { createItem, defaultLabel } from '../model/createItem';
 import { newLoop } from '../engine/loop';
@@ -79,3 +79,28 @@ describe('samePattern', () => {
   });
 });
 
+
+describe('themes, fonts, shadows and pill outlines', () => {
+  it('treats no font as Inter and no pill outline as none', () => {
+    const text = make('text');
+    const pill = { ...text.text!.pill, enabled: true };
+    const on: Item = { ...text, text: { ...text.text!, pill } };
+    expect(sameItem(on, { ...on, text: { ...on.text!, font: 'inter' } })).toBe(true);
+    expect(sameItem(on, { ...on, text: { ...on.text!, font: 'mono' } })).toBe(false);
+    expect(sameItem(on, { ...on, text: { ...on.text!, pill: { ...pill, border: 'transparent' } } })).toBe(true);
+    expect(sameItem(on, { ...on, text: { ...on.text!, pill: { ...pill, border: '#000000' } } })).toBe(false);
+  });
+
+  it('notices a shadow', () => {
+    const box = make('rect');
+    expect(sameItem(box, { ...box, style: { ...box.style, shadow: 'soft' } })).toBe(false);
+  });
+
+  it('tells themes apart by base and colours', () => {
+    expect(sameTheme(undefined, undefined)).toBe(true);
+    expect(sameTheme({ base: 'paper' }, undefined)).toBe(false);
+    expect(sameTheme({ base: 'paper' }, { base: 'paper', colors: {} })).toBe(true);
+    expect(sameTheme({ base: 'paper', colors: { accent: '#7c3aed' } }, { base: 'paper' })).toBe(false);
+    expect(sameTheme({ base: 'dark' }, { base: 'paper' })).toBe(false);
+  });
+});
