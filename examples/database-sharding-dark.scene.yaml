@@ -1,0 +1,322 @@
+# Database sharding, part 2 after the partitioning reel (Hinglish, 60 s, dark theme, ahabyte).
+# The holds are estimates at the part 1 pace. After recording the voiceover:
+#   1. upload the take to My sounds and uncomment the voice line,
+#   2. set each step's hold to the length of its line in the take,
+#   3. move the two risers so each one ends where its step starts (marked "retime").
+version: 1
+name: Database Sharding (Hinglish, dark)
+canvas:
+  size: 9:16
+  theme: dark
+  font: jakarta
+  pattern:
+    type: grid
+    major: 4
+    fade: center
+    motion: drift
+    speed: 14
+  captions: { at: [540, 1580], fontSize: 40, pill: true }
+defaults:
+  in: fade 0.4s
+  out: fade 0.3s
+sounds:
+  # - voice: sharding-voiceover.mp3            # the take, uploaded to My sounds as is
+  - music: music-tech
+    volume: 5%
+  - { sound: impact, at: 0.06, volume: 90% }   # export drops the first ~50 ms, so not at 0
+  - { sound: riser, at: 11.6, volume: 13% }    # retime: ends as step s3a (SHARDING) starts
+  - { sound: riser, at: 52, volume: 13% }      # retime: ends as step c3 (CONSISTENT HASHING) starts
+items:
+  # 1 · Hook (0 s): 100 crore users hit one database and it falls over
+  - { id: hNum, text: 100 CRORE, fontSize: 150, fontWeight: extrabold, at: [540, 520], in: pop 0.4s back }
+  - { id: hUsers, text: USERS, fontSize: 64, fontWeight: extrabold, color: background, pill: "#d8f35c", pillPadding: 18, at: [540, 690], in: pop 0.4s back }
+  - { id: hDb, icon: database, size: 280, at: [540, 1080], in: pop 0.5s back, loop: pulse 0.3s, on: arrivals }
+  - { id: u1, icon: users, size: 96, color: info, at: [140, 580], in: pop 0.4s back }
+  - { id: u2, icon: users, size: 96, color: info, at: [340, 580], in: pop 0.4s back }
+  - { id: u3, icon: users, size: 96, color: info, at: [540, 580], in: pop 0.4s back, sound: pop-3 35% }
+  - { id: u4, icon: users, size: 96, color: info, at: [740, 580], in: pop 0.4s back }
+  - { id: u5, icon: users, size: 96, color: info, at: [940, 580], in: pop 0.4s back }
+  - { arrow: u1.bottom -> hDb.top, route: straight, color: muted, thickness: 3, flow: 4, flowColor: accent }
+  - { arrow: u2.bottom -> hDb.top, route: straight, color: muted, thickness: 3, flow: 4, flowColor: accent }
+  - { arrow: u3.bottom -> hDb.top, route: straight, color: muted, thickness: 3, flow: 4, flowColor: accent }
+  - { arrow: u4.bottom -> hDb.top, route: straight, color: muted, thickness: 3, flow: 4, flowColor: accent }
+  - { arrow: u5.bottom -> hDb.top, route: straight, color: muted, thickness: 3, flow: 4, flowColor: accent }
+  - { id: hLoad, meter: CPU, size: [640, 90], at: [540, 1400], level: 35% -> 100% 1.8s, warn: true, in: pop 0.4s back, sound: tick 30% }
+  - { id: hCrash, icon: server-crash, size: 260, color: danger, at: [540, 1080], in: pop 0.3s back, sound: error 25%, loop: shake, every: 0.5s, repeat: 3 }
+  - { id: hDown, text: DATABASE DOWN, fontSize: 44, fontWeight: extrabold, color: text, pill: danger, at: [540, 1265], in: pop 0.4s back, sound: thud 30% }
+
+  # 2 · Vertical scaling (6.9 s): a bigger machine, until the hardware limit
+  - { id: vTag, text: VERTICAL SCALING, fontSize: 40, fontWeight: bold, color: background, pill: text, at: [540, 300], in: pop 0.4s back }
+  - { id: vSrv, icon: server, size: 200, color: info, at: [540, 1120], in: pop 0.4s back, sound: pop 40%, loop: shake, start: v3, every: 0.5s, repeat: 3 }
+  - { id: vRam, text: 16 GB RAM · 4 CPU, fontSize: 40, fontWeight: bold, font: mono, pill: card, at: [540, 1330] }
+  - { id: vRam2, text: 1 TB RAM · 128 CPU, fontSize: 40, fontWeight: bold, font: mono, pill: card, at: [540, 1330], sound: click-2 80% }
+  - { id: vCost, text: ₹₹₹₹₹, fontSize: 56, fontWeight: bold, font: mono, color: accent, at: [540, 1440], in: pop 0.4s back, sound: pop-3 35% }
+  - { id: vCeil, line: [[100, 690], [980, 690]], dash: true, color: danger, thickness: 4, label: HARDWARE LIMIT, fontSize: 30 }
+  - { id: vAlert, icon: triangle-alert, size: 90, color: danger, at: [900, 590], in: pop 0.4s back, sound: error 25%, loop: blink 0.5s, every: 0.6s }
+
+  # 3 · Sharding (13.6 s): one table split across three servers
+  - { id: shTag, text: DATABASE, fontSize: 40, fontWeight: bold, color: background, pill: text, at: [540, 790], in: pop 0.4s back }
+  - { id: shTitle, text: SHARDING, fontSize: 140, fontWeight: extrabold, color: background, pill: "#d8f35c", at: [540, 960], in: pop 0.5s back, sound: punch 20% }
+  - { id: hzPill, text: "= HORIZONTAL SCALING", fontSize: 40, fontWeight: bold, color: background, pill: text, at: [540, 460], in: slideUp 0.4s, sound: whoosh 8% }
+  # Cards first, so the rows draw on top of them
+  - { id: tCard, box: "", size: [340, 600], at: [540, 840], radius: 24, shadow: soft, sound: whoosh 8% }
+  - { id: sh0, box: "", size: [290, 320], at: [200, 1050], radius: 22, border: info, borderWidth: 3, shadow: soft, in: pop 0.4s back, sound: pop 40%, glow: s3d, glowColor: info }
+  - { id: sh1, box: "", size: [290, 320], at: [540, 1050], radius: 22, border: accent, borderWidth: 3, shadow: soft, in: pop 0.4s back, glow: [s3d, k4, k5], glowColor: accent }
+  - { id: sh2, box: "", size: [290, 320], at: [880, 1050], radius: 22, border: "#c084fc", borderWidth: 3, shadow: soft, in: pop 0.4s back, glow: s3d, glowColor: "#c084fc" }
+  - { id: sh3, box: "", size: [620, 190], at: [540, 1370], radius: 22, border: "#f472b6", borderWidth: 3, shadow: soft, in: pop 0.4s back, sound: pop 40% }
+  - { id: tIcon, icon: table, size: 48, color: accent, at: [470, 600] }
+  - { id: tName, text: users, fontSize: 44, fontWeight: extrabold, rightOf: tIcon, gap: 14 }
+  - { id: tCol, text: user_id, fontSize: 28, color: muted, font: mono, at: [540, 668] }
+  - { id: r1047, box: "#1047", size: [250, 58], at: [540, 730], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s, sound: typing 30% }
+  - { id: r1048, box: "#1048", size: [250, 58], at: [540, 800], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s }
+  - { id: r1049, box: "#1049", size: [250, 58], at: [540, 870], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s }
+  - { id: r2050, box: "#2050", size: [250, 58], at: [540, 940], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s }
+  - { id: r2051, box: "#2051", size: [250, 58], at: [540, 1010], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s }
+  - { id: r2052, box: "#2052", size: [250, 58], at: [540, 1080], fill: background, border: none, radius: 12, font: mono, fontSize: 32, fontWeight: bold, in: slideUp 0.3s }
+  - { id: shI0, icon: database, size: 44, color: info, at: [120, 945] }
+  - { id: shL0, text: Shard 0, fontSize: 34, fontWeight: extrabold, rightOf: shI0, gap: 12 }
+  - { id: shI1, icon: database, size: 44, color: accent, at: [460, 945] }
+  - { id: shL1, text: Shard 1, fontSize: 34, fontWeight: extrabold, rightOf: shI1, gap: 12 }
+  - { id: shI2, icon: database, size: 44, color: "#c084fc", at: [800, 945] }
+  - { id: shL2, text: Shard 2, fontSize: 34, fontWeight: extrabold, rightOf: shI2, gap: 12 }
+  - { id: srvA, text: Server A, fontSize: 28, color: muted, font: mono, at: [200, 1250] }
+  - { id: srvB, text: Server B, fontSize: 28, color: muted, font: mono, at: [540, 1250] }
+  - { id: srvC, text: Server C, fontSize: 28, color: muted, font: mono, at: [880, 1250] }
+
+  # 4 · Shard key (23.2 s): hash(user_id) % 3 picks the shard
+  - { id: kTag, text: SHARD KEY, fontSize: 48, fontWeight: extrabold, color: background, pill: "#d8f35c", at: [420, 190], in: pop 0.4s back, sound: ding 8% }
+  - { id: kKey, text: user_id, fontSize: 44, fontWeight: bold, font: mono, color: background, pill: text, rightOf: kTag, gap: 20, in: pop 0.4s back }
+  - { id: qKey, text: "SELECT * FROM users\nWHERE user_id = 1048", fontSize: 32, fontWeight: medium, font: mono, pill: card, at: [540, 330], in: slideDown 0.4s, sound: typing 40% }
+  - { id: rtr, box: "hash(user_id) % 3", size: [560, 110], at: [540, 570], font: mono, fontSize: 38, fontWeight: bold, border: accent, borderWidth: 3, radius: 20, in: pop 0.4s back, sound: click 75%, glow: k3, glowColor: accent }
+  - { id: qArr, arrow: qKey.bottom -> rtr.top, color: muted, thickness: 3 }
+  - { id: rA0, arrow: rtr.left -> sh0.top, color: muted, thickness: 3, dash: true }
+  - { id: rA1, arrow: rtr.bottom -> sh1.top, color: muted, thickness: 3, dash: true }
+  - { id: rA2, arrow: rtr.right -> sh2.top, color: muted, thickness: 3, dash: true }
+  - { id: pkt, icon: key-round, size: 56, color: accent, at: [540, 450], sound: swoosh 18% }
+  - { id: kRes, text: "1048 % 3 = 1  →  Shard 1", fontSize: 40, fontWeight: bold, font: mono, color: background, pill: accent, at: [540, 1320], in: pop 0.4s back, sound: zap 12% }
+  - { id: kHit, text: "1 query → 1 shard", fontSize: 36, fontWeight: bold, color: success, at: [570, 1420], in: slideUp 0.4s }
+  - { id: kOk, icon: circle-check, size: 52, color: success, leftOf: kHit, gap: 14, in: pop 0.4s back, sound: chime 10% }
+
+  # 5 · Load spread (36.4 s)
+  - { id: bUsers, icon: users, size: 110, color: info, at: [540, 330], in: pop 0.4s back }
+  - { id: fU, arrow: bUsers.bottom -> rtr.top, color: muted, thickness: 3, flow: 8, flowColor: text }
+  - { id: fA0, arrow: rtr.left -> sh0.top, color: info, thickness: 3, flow: 3, flowColor: info, out: none }
+  - { id: fA1, arrow: rtr.bottom -> sh1.top, color: accent, thickness: 3, flow: 3, flowColor: accent, out: none }
+  - { id: fA2, arrow: rtr.right -> sh2.top, color: "#c084fc", thickness: 3, flow: 3, flowColor: "#c084fc", out: none }
+  - { id: m0, meter: "", size: [250, 80], at: [200, 1310], level: 0% -> 33% 0.8s, color: info, in: pop 0.4s back, out: none, sound: pop-2 40% }
+  - { id: m1, meter: "", size: [250, 80], at: [540, 1310], level: 0% -> 33% 0.8s, color: accent, in: pop 0.4s back, out: none }
+  - { id: m2, meter: "", size: [250, 80], at: [880, 1310], level: 0% -> 33% 0.8s, color: "#c084fc", in: pop 0.4s back, out: none }
+
+  # 6 · Gotchas (39.2 s): hot shard, cross-shard JOIN, resharding
+  - { id: gTag, text: HOT SHARD, fontSize: 48, fontWeight: extrabold, color: text, pill: danger, at: [575, 190], in: pop 0.4s back, sound: error 25% }
+  - { id: gIcon, icon: flame, size: 60, color: danger, leftOf: gTag, gap: 14, in: pop 0.4s back }
+  - { id: hA0, arrow: rtr.left -> sh0.top, color: info, thickness: 3, flow: 1, flowColor: info, in: none }
+  - { id: hA1, arrow: rtr.bottom -> sh1.top, color: danger, thickness: 5, flow: 14, flowSpeed: 480, flowColor: danger, in: none }
+  - { id: hA2, arrow: rtr.right -> sh2.top, color: "#c084fc", thickness: 3, flow: 1, flowColor: "#c084fc", in: none }
+  - { id: hm0, meter: "", size: [250, 80], at: [200, 1310], level: 33% -> 8% 1s, color: info, in: none }
+  - { id: hm1, meter: "", size: [250, 80], at: [540, 1310], level: 33% -> 97% 1s, color: danger, in: none, loop: shake, start: 1s, every: 0.5s, repeat: 3 }
+  - { id: hm2, meter: "", size: [250, 80], at: [880, 1310], level: 33% -> 12% 1s, color: "#c084fc", in: none }
+  - { id: gWhy, text: "e.g. key = country", fontSize: 32, font: mono, color: muted, at: [540, 1420], in: slideUp 0.4s }
+  - { id: jTag, text: CROSS-SHARD JOIN, fontSize: 48, fontWeight: extrabold, color: text, pill: danger, at: [575, 190], in: pop 0.4s back, sound: error 25% }
+  - { id: jIcon, icon: snail, size: 60, color: danger, leftOf: jTag, gap: 14, in: pop 0.4s back }
+  - { id: jQ, text: users JOIN orders, fontSize: 40, fontWeight: bold, font: mono, pill: card, at: [540, 340], in: slideDown 0.4s, sound: typing 40% }
+  - { id: jqArr, arrow: jQ.bottom -> rtr.top, color: muted, thickness: 3 }
+  - { id: jA0, arrow: sh0.top -> rtr.left, color: accent, thickness: 3, flow: 3, flowColor: accent }
+  - { id: jA1, arrow: sh1.top -> rtr.bottom, color: accent, thickness: 3, flow: 3, flowColor: accent }
+  - { id: jA2, arrow: sh2.top -> rtr.right, color: accent, thickness: 3, flow: 3, flowColor: accent }
+  - { id: jSlow, text: "3 shards · 3 trips · merge", fontSize: 36, fontWeight: bold, font: mono, color: "#fde68a", pill: "#1f1708", at: [540, 1320], in: pop 0.4s back, sound: thud 20% }
+  - { id: rTag, text: RESHARDING, fontSize: 48, fontWeight: extrabold, color: text, pill: danger, at: [575, 190], in: pop 0.4s back, sound: glitch 30% }
+  - { id: rIcon, icon: shuffle, size: 60, color: danger, leftOf: rTag, gap: 14, in: pop 0.4s back }
+  - { id: rtr4, box: "hash(user_id) % 4", size: [560, 110], at: [540, 570], font: mono, fontSize: 38, fontWeight: bold, border: danger, borderWidth: 3, radius: 20, in: pop 0.4s back, sound: click 75% }
+  - { id: shI3, icon: database, size: 44, color: "#f472b6", at: [420, 1315], in: pop 0.4s back }
+  - { id: shL3, text: Shard 3, fontSize: 34, fontWeight: extrabold, rightOf: shI3, gap: 12 }
+  - { id: shNew, text: NEW, fontSize: 24, fontWeight: bold, color: background, pill: "#f472b6", pillPadding: 10, rightOf: shL3, gap: 14 }
+
+  # 7 · Recap (48.6 s): partitioning vs sharding
+  - { id: cTag, text: RECAP, fontSize: 40, fontWeight: bold, color: background, pill: text, at: [540, 330], in: pop 0.4s back }
+  - { id: cL, box: "", size: [450, 440], at: [285, 820], radius: 24, shadow: soft, in: slideRight 0.4s, sound: whoosh 8% }
+  - { id: cR, box: "", size: [450, 440], at: [795, 820], radius: 24, border: "#d8f35c", borderWidth: 3, shadow: soft, in: slideLeft 0.4s, sound: whoosh 8%, glow: c2, glowColor: "#d8f35c" }
+  - { id: cLIcon, icon: server, size: 110, color: muted, at: [285, 690] }
+  - { id: cLT, text: PARTITIONING, fontSize: 42, fontWeight: extrabold, at: [285, 805] }
+  - { id: cLS, text: 1 server, fontSize: 36, fontWeight: bold, at: [285, 880] }
+  - { id: cLD, text: smaller tables, fontSize: 30, color: muted, at: [285, 935] }
+  - { id: cRI0, icon: server, size: 68, color: info, at: [705, 690] }
+  - { id: cRI1, icon: server, size: 68, color: accent, at: [795, 690] }
+  - { id: cRI2, icon: server, size: 68, color: "#c084fc", at: [885, 690] }
+  - { id: cRT, text: SHARDING, fontSize: 42, fontWeight: extrabold, color: background, pill: "#d8f35c", at: [795, 805] }
+  - { id: cRS, text: many servers, fontSize: 36, fontWeight: bold, at: [795, 880] }
+  - { id: cRD, text: smaller databases, fontSize: 30, color: muted, at: [795, 935] }
+
+  # 8 · Part 3 teaser (54 s)
+  - { id: endTag, text: PART 3, fontSize: 60, fontWeight: bold, color: background, pill: text, pillPadding: 18, at: [540, 600], in: pop 0.4s back, sound: whoosh 8% }
+  - { id: ct1, text: CONSISTENT, fontSize: 110, fontWeight: extrabold, at: [540, 780], in: slideUp 0.4s }
+  - { id: ct2, text: HASHING, fontSize: 110, fontWeight: extrabold, color: background, pill: "#d8f35c", pillPadding: 14, at: [540, 945], in: pop 0.5s back, sound: punch 20% }
+  - { id: brand, text: ahabyte, fontSize: 56, fontWeight: extrabold, at: [575, 1150], in: slideUp 0.4s, sound: jingle-outro 10% }
+  - { id: brandIcon, icon: code-xml, size: 64, color: accent, leftOf: brand, gap: 14, in: pop 0.4s back }
+
+steps:
+  # 1 · Hook (0 s)
+  - { id: h1, say: 100 crore users… ek hi database?, hold: 2.3, add: [hNum, hUsers, hDb] }
+  - id: h2
+    say: Har request isi ek server pe…
+    hold: 2.2
+    transition: 0.6
+    add: [u1, u2, u3, u4, u5, hLoad]
+    move: { hNum: { to: [540, 230], scale: 0.7 }, hUsers: { to: [540, 360], scale: 0.8 } }
+  - id: h3
+    say: …aur database ne haath khade kar diye!
+    hold: 2.4
+    remove: [hDb]
+    add: [hCrash, hDown]
+    move: { u1: { color: muted }, u2: { color: muted }, u3: { color: muted }, u4: { color: muted }, u5: { color: muted } }
+
+  # 2 · Vertical scaling (6.9 s)
+  - id: v1
+    say: Bada server le lo?
+    hold: 1.9
+    remove: [hNum, hUsers, u1, u2, u3, u4, u5, hLoad, hCrash, hDown]
+    add: [vTag, vSrv, vRam]
+  - id: v2
+    say: RAM badhao, CPU badhao…
+    hold: 2.3
+    transition: 1.2
+    ease: spring
+    remove: [vRam]
+    add: [vRam2, vCost]
+    move: { vSrv: { to: [540, 960], scale: 2.1 } }
+  - id: v3
+    say: …par har machine ki ek limit hai!
+    hold: 2.5
+    transition: 0.5
+    add: [vCeil, vAlert]
+    move: { vSrv: { to: [540, 925], scale: 2.35, color: danger } }
+
+  # 3 · Sharding (13.6 s)
+  - id: s3a
+    say: Toh ek nahi, kai servers — Sharding!
+    hold: 2.4
+    remove: [vTag, vSrv, vRam2, vCost, vCeil, vAlert]
+    add: [shTag, shTitle]
+  - id: s3b
+    say: Ek bada users table…
+    hold: 2.1
+    transition: 0.7
+    add: [tCard, tIcon, tName, tCol, r1047, r1048, r1049, r2050, r2051, r2052]
+    move: { shTag: { to: [540, 200], scale: 0.8 }, shTitle: { to: [540, 320], scale: 0.65 } }
+  - id: s3c
+    say: …alag-alag servers mein baant do
+    hold: 2.7
+    transition: 1
+    ease: spring
+    remove: [tCard, tIcon, tName, tCol]
+    add: [sh0, sh1, sh2, shI0, shL0, shI1, shL1, shI2, shL2]
+    move:
+      r1047: { to: [200, 1035], color: info }
+      r2052: { to: [200, 1115], color: info }
+      r1048: { to: [540, 1035], color: accent }
+      r2050: { to: [540, 1115], color: accent }
+      r1049: { to: [880, 1035], color: "#c084fc" }
+      r2051: { to: [880, 1115], color: "#c084fc" }
+  - { id: s3d, say: Ise kehte hain horizontal scaling, hold: 2.4, add: [hzPill, srvA, srvB, srvC] }
+
+  # 4 · Shard key (23.2 s)
+  - id: k1
+    say: User 1048 login kare… data kahan?
+    hold: 2.8
+    remove: [shTag, shTitle, hzPill, srvA, srvB, srvC]
+    add: [qKey]
+  - { id: k2, say: Ye decide karti hai Shard Key, hold: 2.3, add: [kTag, kKey] }
+  - id: k3
+    say: Router key ka hash nikaalta hai…
+    hold: 2.6
+    transition: 0.9
+    add: [rtr, qArr, rA0, rA1, rA2, pkt]
+    move: { pkt: { along: qArr } }
+  - id: k4
+    say: "1048 % 3 = 1 → Shard 1!"
+    hold: 2.9
+    transition: 0.9
+    add: [kRes]
+    move: { pkt: { along: rA1 } }
+  - id: k5
+    say: Baaki shards ko chhua tak nahi
+    hold: 2.6
+    remove: [pkt]
+    add: [kHit, kOk]
+    move:
+      r1048: { fill: accent, color: background, scale: 1.08 }
+      sh0: { opacity: 0.3 }
+      shI0: { opacity: 0.3 }
+      shL0: { opacity: 0.3 }
+      r1047: { opacity: 0.3 }
+      r2052: { opacity: 0.3 }
+      sh2: { opacity: 0.3 }
+      shI2: { opacity: 0.3 }
+      shL2: { opacity: 0.3 }
+      r1049: { opacity: 0.3 }
+      r2051: { opacity: 0.3 }
+
+  # 5 · Load spread (36.4 s)
+  - id: b1
+    say: Load teeno servers mein bant gaya
+    hold: 2.8
+    remove: [qKey, kTag, kKey, qArr, rA0, rA1, rA2, kRes, kHit, kOk]
+    add: [bUsers, fU, fA0, fA1, fA2, m0, m1, m2]
+    move:
+      r1048: { fill: background, color: accent, scale: 1 }
+      sh0: { opacity: 1 }
+      shI0: { opacity: 1 }
+      shL0: { opacity: 1 }
+      r1047: { opacity: 1 }
+      r2052: { opacity: 1 }
+      sh2: { opacity: 1 }
+      shI2: { opacity: 1 }
+      shL2: { opacity: 1 }
+      r1049: { opacity: 1 }
+      r2051: { opacity: 1 }
+
+  # 6 · Gotchas (39.2 s)
+  - id: g1
+    say: Galat shard key? Ek shard pe saara load!
+    hold: 3
+    remove: [fA0, fA1, fA2, m0, m1, m2]
+    add: [gTag, gIcon, hA0, hA1, hA2, hm0, hm1, hm2, gWhy]
+    move: { sh1: { border: danger }, shI1: { color: danger } }
+  - id: g2
+    say: Cross-shard JOIN? Har shard se poochho
+    hold: 3
+    remove: [gTag, gIcon, gWhy, hA0, hA1, hA2, hm0, hm1, hm2, bUsers, fU]
+    add: [jTag, jIcon, jQ, jA0, jA1, jA2, jSlow]
+    move: { sh1: { border: accent }, shI1: { color: accent } }
+  - id: g3
+    say: "3 se 4 shards? ~75% data shift!"
+    hold: 3.4
+    transition: 1.1
+    ease: spring
+    remove: [jTag, jIcon, jQ, jA0, jA1, jA2, jSlow, rtr]
+    add: [rTag, rIcon, rtr4, sh3, shI3, shL3, shNew]
+    move:
+      r1047: { to: [400, 1405], color: "#f472b6" }
+      r2051: { to: [680, 1405], color: "#f472b6" }
+      r1048: { to: [200, 1035], color: info }
+      r1049: { to: [540, 1035], color: accent }
+      r2050: { to: [880, 1115], color: "#c084fc" }
+
+  # 7 · Recap (48.6 s)
+  - id: c1
+    say: "Partitioning: ek server ke andar"
+    hold: 2.8
+    remove: [rTag, rIcon, rtr4, sh0, sh1, sh2, sh3, shI0, shL0, shI1, shL1, shI2, shL2, shI3, shL3, shNew, r1047, r1048, r1049, r2050, r2051, r2052]
+    add: [cTag, cL, cLIcon, cLT, cLS, cLD]
+  - id: c2
+    say: "Sharding: kai servers mein"
+    hold: 2.6
+    add: [cR, cRI0, cRI1, cRI2, cRT, cRS, cRD]
+
+  # 8 · Part 3 teaser (54 s)
+  - id: c3
+    say: Resharding ka ilaaj? Consistent Hashing!
+    hold: 2.4
+    remove: [cTag, cL, cLIcon, cLT, cLS, cLD, cR, cRI0, cRI1, cRI2, cRT, cRS, cRD]
+    add: [endTag, ct1, ct2]
+  - { id: c4, say: Next reel mein! ahabyte follow karo, hold: 3.6, add: [brand, brandIcon] }
