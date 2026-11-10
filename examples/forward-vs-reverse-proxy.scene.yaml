@@ -1,0 +1,211 @@
+# Forward vs reverse proxy: a 9:16 Hinglish reel, each step timed to its line in the ElevenLabs voiceover.
+version: 1
+name: Forward vs Reverse Proxy (Hinglish)
+canvas:
+  size: 9:16
+  background: "#0b0b0c"
+  pattern:
+    type: grid
+    major: 4
+    fade: center
+    motion: drift
+    speed: 14
+  captions: { at: [540, 1520], fontSize: 44, pill: true }
+defaults:
+  in: fade 0.4s
+  out: fade 0.3s
+sounds:
+  - voice: elevenlabs_2026-10-29t03_48_27_gulshan_ivc_sp100_s50_sb75_v4.mp3   # the ElevenLabs file, uploaded to My sounds
+  - music: music-tech
+    volume: 12%
+  - sound: riser
+    at: 84.25
+    volume: 40%
+items:
+  # Hook (0 s)
+  - { id: hPill, text: SYSTEM DESIGN INTERVIEW, fontSize: 32, fontWeight: bold, color: "#a1a1aa", pill: "#1c1c20", at: [540, 520], in: pop 0.4s back }
+  - { id: hFav, text: Sabse favourite, fontSize: 80, fontWeight: bold, at: [540, 650], in: slideUp 0.4s }
+  - { id: hTrap, text: TRAP question, fontSize: 84, fontWeight: bold, color: "#0b0b0c", pill: "#ef4444", pillPadding: 22, at: [540, 790], in: pop 0.5s back, sound: punch 60% }
+  - { id: hAlert, icon: triangle-alert, size: 120, color: "#ef4444", at: [540, 980], in: pop 0.4s back, loop: shake, every: 1s }
+  - { id: vpnIcon, icon: shield, size: 130, color: "#e4e4e7", at: [290, 600], in: pop 0.4s back }
+  - { id: vpnBox, box: VPN, size: [380, 170], at: [290, 790], border: "#3f3f46", borderWidth: 3, fontSize: 64, fontWeight: bold, radius: 24, in: pop 0.5s back, sound: pop 60% }
+  - { id: nginxIcon, icon: server, size: 130, color: "#e4e4e7", at: [790, 600], in: pop 0.4s back }
+  - { id: nginxBox, box: Nginx, size: [380, 170], at: [790, 790], border: "#3f3f46", borderWidth: 3, fontSize: 64, fontWeight: bold, radius: 24, in: pop 0.5s back }
+  - { id: vpnTag, text: proxy, fontSize: 32, color: "#a1a1aa", pill: "#1c1c20", at: [290, 925] }
+  - { id: nginxTag, text: proxy, fontSize: 32, color: "#a1a1aa", pill: "#1c1c20", at: [790, 925] }
+  - { id: vpnKind, text: FORWARD, fontSize: 44, fontWeight: bold, color: "#0b0b0c", pill: "#38bdf8", at: [290, 1030], in: pop 0.4s back, sound: swoosh 35% }
+  - { id: nginxKind, text: REVERSE, fontSize: 44, fontWeight: bold, color: "#0b0b0c", pill: "#a78bfa", at: [790, 1030], in: pop 0.4s back, sound: swoosh 35% }
+  - { id: hQ, text: Asli farak kya hai?, fontSize: 76, fontWeight: bold, color: "#f5a524", at: [540, 1230], in: pop 0.5s back, sound: notify 60% }
+
+  # Proxy kya hai (9.9 s)
+  - { id: whatTitle, text: Proxy kya hai?, fontSize: 76, fontWeight: bold, at: [540, 330], in: slideUp 0.5s, sound: whoosh 35% }
+  - { id: you, icon: user, size: 150, color: "#7dd3fc", at: [150, 880], in: pop 0.4s back }
+  - { id: youLbl, text: Aap, fontSize: 36, color: "#a1a1aa", below: you, gap: 14 }
+  - { id: mid, box: Proxy, size: [280, 150], at: [540, 880], fill: "#1f1708", border: "#f5a524", borderWidth: 3, color: "#fde68a", fontSize: 46, radius: 20, in: pop 0.5s back, sound: pop 60%, glow: askSide, glowColor: "#f5a524", loop: shake, start: askSide, every: 1s, repeat: 2 }
+  - { id: site, icon: server, size: 150, color: "#c4b5fd", at: [930, 880], in: pop 0.4s back }
+  - { id: siteLbl, text: Website, fontSize: 36, color: "#a1a1aa", below: site, gap: 14 }
+  - { id: pa1, arrow: you -> mid, color: "#52525b", thickness: 3 }
+  - { id: pa2, arrow: mid -> site, color: "#52525b", thickness: 3 }
+  - { id: letter, icon: mail, size: 66, color: "#f5a524", at: [150, 880], loop: pulse, every: 1.45s, repeat: 4, start: hop1, loopSound: swoosh 25% }
+  - { id: qIcon, icon: circle-question-mark, size: 100, color: "#f5a524", at: [540, 700], in: pop 0.4s back, sound: notify 60%, loop: bounce }
+  - { id: clientSide, text: client ki side?, fontSize: 34, color: "#7dd3fc", pill: "#0c2333", at: [225, 1100], in: pop 0.4s back }
+  - { id: serverSide, text: server ki side?, fontSize: 34, color: "#c4b5fd", pill: "#1e1033", at: [855, 1100], in: pop 0.4s back }
+
+  # Forward proxy (22 s)
+  - { id: fTitle, text: Forward Proxy, fontSize: 80, fontWeight: bold, color: "#38bdf8", at: [540, 290], in: slideRight 0.5s, sound: whoosh 40% }
+  - { id: fSub, text: CLIENT ki side pe, fontSize: 34, color: "#7dd3fc", pill: "#0c2333", at: [540, 385] }
+  - { id: cIp1, text: "10.0.0.4", fontSize: 28, color: "#7dd3fc", pill: "#0c2333", at: [230, 470], in: pop 0.4s back }
+  - { id: cIp2, text: "10.0.0.5", fontSize: 28, color: "#7dd3fc", pill: "#0c2333", at: [540, 470], in: pop 0.4s back, sound: click 60%, glow: fwdYourIp, glowColor: "#38bdf8", focus: true }
+  - { id: cIp3, text: "10.0.0.6", fontSize: 28, color: "#7dd3fc", pill: "#0c2333", at: [850, 470], in: pop 0.4s back }
+  - { id: c1, icon: smartphone, size: 110, color: "#7dd3fc", at: [230, 580], in: pop 0.4s back }
+  - { id: c2, icon: laptop, size: 110, color: "#7dd3fc", at: [540, 580], in: pop 0.4s back, glow: fwdYourIp, glowColor: "#38bdf8", focus: true }
+  - { id: c3, icon: monitor, size: 110, color: "#7dd3fc", at: [850, 580], in: pop 0.4s back }
+  - { id: fProxy, box: Forward proxy, size: [420, 120], at: [540, 820], fill: "#0c2333", border: "#38bdf8", borderWidth: 3, color: "#e0f2fe", fontSize: 38, radius: 20, in: pop 0.5s back, sound: pop 60%, loop: shake, start: fwdBlock, every: 0.6s, repeat: 2 }
+  - { id: fin1, arrow: c1 -> fProxy.left, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fin2, arrow: c2 -> fProxy, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fin3, arrow: c3 -> fProxy.right, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fLine, line: [[60, 960], [1020, 960]], dash: true, color: "#3f3f46", thickness: 2 }
+  - { id: fMine, text: AAPKA NETWORK, fontSize: 26, fontWeight: bold, color: "#38bdf8", at: [180, 932] }
+  - { id: fNet, text: INTERNET, fontSize: 26, fontWeight: bold, color: "#71717a", at: [135, 992] }
+  - { id: s1, box: news.com, size: [250, 100], at: [230, 1150], fontSize: 32 }
+  - { id: s2, box: shop.com, size: [250, 100], at: [540, 1150], fontSize: 32, sound: pop 60% }
+  - { id: s3, box: games.com, size: [250, 100], at: [850, 1150], fontSize: 32 }
+  - { id: sIp1, text: "192.0.2.10", fontSize: 26, color: "#71717a", at: [230, 1222] }
+  - { id: sIp2, text: "192.0.2.20", fontSize: 26, color: "#71717a", at: [540, 1222] }
+  - { id: sIp3, text: "192.0.2.30", fontSize: 26, color: "#71717a", at: [850, 1222] }
+  - { id: fout1, arrow: fProxy.bottom -> s1.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fout2, arrow: fProxy.bottom -> s2.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fout3, arrow: fProxy.bottom -> s3.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: fIp, text: "203.0.113.7", fontSize: 32, fontWeight: bold, color: "#0b0b0c", pill: "#38bdf8", at: [540, 880], in: pop 0.5s back, sound: ding 60%, glow: fwdProxyIp, glowColor: "#38bdf8", glowStrength: 1.5, breathe: true, focus: true }
+  - { id: logCard, box: "", size: [900, 170], at: [540, 1335], fill: "#111114", radius: 18 }
+  - { id: logHead, text: "news.com · server log", fontSize: 26, color: "#71717a", at: [540, 1280] }
+  - { id: logIp, text: "request from: 203.0.113.7", fontSize: 34, fontWeight: bold, color: "#0b0b0c", pill: "#38bdf8", at: [540, 1332], in: pop 0.4s back, sound: typing 60%, glow: fwdLog, glowColor: "#38bdf8" }
+  - { id: logWho, text: "asli user kaun? pata nahi", fontSize: 30, color: "#f87171", at: [540, 1390], in: fade 0.3s, sound: error-2 35% }
+  - { id: gamepad, icon: gamepad-2, size: 64, color: "#f5a524", at: [850, 580], sound: swoosh 30%, out: pop 0.4s }
+  - { id: ban, icon: ban, size: 84, color: "#ef4444", thickness: 2.5, at: [850, 1035], in: pop 0.4s back, sound: error 60% }
+  - { id: fUse1i, icon: eye-off, size: 52, color: "#7dd3fc", at: [110, 1300] }
+  - { id: fUse1, text: IP chhupana, fontSize: 34, color: "#e0f2fe", pill: "#0c2333", rightOf: fUse1i, gap: 14, sound: pop-3 60% }
+  - { id: fUse2i, icon: ban, size: 52, color: "#7dd3fc", at: [570, 1300] }
+  - { id: fUse2, text: sites block, fontSize: 34, color: "#e0f2fe", pill: "#0c2333", rightOf: fUse2i, gap: 14 }
+  - { id: fUse3i, icon: database-zap, size: 52, color: "#7dd3fc", at: [110, 1385] }
+  - { id: fUse3, text: caching, fontSize: 34, color: "#e0f2fe", pill: "#0c2333", rightOf: fUse3i, gap: 14 }
+  - { id: fUse4i, icon: logs, size: 52, color: "#7dd3fc", at: [570, 1385] }
+  - { id: fUse4, text: logging, fontSize: 34, color: "#e0f2fe", pill: "#0c2333", rightOf: fUse4i, gap: 14 }
+
+  # Reverse proxy (51.9 s)
+  - { id: rTitle, text: Reverse Proxy, fontSize: 80, fontWeight: bold, color: "#a78bfa", at: [540, 290], in: slideLeft 0.5s, sound: whoosh 40% }
+  - { id: rSub, text: SERVER ki side pe, fontSize: 34, color: "#c4b5fd", pill: "#1e1033", at: [540, 385] }
+  - { id: u1, icon: smartphone, size: 110, color: "#d4d4d8", at: [230, 560], in: pop 0.4s back }
+  - { id: u2, icon: laptop, size: 110, color: "#d4d4d8", at: [540, 560], in: pop 0.4s back }
+  - { id: u3, icon: tablet, size: 110, color: "#d4d4d8", at: [850, 560], in: pop 0.4s back }
+  - { id: rLine, line: [[60, 680], [1020, 680]], dash: true, color: "#3f3f46", thickness: 2 }
+  - { id: rNet, text: INTERNET, fontSize: 26, fontWeight: bold, color: "#71717a", at: [135, 652] }
+  - { id: rPriv, text: PRIVATE, fontSize: 26, fontWeight: bold, color: "#a78bfa", at: [130, 712] }
+  - { id: rProxy, box: Reverse proxy, size: [420, 120], at: [540, 860], fill: "#1e1033", border: "#a78bfa", borderWidth: 3, color: "#ede9fe", fontSize: 38, radius: 20, in: pop 0.5s back, sound: pop 60%, loop: shake, start: revBlock, every: 0.6s, repeat: 2 }
+  - { id: srv1, box: Server 1, size: [250, 100], at: [230, 1140], fill: "#140d22", border: "#6d5a9c", color: "#ede9fe", fontSize: 32, loop: pulse 0.35s, on: arrivals }
+  - { id: srv2, box: Server 2, size: [250, 100], at: [540, 1140], fill: "#140d22", border: "#6d5a9c", color: "#ede9fe", fontSize: 32, loop: pulse 0.35s, on: arrivals, loopSound: tick 20% }
+  - { id: srv3, box: Server 3, size: [250, 100], at: [850, 1140], fill: "#140d22", border: "#6d5a9c", color: "#ede9fe", fontSize: 32, loop: pulse 0.35s, on: arrivals }
+  - { id: srvIp1, text: "10.0.1.11", fontSize: 28, color: "#c4b5fd", at: [230, 1222], glow: revHidden, glowColor: "#a78bfa" }
+  - { id: srvIp2, text: "10.0.1.12", fontSize: 28, color: "#c4b5fd", at: [540, 1222], glow: revHidden, glowColor: "#a78bfa", sound: click 60% }
+  - { id: srvIp3, text: "10.0.1.13", fontSize: 28, color: "#c4b5fd", at: [850, 1222], glow: revHidden, glowColor: "#a78bfa" }
+  - { id: in1, arrow: u1 -> rProxy.left, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: in2, arrow: u2 -> rProxy, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: in3, arrow: u3 -> rProxy.right, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: out1, arrow: rProxy.bottom -> srv1.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: out2, arrow: rProxy.bottom -> srv2.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: out3, arrow: rProxy.bottom -> srv3.top, color: "#52525b", thickness: 3, flow: 2, flowColor: "#fbbf24" }
+  - { id: rIp, text: "198.51.100.10", fontSize: 32, fontWeight: bold, color: "#0b0b0c", pill: "#a78bfa", at: [540, 800], in: pop 0.5s back, sound: ding 60%, glow: revDns, glowColor: "#a78bfa", glowStrength: 1.5, breathe: true, focus: true }
+  - { id: viewCard, box: "", size: [900, 170], at: [540, 1335], fill: "#111114", radius: 18 }
+  - { id: viewHead, text: aapke browser ka view, fontSize: 26, color: "#71717a", at: [540, 1280] }
+  - { id: viewIp, text: "example.com → 198.51.100.10", fontSize: 34, fontWeight: bold, color: "#0b0b0c", pill: "#a78bfa", at: [540, 1332], in: pop 0.4s back, sound: typing 60%, glow: revView, glowColor: "#a78bfa" }
+  - { id: viewWho, text: "servers ka IP? dikhta hi nahi", fontSize: 30, color: "#f87171", at: [540, 1390], in: fade 0.3s }
+  - { id: bug, icon: bug, size: 64, color: "#ef4444", at: [850, 560], sound: glitch 60%, out: pop 0.4s, soundOut: error 50% }
+  - { id: rUse1i, icon: split, size: 52, color: "#c4b5fd", at: [110, 1300] }
+  - { id: rUse1, text: load balancing, fontSize: 34, color: "#ede9fe", pill: "#1e1033", rightOf: rUse1i, gap: 14, sound: pop-3 60% }
+  - { id: rUse2i, icon: lock, size: 52, color: "#4ade80", at: [570, 1300] }
+  - { id: rUse2, text: HTTPS / SSL, fontSize: 34, color: "#ede9fe", pill: "#1e1033", rightOf: rUse2i, gap: 14, sound: click 60% }
+  - { id: rUse3i, icon: shield-check, size: 52, color: "#4ade80", at: [110, 1385] }
+  - { id: rUse3, text: attack block, fontSize: 34, color: "#ede9fe", pill: "#1e1033", rightOf: rUse3i, gap: 14 }
+  - { id: rUse4i, icon: database-zap, size: 52, color: "#c4b5fd", at: [570, 1385] }
+  - { id: rUse4, text: caching, fontSize: 34, color: "#ede9fe", pill: "#1e1033", rightOf: rUse4i, gap: 14, sound: pop-3 60% }
+
+  # 1-line trick and follow (82.7 s)
+  - { id: tTitle, text: Ek nazar mein, fontSize: 64, fontWeight: bold, at: [540, 330], in: slideUp 0.5s }
+  - { id: fCard, box: "", size: [450, 500], at: [-300, 730], fill: "#0a1620", border: "#38bdf8", borderWidth: 2, radius: 24, in: none, sound: whoosh 40% }
+  - { id: fcHead, text: FORWARD, fontSize: 46, fontWeight: bold, color: "#38bdf8", at: [-300, 540], in: none }
+  - { id: fcIcon, icon: user-shield, size: 120, color: "#38bdf8", at: [-300, 670], in: none }
+  - { id: fcBody, text: "client ki side pe\nclient ko chhupata hai\nVPN · office proxy", fontSize: 31, fontWeight: medium, color: "#e0f2fe", at: [-300, 850], in: none }
+  - { id: rCard, box: "", size: [450, 500], at: [1380, 730], fill: "#120d1c", border: "#a78bfa", borderWidth: 2, radius: 24, in: none }
+  - { id: rcHead, text: REVERSE, fontSize: 46, fontWeight: bold, color: "#a78bfa", at: [1380, 540], in: none }
+  - { id: rcIcon, icon: server, size: 120, color: "#a78bfa", at: [1380, 670], in: none }
+  - { id: rcBody, text: "server ki side pe\nserver ko chhupata hai\nNginx · Cloudflare", fontSize: 31, fontWeight: medium, color: "#ede9fe", at: [1380, 850], in: none }
+  - { id: trickLbl, text: 1-line trick, fontSize: 32, fontWeight: bold, color: "#0b0b0c", pill: "#f5a524", at: [540, 1055], in: pop 0.4s back }
+  - { id: k1, text: Forward → aap chhupe, fontSize: 60, fontWeight: bold, color: "#38bdf8", at: [540, 1150], in: slideUp 0.4s, sound: impact 60% }
+  - { id: k2, text: Reverse → server chhupe, fontSize: 60, fontWeight: bold, color: "#a78bfa", at: [540, 1240], in: slideUp 0.4s, sound: impact 35% }
+  - { id: follow, text: System Design ke liye Follow karo, fontSize: 38, fontWeight: bold, color: "#0b0b0c", pill: "#f5a524", pillPadding: 20, at: [540, 1370], in: pop 0.5s back, sound: jingle-outro 40%, loop: pulse, every: 1.4s }
+
+steps:
+  # Hook (0 s)
+  - { id: hook1, hold: 3.65, add: [hPill, hFav, hTrap, hAlert] }
+  - { id: hook2, say: "VPN aur Nginx…", hold: 1.65, remove: [hPill, hFav, hTrap, hAlert], add: [vpnIcon, vpnBox, nginxIcon, nginxBox] }
+  - { id: hookProxy, say: "…dono proxy hain…", hold: 1.3, add: [vpnTag, nginxTag] }
+  - { id: hookFwd, say: "…par ek Forward hai…", hold: 1.3, add: [vpnKind], move: { vpnBox: { border: "#38bdf8", color: "#38bdf8" }, vpnIcon: { color: "#38bdf8" } } }
+  - { id: hookRev, say: "…aur doosra Reverse", hold: 1.5, add: [nginxKind], move: { nginxBox: { border: "#a78bfa", color: "#a78bfa" }, nginxIcon: { color: "#a78bfa" } } }
+  - { id: hook4, hold: 1.45, add: [hQ] }
+
+  # Proxy kya hai (10.85 s)
+  - { id: proxy1, say: "Proxy matlab ek middleman", hold: 3.25, remove: [vpnIcon, vpnBox, nginxIcon, nginxBox, vpnTag, nginxTag, vpnKind, nginxKind, hQ], add: [whatTitle, you, youLbl, mid, site, siteLbl] }
+  - { id: hop1, say: "Aap request bhejte ho…", hold: 1.35, transition: 0.9, add: [letter], move: { letter: { along: pa1 } } }
+  - { id: hop2, say: "…proxy use aage bhejta hai…", hold: 1.7, transition: 0.9, move: { letter: { along: pa2 } } }
+  - { id: hop3, say: "…website reply deti hai…", hold: 1.35, transition: 0.9, move: { letter: { along: pa2 back } } }
+  - { id: hop4, say: "…aur proxy wapas laata hai", hold: 1.8, transition: 0.9, move: { letter: { along: pa1 back } } }
+  - { id: askSide, say: "Toh proxy kiski side pe hai?", hold: 3.15, remove: [letter], add: [qIcon, clientSide, serverSide] }
+
+  # Forward proxy (23.45 s)
+  - { id: fwd1, say: "Forward proxy = client ka bodyguard", hold: 4.1, remove: [whatTitle, you, youLbl, mid, site, siteLbl, qIcon, clientSide, serverSide], add: [fTitle, fSub, c1, c2, c3, fProxy] }
+  - { id: fwd2, say: "Har request proxy se hokar jaati hai", hold: 3.05, add: [fLine, fMine, fNet, s1, s2, s3, sIp1, sIp2, sIp3, fout3] }
+  - { id: fwdYourIp, say: "Laptop ka private IP: 10.0.0.5", hold: 2.55, add: [cIp1, cIp2, cIp3] }
+  - { id: fwdProxyIp, say: "Bahar jaate hi proxy ka IP lagta hai", hold: 3.6, add: [fIp] }
+  - { id: fwdLog, say: "Server log mein sirf proxy ka IP", hold: 3.45, add: [logCard, logHead, logIp] }
+  - { id: fwdWho, say: "Asli user kaun? Server ko pata hi nahi", hold: 3.2, add: [logWho] }
+  - { id: fwdAsk, say: "Office mein games.com kholo…", hold: 1.6, transition: 0.9, remove: [logCard, logHead, logIp, logWho], add: [gamepad], move: { gamepad: { along: fin3 } } }
+  - { id: fwdBlock, say: "Blocked! Proxy ne mana kar diya", hold: 2.5, remove: [gamepad, fout3], add: [ban], move: { s3: { fill: "#2a0f14", border: "#ef4444", color: "#fca5a5" } } }
+  - { id: fwdUses, say: "VPN, office/school proxy: sab Forward", hold: 4.25, add: [fUse1i, fUse1, fUse2i, fUse2, fUse3i, fUse3, fUse4i, fUse4] }
+
+  # Reverse proxy (51.75 s)
+  - id: rev1
+    say: "Reverse proxy = server ka bodyguard"
+    hold: 4.85
+    remove: [fTitle, fSub, cIp1, cIp2, cIp3, c1, c2, c3, fProxy, fIp, fLine, fMine, fNet, s1, s2, s3, sIp1, sIp2, sIp3, ban, fUse1i, fUse1, fUse2i, fUse2, fUse3i, fUse3, fUse4i, fUse4]
+    add: [rTitle, rSub, rProxy, srv1, srv2, srv3, rLine, rNet, rPriv]
+  - { id: revDns, say: "example.com ka IP = proxy ka IP", hold: 3.5, add: [u1, u2, u3, rIp] }
+  - { id: revView, say: "Browser ko sirf proxy dikhta hai", hold: 2.45, add: [viewCard, viewHead, viewIp] }
+  - { id: revNoSrv, say: "Servers? Dikhte hi nahi", hold: 1.7, add: [viewWho] }
+  - { id: revHidden, say: "Asli servers private IPs ke peeche", hold: 3.35, add: [srvIp1, srvIp2, srvIp3] }
+  - { id: revLb, say: "Traffic servers mein baant deta hai", hold: 2.55, remove: [viewCard, viewHead, viewIp, viewWho], add: [out1, out2, out3] }
+  - { id: revLbName, say: "Yahi hai load balancing", hold: 1.7, add: [rUse1i, rUse1] }
+  - { id: revHttps, say: "HTTPS bhi yahi sambhalta hai", hold: 2.1, add: [rUse2i, rUse2] }
+  - { id: revAttack, say: "Koi hacker attack bheje toh?", hold: 1.75, transition: 0.9, add: [bug], move: { bug: { along: in3 } } }
+  - { id: revBlock, say: "Proxy pe hi block. Server safe.", hold: 2.85, remove: [bug], add: [rUse3i, rUse3] }
+  - { id: revUses, say: "Nginx, Cloudflare, AWS ALB: sab Reverse", hold: 4.75, add: [rUse4i, rUse4] }
+
+  # 1-line trick (83.3 s)
+  - id: trick1
+    say: "Dono middleman, bas side alag hai"
+    hold: 2.95
+    transition: 1
+    ease: spring
+    remove: [rTitle, rSub, u1, u2, u3, rIp, rLine, rNet, rPriv, rProxy, srv1, srv2, srv3, srvIp1, srvIp2, srvIp3, out1, out2, out3, rUse1i, rUse1, rUse2i, rUse2, rUse3i, rUse3, rUse4i, rUse4]
+    add: [tTitle, fCard, fcHead, fcIcon, fcBody, rCard, rcHead, rcIcon, rcBody]
+    move:
+      fCard: [285, 730]
+      fcHead: [285, 540]
+      fcIcon: [285, 670]
+      fcBody: [285, 850]
+      rCard: [795, 730]
+      rcHead: [795, 540]
+      rcIcon: [795, 670]
+      rcBody: [795, 850]
+  - { id: trickFwd, hold: 2.1, add: [trickLbl, k1] }
+  - { id: trickRev, hold: 2.15, add: [k2] }
+  - { id: cta, say: "Us dost ko bhejo jiska interview hai", hold: 5.5, add: [follow] }
