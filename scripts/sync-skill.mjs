@@ -1,5 +1,7 @@
 // Regenerates the Flowreel skill (for Claude and any other AI) from the scene code guide, so both stay identical, and
-// appends every built-in sound and icon name the editor has. It also writes the table of older Lucide names the editor
+// appends every built-in sound and icon name the editor has. The skill is written where agents look for project skills:
+// skills/flowreel (the app bundles this one), .agents/skills/flowreel (Codex, Cursor, Gemini CLI, GitHub Copilot, VS Code)
+// and .claude/skills/flowreel (Claude Code). They are copies, not symlinks, so they work on every OS. It also writes the table of older Lucide names the editor
 // accepts, and the built-in sound table in docs/sound.md.
 // Run after editing the guide, public/sounds/manifest.json or lucide-static: npm run sync:skill
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -77,8 +79,11 @@ ${Object.entries(CATEGORY_LABELS)
 `;
 
 const guide = readFileSync(new URL('../docs/scene-format.md', import.meta.url), 'utf8');
-mkdirSync(new URL('../skills/flowreel/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../skills/flowreel/SKILL.md', import.meta.url), HEADER + guide + soundSection + iconSection);
+const SKILL_DIRS = ['skills/flowreel', '.agents/skills/flowreel', '.claude/skills/flowreel'];
+for (const dir of SKILL_DIRS) {
+  mkdirSync(new URL(`../${dir}/`, import.meta.url), { recursive: true });
+  writeFileSync(new URL(`../${dir}/SKILL.md`, import.meta.url), HEADER + guide + soundSection + iconSection);
+}
 
 // The built-in sound table in docs/sound.md, between its markers.
 const soundDocUrl = new URL('../docs/sound.md', import.meta.url);
@@ -97,4 +102,4 @@ const soundTable = [
 const before = soundDoc.slice(0, soundDoc.indexOf(START) + START.length);
 const after = soundDoc.slice(soundDoc.indexOf(END));
 writeFileSync(soundDocUrl, `${before}\n${soundTable}\n${after}`);
-console.log(`skills/flowreel/SKILL.md updated (${names.length} icons, ${sounds.length} sounds), docs/sound.md sound table, src/icons/aliases.json (${Object.keys(aliases).length} older names)`);
+console.log(`${SKILL_DIRS.map((dir) => `${dir}/SKILL.md`).join(', ')} updated (${names.length} icons, ${sounds.length} sounds), docs/sound.md sound table, src/icons/aliases.json (${Object.keys(aliases).length} older names)`);

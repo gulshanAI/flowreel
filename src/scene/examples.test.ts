@@ -4,6 +4,8 @@ import { parse, stringify } from 'yaml';
 import schema from '../../public/scene.schema.json';
 import guide from '../../docs/scene-format.md?raw';
 import skill from '../../skills/flowreel/SKILL.md?raw';
+import agentsSkill from '../../.agents/skills/flowreel/SKILL.md?raw';
+import claudeSkill from '../../.claude/skills/flowreel/SKILL.md?raw';
 import soundGuide from '../../docs/sound.md?raw';
 import { sceneToProject } from './index';
 import { effectiveProject } from '../engine/steps';
@@ -241,6 +243,12 @@ describe('examples, guide and schema agree', () => {
     expect(body.startsWith(guide)).toBe(true);
     expect(body.slice(guide.length).startsWith('\n## Sound names\n')).toBe(true);
     expect(body).toContain('\n## Icon names\n');
+  });
+
+  it('ships the same skill where every agent looks for it (run npm run sync:skill)', () => {
+    // .agents/skills: Codex, Cursor, Gemini CLI, GitHub Copilot and VS Code. .claude/skills: Claude Code.
+    expect(agentsSkill).toBe(skill);
+    expect(claudeSkill).toBe(skill);
   });
 
   it('lists exactly the icons Flowreel has in the skill, no more and no less', () => {

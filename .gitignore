@@ -3,3 +3,8 @@ dist
 e2e/output
 .vitest
 .superpowers
+.DS_Store
+# Agent tools: share project skills, keep local settings and worktrees out
+.claude/*
+!.claude/skills/
+CLAUDE.local.md
