@@ -2,10 +2,37 @@
   "name": "flowreel",
   "private": true,
   "version": "0.1.0",
+  "description": "Open-source AI motion graphics editor in the browser: an AI agent writes the scene, you refine it on a timeline, and export an MP4 explainer video.",
+  "license": "MIT",
+  "author": "Gulshan Prajapati",
+  "homepage": "https://flowreel.ahabyte.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gulshanAI/flowreel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gulshanAI/flowreel/issues"
+  },
+  "keywords": [
+    "motion-graphics",
+    "video-editor",
+    "ai-video",
+    "explainer-video",
+    "animation",
+    "open-source",
+    "ai-agents",
+    "agent-skills",
+    "claude-code",
+    "mp4",
+    "reels",
+    "yaml",
+    "konva",
+    "react"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node -e \"require('node:fs').copyFileSync('skills/flowreel/SKILL.md', 'dist/SKILL.md')\"",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node e2e/export.e2e.mjs && node e2e/scene.e2e.mjs && node e2e/arrows.e2e.mjs && node e2e/flow.e2e.mjs && node e2e/loops.e2e.mjs && node e2e/glow.e2e.mjs && node e2e/ai.e2e.mjs && node e2e/pattern.e2e.mjs && node e2e/mobile.e2e.mjs && node e2e/sound.e2e.mjs && node e2e/moves.e2e.mjs && node e2e/steps.e2e.mjs && node e2e/images.e2e.mjs",

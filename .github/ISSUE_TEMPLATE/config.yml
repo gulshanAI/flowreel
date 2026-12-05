@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Scene code reference
+    url: https://github.com/gulshanAI/flowreel/blob/main/docs/scene-format.md
+    about: Every item, key, animation, theme and sound, with examples.

@@ -3,20 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
-    <title>Flowreel: free motion graphics editor for tech explainer videos</title>
-    <meta name="description" content="Make short animated videos that explain technical ideas. Place shapes, icons and arrows, animate them, add your voice and export an MP4, all in your browser." />
+    <title>Flowreel: open-source AI video maker for tech explainers</title>
+    <meta name="description" content="Free, open-source motion graphics editor. Let Claude, ChatGPT, Codex or Gemini write the scene, tweak it on a timeline, add your voice and export an MP4." />
     <link rel="canonical" href="https://flowreel.ahabyte.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Flowreel" />
-    <meta property="og:title" content="Flowreel: animated videos that explain tech" />
-    <meta property="og:description" content="A free motion graphics editor in your browser. Place shapes, icons and arrows, animate them on a timeline, add your voice and export an MP4." />
+    <meta property="og:title" content="Flowreel: open-source AI video maker for tech explainers" />
+    <meta property="og:description" content="An open-source motion graphics editor in your browser. Any AI writes the scene, you fine-tune it on a timeline, and export an MP4." />
     <meta property="og:url" content="https://flowreel.ahabyte.com/" />
     <meta property="og:image" content="https://flowreel.ahabyte.com/og-image.png" />
+    <meta property="og:image:alt" content="Flowreel: animated videos that explain tech, beside a video frame showing a browser, an API server, a database and a cache" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flowreel: open-source AI video maker for tech explainers" />
+    <meta name="twitter:description" content="An open-source motion graphics editor in your browser. Any AI writes the scene, you fine-tune it on a timeline, and export an MP4." />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Flowreel for AI agents" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": "https://flowreel.ahabyte.com/#app",
+        "name": "Flowreel",
+        "url": "https://flowreel.ahabyte.com/",
+        "description": "An open-source motion graphics editor in the browser for short videos that explain technical ideas. Any AI writes the scene code, you fine-tune it on a timeline, and export an MP4.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (runs in a web browser)",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://opensource.org/licenses/MIT",
+        "sameAs": ["https://github.com/gulshanAI/flowreel"],
+        "author": { "@type": "Person", "name": "Gulshan Prajapati" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Flowreel: open-source AI video maker for tech explainers</h1>
+      <p>
+        Flowreel is a free, open-source motion graphics editor that runs in your browser. Let any AI write the scene, fine-tune
+        it on a timeline, add your voice and export an MP4. The editor needs JavaScript.
+      </p>
+      <p><a href="/about/">About Flowreel</a> · <a href="https://github.com/gulshanAI/flowreel">Source code on GitHub</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

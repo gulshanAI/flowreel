@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>About Flowreel: free motion graphics editor for tech explainers</title>
-    <meta name="description" content="Flowreel is a free motion graphics editor in your browser for short videos that explain technical ideas. Animate shapes, icons and arrows, then export an MP4." />
+    <title>About Flowreel: open-source AI motion graphics video editor</title>
+    <meta name="description" content="Flowreel is a free, open-source motion graphics editor in your browser. Any AI agent writes the scene, you refine it on a timeline and export an MP4." />
     <link rel="canonical" href="https://flowreel.ahabyte.com/about/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#09090b" />
@@ -12,16 +12,16 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Flowreel" />
-    <meta property="og:title" content="About Flowreel: animated videos that explain tech" />
-    <meta property="og:description" content="A free motion graphics editor in your browser. Place shapes, icons and arrows, animate them on a timeline, add your voice and export an MP4." />
+    <meta property="og:title" content="About Flowreel: the open-source AI motion graphics editor" />
+    <meta property="og:description" content="A free, open-source motion graphics editor in your browser. Any AI writes the scene, you fine-tune it on a timeline, add your voice and export an MP4." />
     <meta property="og:url" content="https://flowreel.ahabyte.com/about/" />
     <meta property="og:image" content="https://flowreel.ahabyte.com/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Flowreel: animated videos that explain tech, beside a video frame showing a browser, an API server, a database and a cache" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="About Flowreel: animated videos that explain tech" />
-    <meta name="twitter:description" content="A free motion graphics editor in your browser. Place shapes, icons and arrows, animate them on a timeline, add your voice and export an MP4." />
+    <meta name="twitter:title" content="About Flowreel: the open-source AI motion graphics editor" />
+    <meta name="twitter:description" content="A free, open-source motion graphics editor in your browser. Any AI writes the scene, you fine-tune it on a timeline, add your voice and export an MP4." />
     <meta name="twitter:image" content="https://flowreel.ahabyte.com/og-image.png" />
 
     <link rel="stylesheet" href="/src/about/about.css" />
@@ -41,12 +41,15 @@
             "@id": "https://flowreel.ahabyte.com/#app",
             "name": "Flowreel",
             "url": "https://flowreel.ahabyte.com/",
-            "description": "A free motion graphics editor that runs in the browser, for short videos that explain technical ideas. Place shapes, icons and arrows on a canvas, animate them on a timeline, add voice, music and sound effects, and export an MP4.",
+            "description": "A free, open-source motion graphics editor that runs in the browser, for short videos that explain technical ideas. Any AI writes the scene code, or you place shapes, icons and arrows on a canvas yourself; animate them on a timeline, add voice, music and sound effects, and export an MP4.",
             "applicationCategory": "MultimediaApplication",
             "operatingSystem": "Any (runs in a web browser)",
             "browserRequirements": "MP4 export needs a browser that can encode H.264 video, such as Chrome, Edge or Safari.",
             "isAccessibleForFree": true,
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "license": "https://opensource.org/licenses/MIT",
+            "sameAs": ["https://github.com/gulshanAI/flowreel"],
+            "author": { "@id": "https://flowreel.ahabyte.com/#author" },
             "image": "https://flowreel.ahabyte.com/og-image.png",
             "featureList": [
               "Shapes, text, meters and over 2,000 icons",
@@ -57,10 +60,28 @@
               "Glow and spotlight",
               "Voiceover recording, music and sound effects",
               "Images, GIFs and animated background patterns",
+              "Open source under the MIT license",
               "Scene code in YAML, written by hand or by any AI",
+              "A skill for Claude, ChatGPT, Gemini, Codex, Cursor and other AI agents",
+              "Dark and paper themes with colour names and fonts",
               "Works on phones and tablets",
               "MP4 export at 30 or 60 frames per second"
             ]
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://flowreel.ahabyte.com/#source",
+            "name": "Flowreel",
+            "codeRepository": "https://github.com/gulshanAI/flowreel",
+            "programmingLanguage": "TypeScript",
+            "license": "https://opensource.org/licenses/MIT",
+            "author": { "@id": "https://flowreel.ahabyte.com/#author" },
+            "targetProduct": { "@id": "https://flowreel.ahabyte.com/#app" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://flowreel.ahabyte.com/#author",
+            "name": "Gulshan Prajapati"
           },
           {
             "@type": "AboutPage",
@@ -106,6 +127,21 @@
               },
               {
                 "@type": "Question",
+                "name": "Is Flowreel open source?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Yes. Flowreel is open source under the MIT license, and its code is on GitHub at github.com/gulshanAI/flowreel. Use it, change it, run your own copy or build on it, for free." }
+              },
+              {
+                "@type": "Question",
+                "name": "Which AI tools work with Flowreel?",
+                "acceptedAnswer": { "@type": "Answer", "text": "Claude, ChatGPT, Gemini and any other assistant work with the Flowreel skill you download from the editor. Coding agents such as Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot find the skill in the repository by themselves." }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Flowreel generate the video with an AI model?",
+                "acceptedAnswer": { "@type": "Answer", "text": "No. The AI writes a short scene file, and Flowreel draws it as motion graphics: sharp text, exact diagrams and smooth moves, with no GPU, no waiting in a queue and no cost per video." }
+              },
+              {
+                "@type": "Question",
                 "name": "Where are my projects saved?",
                 "acceptedAnswer": { "@type": "Answer", "text": "In your browser, automatically, as you work. Your recordings and images stay on your device too. To move a project to another computer, save it as a .flowreel file and open it there." }
               }
@@ -127,6 +163,8 @@
       <symbol id="i-audio" viewBox="0 0 24 24"><path d="M2 10v3" /><path d="M6 6v11" /><path d="M10 3v18" /><path d="M14 8v7" /><path d="M18 5v13" /><path d="M22 10v3" /></symbol>
       <symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /><circle cx="13" cy="7" r="1" fill="currentColor" /><rect x="8" y="2" width="14" height="14" rx="2" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" /></symbol>
+      <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></symbol>
       <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></symbol>
     </svg>
 
@@ -139,6 +177,7 @@
         <a href="#features">What you can do</a>
         <a href="#how">How it works</a>
         <a href="#ai">With AI</a>
+        <a href="#open-source">Open source</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a class="button" href="/">Open the editor</a>
@@ -147,16 +186,17 @@
     <main>
       <section class="hero" aria-labelledby="title">
         <div class="hero-copy">
-          <h1 id="title">Make short videos that <mark>explain</mark> how tech works</h1>
+          <h1 id="title">The open-source way to make videos that <mark>explain</mark> tech</h1>
           <p class="lead">
-            Flowreel is a free motion graphics editor that runs in your browser. Place boxes, icons and arrows on a
-            canvas, animate them on a timeline, add your voice, and export an MP4 for Reels, Shorts, TikTok or YouTube.
+            Flowreel is a free, open-source motion graphics editor that runs in your browser. Describe the video to
+            Claude, ChatGPT, Codex or Gemini and it writes the scene, or build it yourself: boxes, icons and arrows,
+            animated on a timeline, with your voice, exported as an MP4 for Reels, Shorts, TikTok or YouTube.
           </p>
           <div class="actions">
             <a class="button large" href="/">Open the editor</a>
-            <a class="button quiet large" href="#how">See how it works</a>
+            <a class="button quiet large" href="https://github.com/gulshanAI/flowreel">Source on GitHub</a>
           </div>
-          <p class="fine">Free. No account. Nothing to install.</p>
+          <p class="fine">Free and open source (MIT). No account. Nothing to install.</p>
         </div>
         <figure class="phone">
           <video
@@ -291,7 +331,8 @@
           <p>
             That makes Flowreel easy to use with AI. Download the Flowreel skill from the editor, give it to Claude,
             ChatGPT, Gemini or any other assistant, and describe the video you want. Paste its answer into the editor
-            and the animation is there, ready to adjust.
+            and the animation is there, ready to adjust. Coding agents like Claude Code, Codex and Cursor can read the
+            skill straight from <a href="/SKILL.md">flowreel.ahabyte.com/SKILL.md</a> or from the repository.
           </p>
         </div>
         <pre class="code" aria-label="Part of a Flowreel scene file"><code><span class="c"># Why is the second request fast?</span>
@@ -329,6 +370,25 @@
         </div>
       </section>
 
+      <section id="open-source" class="private" aria-labelledby="open-source-title">
+        <div>
+          <svg class="icon" aria-hidden="true"><use href="#i-code" /></svg>
+          <h2 id="open-source-title">Free and open source</h2>
+          <p>
+            Flowreel's code is on <a href="https://github.com/gulshanAI/flowreel">GitHub</a> under the MIT license. Use it for anything, change
+            it, host your own copy or build it into your product. Issues, ideas and pull requests are welcome.
+          </p>
+        </div>
+        <div>
+          <svg class="icon" aria-hidden="true"><use href="#i-bot" /></svg>
+          <h2>Built for AI agents</h2>
+          <p>
+            The repository ships the Flowreel skill where agents look for it, and an AGENTS.md that explains the code.
+            Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot can write scenes, or work on Flowreel itself.
+          </p>
+        </div>
+      </section>
+
       <section id="faq" class="faq" aria-labelledby="faq-title">
         <h2 id="faq-title">Questions people ask</h2>
         <details>
@@ -356,6 +416,18 @@
           <p>Yes. Download the Flowreel skill from the editor, add it to Claude, ChatGPT, Gemini or any other AI, and describe your video. Paste the scene code it writes into the editor and the animation appears, ready to change by hand.</p>
         </details>
         <details>
+          <summary>Is Flowreel open source?</summary>
+          <p>Yes. Flowreel is open source under the MIT license, and its code is on GitHub at github.com/gulshanAI/flowreel. Use it, change it, run your own copy or build on it, for free.</p>
+        </details>
+        <details>
+          <summary>Which AI tools work with Flowreel?</summary>
+          <p>Claude, ChatGPT, Gemini and any other assistant work with the Flowreel skill you download from the editor. Coding agents such as Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot find the skill in the repository by themselves.</p>
+        </details>
+        <details>
+          <summary>Does Flowreel generate the video with an AI model?</summary>
+          <p>No. The AI writes a short scene file, and Flowreel draws it as motion graphics: sharp text, exact diagrams and smooth moves, with no GPU, no waiting in a queue and no cost per video.</p>
+        </details>
+        <details>
           <summary>Where are my projects saved?</summary>
           <p>In your browser, automatically, as you work. Your recordings and images stay on your device too. To move a project to another computer, save it as a .flowreel file and open it there.</p>
         </details>
@@ -368,10 +440,11 @@
     </main>
 
     <footer class="footer">
-      <span>Flowreel</span>
+      <span>Flowreel · open source, MIT</span>
       <nav aria-label="Site">
         <a href="/">Editor</a>
         <a href="/about/" aria-current="page">About</a>
+        <a href="https://github.com/gulshanAI/flowreel">GitHub</a>
         <a href="/THIRD_PARTY_NOTICES.md">Credits</a>
       </nav>
     </footer>

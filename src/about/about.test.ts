@@ -3,8 +3,12 @@ import page from '../../about/index.html?raw';
 import editorPage from '../../index.html?raw';
 import robots from '../../public/robots.txt?raw';
 import sitemap from '../../public/sitemap.xml?raw';
+import llms from '../../public/llms.txt?raw';
+import license from '../../LICENSE?raw';
+import pkg from '../../package.json';
 
 const SITE = 'https://flowreel.ahabyte.com';
+const REPO = 'https://github.com/gulshanAI/flowreel';
 const meta = (html: string, attr: string, key: string) =>
   html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`))?.[1];
 const title = (html: string) => html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
@@ -51,6 +55,25 @@ describe('About page', () => {
     const shown = [...page.matchAll(/<summary>([^<]*)<\/summary>\s*<p>([^<]*)<\/p>/g)].map(([, q, a]) => [decode(q), decode(a)]);
     expect(faq.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(shown);
     expect(shown.length).toBeGreaterThan(0);
+  });
+
+  it('says Flowreel is open source, with its repository and licence, on both pages', () => {
+    for (const html of [page, editorPage]) {
+      expect(title(html).toLowerCase()).toContain('open-source');
+      expect(html).toContain(REPO);
+      expect(html).toContain('https://opensource.org/licenses/MIT');
+    }
+    const source = graph().find((node) => node['@type'] === 'SoftwareSourceCode');
+    expect(source).toMatchObject({ codeRepository: REPO, license: 'https://opensource.org/licenses/MIT' });
+    expect(graph().find((node) => node['@type'] === 'WebApplication')).toMatchObject({ sameAs: [REPO] });
+    expect(pkg).toMatchObject({ license: 'MIT', homepage: SITE, repository: { url: `git+${REPO}.git` } });
+    expect(license).toContain('MIT License');
+  });
+
+  it('gives AI agents an llms.txt that points at the skill the build serves', () => {
+    expect(llms.startsWith('# Flowreel\n')).toBe(true);
+    for (const link of [`${SITE}/SKILL.md`, `${SITE}/scene.schema.json`, `${SITE}/about/`, REPO]) expect(llms).toContain(`(${link}`);
+    expect(pkg.scripts.build).toContain("'skills/flowreel/SKILL.md', 'dist/SKILL.md'");
   });
 
   it('is listed in the sitemap, which robots.txt points to', () => {

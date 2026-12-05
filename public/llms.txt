@@ -1,0 +1,21 @@
+# Flowreel
+
+> Flowreel is a free, open-source (MIT) motion graphics editor that runs in the browser, for short videos that explain technical ideas. An AI agent (Claude, ChatGPT, Gemini, Codex, Cursor and others) writes the scene as YAML scene code; Flowreel animates it with diagrams, icons, arrows with flowing dots, captions, glow, voiceover, music and sound effects, and exports an MP4. Nothing is uploaded: projects, recordings and images stay on the device.
+
+Flowreel does not generate pixels with a video model. The AI writes a short scene file and Flowreel draws it, so text stays sharp and diagrams exact, with no GPU and no cost per video. Sizes: 9:16 (Reels, Shorts, TikTok), 16:9 (YouTube), 1:1 and 4:5, up to 120 seconds.
+
+## For AI agents
+
+- [Flowreel skill (SKILL.md)](https://flowreel.ahabyte.com/SKILL.md): the complete scene-code reference, with every item, key, animation, theme, sound and icon name, writing rules, a checklist and full examples. Follow it to write a scene.
+- [Scene JSON Schema](https://flowreel.ahabyte.com/scene.schema.json): validates scene code.
+- [AGENTS.md](https://github.com/gulshanAI/flowreel/blob/main/AGENTS.md): how to work on the Flowreel code base.
+
+## Use it
+
+- [Editor](https://flowreel.ahabyte.com/): paste scene code into the Code tab, or build the video by hand; export an MP4.
+- [About Flowreel](https://flowreel.ahabyte.com/about/): what it does, how it works, and questions people ask.
+
+## Source
+
+- [GitHub repository](https://github.com/gulshanAI/flowreel): MIT licensed; issues and pull requests welcome.
+- [Scene format guide](https://github.com/gulshanAI/flowreel/blob/main/docs/scene-format.md)

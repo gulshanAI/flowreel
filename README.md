@@ -1,11 +1,44 @@
-# Flowreel
+# Flowreel: the open-source AI motion graphics editor
 
-Browser editor for short motion-graphic videos that explain technical concepts.
-Place shapes, text and icons on a canvas, give each an in/out animation and a time
-range on the timeline, move items along arrows or to new places, add voiceover, music and sound effects, preview, and export an MP4, all in the browser.
+**Make videos that explain how tech works, with any AI or by hand.** Flowreel is a free, open-source motion graphics
+editor that runs in your browser. Describe a video to Claude, ChatGPT, Gemini, Codex or Cursor and it writes the scene.
+Or place boxes, icons and arrows yourself. Animate them on a timeline, add your voice, music and sound effects, and
+export an MP4 for Reels, Shorts, TikTok or YouTube.
 
-## Run
+[![License: MIT](https://img.shields.io/badge/license-MIT-f5a524.svg)](LICENSE)
+[![Open the editor](https://img.shields.io/badge/open-flowreel.ahabyte.com-38bdf8.svg)](https://flowreel.ahabyte.com)
+[![Works with AI agents](https://img.shields.io/badge/AI%20agents-AGENTS.md%20%2B%20skill-4ade80.svg)](AGENTS.md)
 
+**[Open the editor](https://flowreel.ahabyte.com)** · [About](https://flowreel.ahabyte.com/about/) ·
+[Scene format](docs/scene-format.md) · [Skill for AI agents](skills/flowreel/SKILL.md) · [Contributing](CONTRIBUTING.md)
+
+## Why Flowreel
+
+- **AI writes the scene, you stay in control.** Every video is a short YAML scene file. An AI writes it in seconds.
+  Then you drag things on the canvas and only the matching lines of code change, comments included.
+- **Motion graphics, not generated pixels.** No video model, no GPU, no queue, no cost per video. Text stays sharp and
+  diagrams exact, because Flowreel draws them.
+- **Made for explaining.** Arrows that re-route when items move, dots flowing along them like live requests, meters,
+  steps with captions, glow and spotlight, dark and paper themes, voiceover, music and over 1,800 icons.
+- **Nothing leaves your device.** No account and no server. Projects, recordings and images stay in your browser, and
+  the MP4 is encoded there too.
+- **Open source (MIT).** Use it, change it, host your own copy, or build it into your product.
+
+## Make videos with AI
+
+| Where you work | How |
+|---|---|
+| Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, Windsurf, opencode | Open this repo and ask for a video. The **flowreel** skill is in `.agents/skills/` and `.claude/skills/`, and [`AGENTS.md`](AGENTS.md) explains the project. |
+| Claude, ChatGPT, Gemini (chat) | In the editor, click **AI**, download `SKILL.md`, add it to your assistant with the system prompt shown there, then paste its answer into the Code tab. |
+| Any other agent | Point it at [`flowreel.ahabyte.com/SKILL.md`](https://flowreel.ahabyte.com/SKILL.md), the complete scene-code reference (also listed in [`/llms.txt`](https://flowreel.ahabyte.com/llms.txt)). |
+
+A prompt that works: *"Make a 9:16 Flowreel scene, about 20 seconds, paper theme, that explains how a load balancer
+spreads 1,000 requests a second over four servers, with flowing dots and a CPU meter per server."*
+
+## Run it locally
+
+    git clone https://github.com/gulshanAI/flowreel.git
+    cd flowreel
     npm install
     npm run dev        # editor at http://localhost:5173
     npm test           # unit tests
@@ -16,6 +49,8 @@ The E2E check needs Google Chrome and ffmpeg/ffprobe installed.
 
 ## How it works
 
+- `src/scene/`: scene code. The reader checks the YAML and reports every problem with its path. The resolver builds the
+  project. The patcher writes canvas edits back into the code as small changes.
 - `src/engine/resolveItem.ts`: how an item looks at time t (pure).
 - `src/render/describe.ts`: turns that into Konva node descriptions (pure).
 - `src/canvas/`: the editor draws those descriptions with react-konva.
@@ -23,18 +58,20 @@ The E2E check needs Google Chrome and ffmpeg/ffprobe installed.
   and encodes them with Mediabunny.
 - `src/store/`: Zustand store with undo/redo (zundo); autosaved to localStorage.
 
-Design spec: `docs/superpowers/specs/2026-10-09-motion-graphic-editor-poc-design.md`.
+[`AGENTS.md`](AGENTS.md) has the full map and the rules that keep it working. Design specs of past features are in
+`docs/superpowers/specs/`.
 
 ## Scene code
 
 Every scene is also YAML "scene code" (the **Code** tab on the right). Edit the code and the canvas
 follows. Edit the canvas and only the matching values in the code change; comments are kept.
 
-- Format reference and AI guide: `docs/scene-format.md`. The **AI guide** button copies it, together
-  with the schema, ready to paste into any AI.
+- Format reference and AI guide: `docs/scene-format.md`, the single source of the skill.
 - JSON Schema: `public/scene.schema.json` (also served at `/scene.schema.json`).
-- Claude skill: `skills/flowreel/SKILL.md`. Copy the folder into `~/.claude/skills/`, and
-  regenerate it with `npm run sync:skill` after editing the guide or upgrading `lucide-static`. It ends with the
+- The flowreel skill: `skills/flowreel/SKILL.md`, with identical copies in `.agents/skills/flowreel/` and
+  `.claude/skills/flowreel/` where coding agents find it, and at `/SKILL.md` on the site. To use it everywhere in
+  Claude Code, copy the folder into `~/.claude/skills/`. Regenerate all copies with `npm run sync:skill` after editing
+  the guide or upgrading `lucide-static`. It ends with the
   complete list of icon names Flowreel has (no others work). Older Lucide names like `alert-triangle` are still
   accepted and read as their current names.
 - Examples: `examples/*.scene.yaml`.
@@ -52,7 +89,7 @@ follows. Edit the canvas and only the matching values in the code change; commen
 
 ## Moves
 
-Any box, circle, text, icon or meter can move: to a new place, or along a line or arrow (a request hopping from
+Any box, circle, text, icon, meter or image can move: to a new place, or along a line or arrow (a request hopping from
 service to service), growing, turning, fading or changing colour on the way. Arrows attached to a moving item
 follow it. Drag an item at the playhead to make a move, fine-tune it in Properties → Moves, or write
 `moves:` in scene code (see `docs/scene-format.md`). Moves show as blocks on the item's timeline bar.
@@ -120,17 +157,20 @@ Third-party software, including the LGPL-licensed FFmpeg AAC encoder that Mediab
 
 ## Deployment
 
-Every push or merge to `main` runs `.github/workflows/deploy.yml`:
-1. it installs dependencies, runs the unit tests, then type-checks and builds;
-2. it uploads `dist/` to the S3 website bucket `flowreel.ahabyte.com` (region `ap-south-1`) with `scripts/deploy.sh`.
+Flowreel builds to static files: `npm run build` writes `dist/`, which any static host can serve. Export (video
+encoding) only works on HTTPS pages.
 
-That is the **test** stage, served at http://flowreel.ahabyte.com once DNS has a CNAME to
-`flowreel.ahabyte.com.s3-website.ap-south-1.amazonaws.com`. The AWS keys live in the GitHub `test` environment as
-`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. They belong to the IAM user `s3_upload_host`, which has full S3 access
-(`AmazonS3FullAccess`).
+The official site deploys from `main` with `.github/workflows/deploy.yml`. It runs the tests, builds, and uploads
+`dist/` to an S3 website bucket with `scripts/deploy.sh`, with HTTPS from Cloudflare in front. To do the same by hand:
+`npm run build`, then `S3_BUCKET=<bucket> ./scripts/deploy.sh` with AWS credentials that can write to that bucket.
+Pull requests run the tests and the build in `.github/workflows/ci.yml`.
 
-To deploy by hand: run `npm run build`, then `S3_BUCKET=flowreel.ahabyte.com ./scripts/deploy.sh` with AWS credentials for that user.
+## Contributing
 
-S3 website endpoints are plain HTTP. Browsers only allow video encoding (MP4 export) on HTTPS pages, so export needs
-HTTPS in front of the bucket, for example a proxied DNS record at Cloudflare.
+Issues, example scenes, docs fixes and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
+## License
+
+[MIT](LICENSE) © 2026 Gulshan Prajapati. Bundled icons, fonts and sounds keep their own open licences: see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

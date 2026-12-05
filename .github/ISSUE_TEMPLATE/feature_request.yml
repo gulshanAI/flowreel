@@ -1,0 +1,16 @@
+name: Feature idea
+description: Something Flowreel should be able to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: video
+    attributes:
+      label: What video are you trying to make?
+      description: The idea you want to explain, and what's missing to show it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How it could look in the editor or in scene code.

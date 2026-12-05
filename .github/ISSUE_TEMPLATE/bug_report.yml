@@ -1,0 +1,26 @@
+name: Bug report
+description: Something in the editor, the export or scene code doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: Scene code
+      description: Paste the scene from the Code tab (or the smallest part that shows the problem).
+      render: yaml
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: "1. Open the editor\n2. Paste the scene\n3. Press play at 2 s"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 140 on macOS, Safari on iPhone…
