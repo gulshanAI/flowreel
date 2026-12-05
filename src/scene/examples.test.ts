@@ -10,6 +10,8 @@ import { effectiveProject } from '../engine/steps';
 import { drawContext, frameAt, linkPath } from '../render/describe';
 import { getIconNode, ICON_NAMES } from '../icons/lucide';
 import { BUILTIN_NAMES } from '../audio/builtins';
+import { COLOR_TOKENS, THEME_NAMES, buildTheme, type ColorToken } from '../model/theme';
+import { FONT_NAMES } from '../model/fonts';
 
 const examples = import.meta.glob('../../examples/*.scene.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
@@ -308,6 +310,42 @@ describe('examples, guide and schema agree', () => {
       expect(section).toContain(`\`${word}`);
     }
     expect(guide).toContain('| `image` |');
+  });
+
+  it('documents themes, colour names and fonts in the guide', () => {
+    const section = guide.split('## Themes, colours and fonts')[1]?.split('\n## ')[0] ?? '';
+    for (const word of [...THEME_NAMES, ...COLOR_TOKENS, ...FONT_NAMES, 'extrabold']) expect(section).toContain(`\`${word}\``);
+    for (const key of ['shadow', 'pillBorder', 'font']) expect(guide).toContain(`| \`${key}\` |`);
+    expect(guide).toContain('| `canvas.theme` |');
+    expect(guide).toContain('| `canvas.font` |');
+  });
+
+  it("gives each theme's colours in the guide exactly as the editor builds them", () => {
+    const rows = [...guide.matchAll(/^\| `([a-z]+)` \| `(#[0-9a-f]{6})`[^|]* \| `(#[0-9a-f]{6})`/gm)];
+    const dark = buildTheme({ base: 'dark' }).colors;
+    const paper = buildTheme({ base: 'paper' }).colors;
+    expect(rows.map((row) => row[1])).toEqual([...COLOR_TOKENS]);
+    for (const [, token, darkHex, paperHex] of rows) {
+      expect(darkHex, token).toBe(dark[token as ColorToken]);
+      expect(paperHex, token).toBe(paper[token as ColorToken]);
+    }
+  });
+
+  it('leaves the reply format and the look to the person, not the guide', () => {
+    // The skill also runs inside general assistants (Claude skills, Claude Code), where it must not take over every reply.
+    expect(guide).not.toMatch(/output only/i);
+    expect(guide).not.toContain('Use the dark palette');
+    expect(guide).toContain('do what they ask');
+    expect(guide).toContain('### Check before you hand over a scene');
+  });
+
+  it('shows the paper theme and a scene timed to a voiceover in a full example in the guide', () => {
+    const scene = guideScenes.find((text) => text.includes('theme: paper') && text.includes('voice:'));
+    expect(scene).toBeDefined();
+    const project = sceneToProject(scene!).project!;
+    expect(project.theme?.base).toBe('paper');
+    expect(project.steps ?? []).toHaveLength(0);
+    expect(project.items.filter((item) => item.text && item.start > 0).length).toBeGreaterThanOrEqual(4);
   });
 
   it('ships an example built around a picture', () => {

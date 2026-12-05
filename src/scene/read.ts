@@ -747,7 +747,7 @@ function readKindValue(r: Reader, value: unknown, path: Path, item: SceneItem): 
       else {
         const [best, ...others] = suggestIcons(name);
         const hint = best ? ` (did you mean "${best}"?${others.length ? ` or ${others.map((o) => `"${o}"`).join(', ')}` : ''})` : '';
-        r.fail(path, `unknown icon "${name}"${hint}; use a name from the Icon names list in the Flowreel guide`);
+        r.fail(path, `unknown icon "${name}"${hint}; use a name from the Icon names list in the Flowreel skill (SKILL.md)`);
       }
       break;
     }

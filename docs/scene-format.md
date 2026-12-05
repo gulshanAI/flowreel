@@ -13,7 +13,6 @@ version: 1
 name: Index lookup
 canvas:
   size: 9:16
-  background: "#0b0b0c"
   length: 8
 defaults:
   in: fade 0.5s
@@ -54,7 +53,9 @@ items:
 | Key | Value | Default |
 |---|---|---|
 | `canvas.size` | `9:16` (1080×1920), `16:9` (1920×1080), `1:1` (1080×1080), `4:5` (1080×1350), `WIDTHxHEIGHT`, or `[width, height]` | `9:16` |
-| `canvas.background` | color | `"#0b0b0c"` |
+| `canvas.theme` | the look: `dark`, `paper`, or a mapping (see [Themes, colours and fonts](#themes-colours-and-fonts)) | `dark` |
+| `canvas.font` | the scene's font: `inter`, `jakarta` or `mono` | the theme's font |
+| `canvas.background` | color | the theme's `background` |
 | `canvas.pattern` | a background pattern: a type name, `none`, or a mapping (see [Background patterns](#background-patterns)) | none |
 | `canvas.length` | video length in seconds, 1–120 | `10`; with `steps:`, the steps' total |
 | `canvas.captions` | how step captions look: `at`, `fontSize`, `color`, `pill` (see [Steps](#steps)) | 200 px above the bottom, centred |
@@ -65,6 +66,76 @@ items:
 
 Coordinates are canvas pixels. `[0, 0]` is the top-left corner, x grows to the right and y grows
 downwards. The centre of a 9:16 canvas is `[540, 960]`.
+
+## Themes, colours and fonts
+
+A theme sets every default colour of the scene: the background and its pattern, cards and their borders, text
+and labels, lines, arrows and icons, text pills, the accent (glows, loop rings, flow dots, meter bars), captions
+and shadows. One line switches the whole look:
+
+```yaml
+canvas:
+  size: 9:16
+  theme: paper     # dark (the default) or paper
+```
+
+| Colour name | `dark` | `paper` | Used for |
+|---|---|---|---|
+| `background` | `#0b0b0c` | `#f7f3ea` cream | the canvas |
+| `text` | `#f4f4f5` | `#1c2116` ink | text, labels, lines, arrows, icons |
+| `muted` | `#8a8a90` | `#6e6a5c` | secondary text |
+| `card` | `#161618` | `#ffffff` | box, circle and meter-track fill |
+| `border` | `#2c2c31` | `#1c2116` | box, circle and meter outlines |
+| `pill` | `#2e2e33` | `#d8f35c` lime | the highlight behind `pill: true` text |
+| `accent` | `#f5a524` amber | `#ff6b2c` orange | glows, loop rings, flow dots, meter bars |
+| `success` | `#4ade80` | `#2f9e44` | a hit, a pass, a fix |
+| `danger` | `#ef4444` | `#e03131` | an error, an overload, a miss |
+| `info` | `#38bdf8` | `#1c7ed6` | a second highlight |
+
+Each theme also sets:
+
+| | `dark` | `paper` |
+|---|---|---|
+| font | `inter` | `jakarta` |
+| pattern | white | the `text` colour |
+| pill outline | none | 3 px in the `border` colour |
+| captions | `text` colour, no pill | `background`-coloured text on a `text`-coloured pill |
+| `shadow: soft` | a blurred black shadow | a faint, blurred ink shadow |
+| `shadow: hard` | a solid shadow in the `border` colour, offset 8 px | a solid ink shadow, offset 8 px |
+
+**Colour names.** Every key that takes a colour also takes one of the names above: `fill: card`,
+`color: muted`, `pill: accent`, `glowColor: info`, `border: danger`, and also `canvas.background`, the
+pattern's `color`, captions, moves and steps. A name follows the theme, so the scene recolours when the theme
+changes. A hex colour stays exactly as written. Any other word, like `red`, is refused.
+
+**Your own colours.** Start from a preset and override some names, with hex colours only:
+
+```yaml
+canvas:
+  theme: { base: paper, accent: "#7c3aed", pill: "#fde047" }
+```
+
+**Fonts.** `canvas.font` sets the scene's font. `font` on a text, box or circle item overrides it for that item.
+Line labels, meter labels and captions use the scene's font.
+
+| Font | Family | Good for |
+|---|---|---|
+| `inter` | Inter | clean UI text, the dark look |
+| `jakarta` | Plus Jakarta Sans | heavy headlines, the paper look |
+| `mono` | JetBrains Mono | code, SQL, terminal commands, IDs |
+
+The `extrabold` weight (`fontWeight: extrabold`, or 800) works in every font, for a hook headline or a big number.
+
+```yaml
+canvas: { size: 9:16, theme: paper }
+items:
+  - { id: tag, text: Database Partitioning, fontSize: 34, color: background, pill: text, at: [540, 480] }   # a dark capsule tag
+  - { id: title, text: Why is it slow?, fontSize: 96, fontWeight: extrabold, below: tag, gap: 40 }
+  - { id: key, text: 10 crore rows, fontSize: 80, fontWeight: extrabold, pill: true, below: title }   # lime, ink outline
+  - { id: card, box: orders, fill: card, shadow: soft, below: key, gap: 80 }
+  - { id: sql, text: "SELECT * FROM orders;", font: mono, fontSize: 32, below: card }
+  - { id: ok, icon: check, color: success, rightOf: card }
+```
 
 ## Background patterns
 
@@ -102,7 +173,7 @@ canvas:
 | Key | Value | Default |
 |---|---|---|
 | `type` | one of the types above (required in a mapping) | |
-| `color` | color | `"#ffffff"` |
+| `color` | color | white on `dark`, the `text` colour on `paper` |
 | `opacity` | 0–1 | per type |
 | `spacing` | pixels between lines, dots or marks, 16–400 | per type |
 | `size` | line width (dot radius for `dots`), 0.5–20 | per type |
@@ -203,6 +274,7 @@ file name. The name is the one My images shows: lowercase letters, digits, `-` a
 | `radius` | rounded corners (default 0) |
 | `fill` | a colour behind the picture (shows around a `contain` picture and through transparent pixels; default none) |
 | `border`, `borderWidth` | an outline on top of the picture (default none) |
+| `shadow` | `soft`, `hard` or `none` (see [Style](#style)); it follows the picture's own shape unless the image has a `fill` |
 | `zoom` | `in` or `out`, with an optional amount from 1% to 100% (`in 30%`); default 15% |
 | `pan` | `left`, `right`, `up` or `down`: the view travels across the picture to that edge |
 
@@ -212,6 +284,9 @@ file name. The name is the one My images shows: lowercase letters, digits, `-` a
 - Moves can change an image's `fill` and `border` (and place, size, turn and fade it, like any item).
 - `zoom` and `pan` run over the whole time the image is on screen; a pan without a zoom looks through a window
   15% smaller than the picture.
+- A glow lights the image's rectangular frame. On a picture with transparent areas (a cut-out logo, an SVG
+  drawing) the glow colour shows through them as a solid block, so don't glow those: glow a circle or box placed
+  behind the picture instead.
 
 ## Placing items
 
@@ -229,20 +304,24 @@ file name. The name is the one My images shows: lowercase letters, digits, `-` a
 
 | Key | Applies to | Meaning |
 |---|---|---|
-| `color` | text, box and circle labels, icon, line, arrow, meter | text color, stroke color for icons and lines, or the bar color of a meter |
+| `color` | text, box and circle labels, icon, line, arrow, meter | text color, stroke color for icons and lines, or the bar color of a meter; default `text` (a meter's bar: `accent`) |
 | `fontSize` | text, labels | default 64 for text, 36 for labels, 28 for line and meter labels |
-| `fontWeight` | text, labels | `regular`, `medium`, `semibold`, `bold` (or 400–700); default semibold for text, medium for labels |
+| `fontWeight` | text, box and circle labels | `regular`, `medium`, `semibold`, `bold`, `extrabold` (or 400–800); default semibold for text, medium for labels |
+| `font` | text, box and circle labels | `inter`, `jakarta` or `mono`; default the scene's font |
 | `align` | text, labels | `left`, `center`, `right` |
-| `pill` | text | `true` (default pill color) or a color: a rounded highlight behind the text |
+| `pill` | text | `true` (the theme's `pill` colour) or a color: a rounded highlight behind the text |
+| `pillBorder` | text | the pill's outline: a color or `none`; default none on `dark`, the `border` colour on `paper` |
 | `pillPadding` | text | default 16 |
-| `fill` | box, circle, meter | fill color (a meter's track), `none` for transparent; default `"#161618"` |
-| `border`, `borderWidth` | box, circle, meter | outline color and width; default `"#2c2c31"`, 2 |
-| `radius` | box | corner radius (default 16; half the height makes a capsule) |
+| `fill` | box, circle, meter, image | fill color (a meter's track), `none` for transparent; default `card` (images: none) |
+| `border`, `borderWidth` | box, circle, meter, image | outline color and width; default `border`, 2 (images: none) |
+| `shadow` | box, circle, image | `soft` (or `true`), `hard`, or `none` (or `false`): a drop shadow in the theme's look; default none |
+| `radius` | box, image | corner radius (box default 16, half the height makes a capsule; image default 0) |
 | `thickness` | icon, line, arrow | stroke width (icons 1.5, lines 4) |
 | `route` | line, arrow | `elbow` (rounded right angles), `curve` or `straight` |
 
-Colors are `"#rgb"`, `"#rrggbb"` or `none`. Always quote hex colors in YAML: an unquoted `#` starts
-a comment.
+Colors are `"#rgb"`, `"#rrggbb"`, a colour name from the theme (`text`, `muted`, `card`, `accent`, `success`,
+… see [Themes, colours and fonts](#themes-colours-and-fonts)) or `none`. Always quote hex colors in YAML: an
+unquoted `#` starts a comment.
 
 Quote text that contains `: ` or ` #`, or that starts with one of `- [ { * & ! | > ' " % @`:
 `text: "Step 1: hash the key"`, `text: "Top #1 database"`. Without quotes, `: ` breaks the line and
@@ -275,7 +354,7 @@ contains a comma: `{ id: win, text: "Faster, safer releases" }`; unquoted, the c
 - arrow: user1 -> server
   flow: 8               # about 8 dots on the arrow at once, arriving unevenly like real requests
   flowSpeed: 300        # pixels per second (default 360)
-  flowColor: "#f5a524"  # default the accent
+  flowColor: danger     # default the accent
 ```
 
 - Dots travel from the arrow's start to its end once it has drawn in, fading in and out at the
@@ -344,7 +423,7 @@ changes this for every item that doesn't set its own (where the type fits the it
 ## Loops
 
 A loop is a continuous animation that repeats while the item is on screen. Loops work on boxes,
-circles, text, icons and meters.
+circles, text, icons, meters and images.
 
 ```yaml
 - id: server
@@ -358,7 +437,7 @@ circles, text, icons and meters.
   icon: database
   loop: ping
   on: arrivals          # one cycle each time a flow dot reaches it (instead of every)
-  loopColor: "#38bdf8"  # ping ring colour
+  loopColor: info       # ping ring colour (default the accent)
 ```
 
 | Loop | One cycle | Length / every |
@@ -381,7 +460,8 @@ circles, text, icons and meters.
 ## Glow and spotlight
 
 A glow lights an item up while the story talks about it: a soft halo in the glow colour that fades
-in and out. Every item can glow, lines and arrows included (the glow follows the path).
+in and out. Every item can glow, lines and arrows included (the glow follows the path). An image glows from its
+rectangular frame, so don't glow a picture with transparent areas (see [Images](#images)).
 
 ```yaml
 - id: beat2
@@ -393,7 +473,7 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
 - id: cache
   circle: cache
   glow: [3s - 4s, 7s]   # from 3 s to 4 s, and from 7 s until it leaves
-  glowColor: "#38bdf8"  # default the accent
+  glowColor: info       # default the accent
   glowStrength: 1.5     # how far the halo spreads (0.1–5)
   breathe: true         # slowly brightens and dims
   focus: true           # spotlight: everything else dims while it glows
@@ -415,7 +495,7 @@ in and out. Every item can glow, lines and arrows included (the glow follows the
 ## Moves
 
 A move changes a placed item over time: it goes to a new place, or travels along a line or arrow, and it can
-grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, icons and meters can move.
+grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, icons, meters and images can move.
 
 ```yaml
 - id: packet
@@ -442,8 +522,8 @@ grow or shrink, turn, fade and change colour on the way. Boxes, circles, text, i
   moves:
     - time: 9 - 9.4
       scale: 1.1
-      fill: "#7f1d1d"
-      border: "#ef4444"
+      fill: "#7f1d1d"       # a hex colour stays as written
+      border: danger        # a colour name follows the theme
 ```
 
 | Key | Meaning |
@@ -498,7 +578,7 @@ and plays the changes, so you don't give the items a `time:`.
 ```yaml
 canvas:
   size: 9:16
-  captions: { at: [540, 1720], fontSize: 40, color: "#f4f4f5", pill: false }   # optional
+  captions: { at: [540, 1720], fontSize: 40, color: text, pill: false }   # optional
 items:
   # No time: on these items, the steps time them.
   - { id: client, icon: user, at: [540, 420] }
@@ -540,7 +620,8 @@ steps:
 
 The `captions` key under `canvas` styles the captions: `at` (where the middle of the caption goes; default
 centred, 200 px above the bottom), `fontSize` (default 40), `color` and `pill` (`true` puts it on a rounded
-background).
+background). Their defaults come from the theme: plain `text`-coloured captions on `dark`, and
+`background`-coloured text on a `text`-coloured pill on `paper`. Captions use the scene's font.
 
 How steps play:
 
@@ -593,6 +674,19 @@ Rules:
 - **Emphasis:** a `scale` of 1.1–1.2 or a colour change (red for trouble, green for success) in the step that
   talks about it, plus `glow: <step id>` on it.
 - **Leaving:** `remove` it, and its `out:` plays. Lines joined to it leave with it.
+
+### Steps or timed items
+
+Steps suit a diagram that builds beat by beat. Timed items (`time:` on each item, plus their own `moves:`)
+suit a scene cut to a voiceover or to music. Use timed items instead of steps when:
+
+- each moment has to land on a spoken word or a beat: with word times for the voice, give each item the
+  `time:` of the word it shows;
+- the captions need more than one colour, more than one line, or appear a few words at a time (`say:` is one
+  line in one colour): make them text items with `time:` ranges;
+- the story has more than 60 beats, or many quick staggers (rows dropping in one by one).
+
+Both can be mixed: a scene can tell its main beats in `steps:` and still have timed items for the extras.
 
 ## Sounds
 
@@ -678,14 +772,16 @@ Use only names from the **Sound names** list. Pick by the moment:
 | Opening or closing a reel | `jingle-intro`, `jingle-outro`; `jingle-short` for a quick sting, `jingle-win` for a win |
 | Music under the whole video | `music-calm` (calm, best under a voice), `music-tech` (techno, tech topics), `music-upbeat` (energetic) |
 
-Effects sound best at 60–100%, repeated ticks at 40–70%, and music at 20–35%.
+Without a voice, effects sound best at 60–100%, repeated ticks at 40–70%, and music at 20–35%. Under a
+voiceover everything sits lower so the words stay clear: music at about 5–10%, effects at about 10–40%.
 
 ### Music
 
 Music is a `music:` entry in `sounds:`. There are several ways to use it:
 
 - **One track under the whole video.** Write a built-in music name. It loops to the end of the video, fades in over 1 s
-  and out over 2 s, plays at 30%, and gets quieter (to 30% of its volume) while a voice clip plays.
+  and out over 2 s, plays at 30%, and gets quieter (to 30% of its volume) while a voice clip plays. Under a voiceover,
+  give it a `volume` of about 5–10%.
 - **The creator's own track.** Write its file name from My sounds, like `music: my-song.mp3`. Use a file name only when
   the user gives you one; it stays silent until that file is added to My sounds.
 - **A track per act.** Give the first track a `length` and start the next with `at`. Overlapping their fades makes a
@@ -733,25 +829,34 @@ items:
 
 ## Rules for writing good scenes
 
-1. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a short
+These rules are defaults that make a scene look good. When the person asks for something else (a length, a
+theme, colours, a layout, a pace), do what they ask. The rules only fill in what they leave open.
+
+1. Write complete scenes that load on their own. Every id you refer to must exist, and nothing is left out for
+   brevity. When you change a scene, keep everything you weren't asked to change. A scene meant for pasting
+   into Flowreel's Code tab goes in one `yaml` code block, since the Code tab takes the whole scene.
+2. For a story that builds a diagram step by step, use `steps:`: one step per beat, each with a short
    one-line `say:` caption (about 40 characters), adding, removing and moving items. Give the items an `at:`
-   (where they first appear) but no `time:`. The fourth example below is a whole story in steps.
-2. Output only the YAML scene, in one code block. Every id you refer to must exist. Quote text and `say`
-   captions that contain `: ` or ` #`, and, inside `{ … }`, a comma.
+   (where they first appear) but no `time:`. The fourth example below is a whole story in steps. For a scene
+   cut to a voiceover, read [Steps or timed items](#steps-or-timed-items) first.
 3. Give short lowercase ids to items that `below`, `rightOf`, `after`, `with` or arrows refer to.
-4. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words.
+4. Keep text short: titles of 2–6 words at `fontSize` 64–80, labels of 1–3 words. A hook number or word can
+   go up to 120–160 in `extrabold`.
 5. In a scene without steps, tell the story in beats: chain items with `after:` so they appear one after
-   another. In-animations of 0.4–0.8 s feel right. (With `steps:`, the steps do the timing.)
+   another, or give them `time:` ranges. In-animations of 0.4–0.8 s feel right. (With `steps:`, the steps do
+   the timing.)
 6. Prefer `below`, `rightOf` and connected arrows over hand-computed coordinates. Keep everything
    inside the safe area: 9:16 x 60–1020, y 120–1800; 16:9 x 60–1860, y 60–1020; 1:1 x 60–1020, y 60–1020;
    4:5 x 60–1020, y 60–1290. With `steps:`, keep the band where captions sit clear (by default the bottom
    260 px: below y 1660 on 9:16, below y 820 on 16:9).
-7. Highlight one keyword per title: put it in its own `pill: true` text item `below` or `rightOf` the
-   title.
-8. Fit `canvas.length` to the story (6–12 s per scene). Items without an end stay to the end. A scene
-   with `steps:` takes its length from the steps when `length` is left out.
-9. Use the dark palette: background `"#0b0b0c"`, cards `"#161618"` with border `"#2c2c31"`, text
-   `"#f4f4f5"`, muted text `"#8a8a90"`, pill `"#2e2e33"`, accent `"#f5a524"`.
+7. To stress a title's keyword, put it in its own `pill: true` text item `below` or `rightOf` the title.
+8. Fit `canvas.length` to the story: 6–15 s for a single idea. With a voiceover, make it the voice's length
+   plus about half a second, up to 120 s. Items without an end stay to the end. A scene with `steps:` takes
+   its length from the steps when `length` is left out.
+9. Pick a theme and use colour names. Use `theme: dark` (the default), `theme: paper`, or the look the person
+   asks for. Then write `text`, `muted`, `card`, `accent`, `success`, `danger` and `info` instead of hex, so
+   the whole scene recolours when the theme changes. Use hex only for a colour the theme doesn't have, or one
+   the person gave you.
 10. Connect related items with `arrow: a -> b` instead of drawing arrows by coordinates, and give arrows
    a short `label` saying what flows.
 11. Show traffic with `flow` on arrows (more dots = busier), and resources filling up with a `meter`;
@@ -767,11 +872,32 @@ items:
 15. Use sound the way an editor would: one sound per moment that matters, picked from the **Choosing sounds**
     table (`whoosh` or `swoosh` for things flying in, `pop` for boxes appearing, `typing` on typewriter text,
     `riser` ending at a reveal, `ding` or `chime` for a result, `error` for a failure). Add one music track under
-    the whole video, or one per act, at 20–35%. Never put a sound on every item, and use a file name only when the
-    user gave you one.
+    the whole video, or one per act, at 20–35% (about 5–10% under a voiceover). Never put a sound on every item,
+    and use a file name only when the user gave you one.
 16. Use the person's pictures when they give them: a logo or screenshot as an `image` with `radius` and a thin
     `border`, a face as `shape: circle`, and a slow `zoom: in` on a big screenshot. Never name a picture they
     didn't give you.
+
+### Check before you hand over a scene
+
+The editor refuses a scene that breaks most of these, and shows each problem with its line. The rest load but
+look wrong: a picture that isn't on the device, a caption that runs off the sides, text outside the safe area.
+
+- Every id you refer to exists: in `after`, `with`, `below`, `above`, `leftOf`, `rightOf`, arrow and line
+  ends, `along`, `glow`, `start`, and a step's `add`, `remove` and `move`. No id is used twice.
+- Every `icon:` is from the **Icon names** list and every sound is from the **Sound names** list, or is a file
+  the person gave you. Every `image:` is a file the person gave you.
+- Hex colours are quoted. So is text or a `say:` that contains `: ` or ` #`, and text inside a one-line `{ … }`
+  that contains a comma.
+- Each key is on a kind that takes it. For example, `shadow` goes only on boxes, circles and images,
+  `pillBorder` only on text, and `font` only on text, boxes and circles. Lines and arrows take no `moves` and
+  no `loop`.
+- An item that steps add has no `time`, `after`, `with`, `delay` or `duration`.
+- An item's moves don't overlap in time. An item doesn't travel `along` a line attached to itself.
+- A loop's `every` is at least as long as one cycle, and `every` doesn't go with `on: arrivals`.
+- There are up to 60 steps, ending by 120 s. Each `hold` is at least 0.2 s, and each `say:` fits on one line
+  (about 40 characters). `canvas.length` is 1–120.
+- Everything is inside the safe area, and nothing important sits where the captions go.
 
 ## A second example
 
@@ -808,7 +934,7 @@ items:
     text: the relational idea · since 1970
     fontSize: 32
     fontWeight: regular
-    color: "#8a8a90"
+    color: muted
     below: year
     with: year
     delay: 0.4
@@ -906,8 +1032,8 @@ items:
   - id: overloaded
     text: overloaded
     fontSize: 44
-    color: "#0b0b0c"
-    pill: "#ef4444"
+    color: background
+    pill: danger
     below: ram
     gap: 80
     after: ram
@@ -968,5 +1094,45 @@ steps:
   - say: Cached, so next time is instant
     hold: 2.5
     remove: [packet]
-    move: { ip: { scale: 1.15, color: "#4ade80" } }
+    move: { ip: { scale: 1.15, color: success } }
+```
+
+## A fifth example: a reel cut to a voiceover, in the paper theme
+
+Every item has the `time:` of the words it shows, and the captions are text items, a few words each. That is
+how a scene follows a recorded voice exactly (see [Steps or timed items](#steps-or-timed-items)).
+
+```yaml
+# What a CDN does, timed to a 12-second voiceover
+version: 1
+name: What a CDN does
+canvas:
+  size: 9:16
+  theme: paper
+  length: 12.5
+  pattern: { type: dots, fade: center }
+defaults:
+  in: pop 0.4s back
+  out: fade 0.3s
+sounds:
+  - voice: cdn-take.mp3          # the person's recording, from My sounds
+  - music: music-calm
+    volume: 6%                   # low, under the voice
+items:
+  # "One server for the whole world" (0.2 s)
+  - { id: hook, text: 1 server, fontSize: 140, fontWeight: extrabold, at: [540, 560], time: 0.2 - 3.4, sound: punch 25% }
+  - { id: hookKey, text: whole world, fontSize: 72, fontWeight: extrabold, pill: true, below: hook, gap: 30, time: 0.9 - 3.4 }
+  # "Far away, every request waits" (3.4 s)
+  - { id: origin, box: origin server, size: [380, 140], at: [540, 520], shadow: hard, time: 3.4 - 12.5 }
+  - { id: user, icon: smartphone, size: 120, at: [540, 1240], time: 3.9 - 12.5 }
+  - { id: far, arrow: user.top -> origin.bottom, label: 300 ms, color: danger, flow: 3, flowColor: danger, time: 4.5 - 7.6 }
+  # "A CDN keeps a copy close by" (7.6 s)
+  - { id: edge, box: edge copy, size: [320, 120], at: [540, 900], fill: pill, shadow: hard, time: 7.6 - 12.5, sound: pop 35% }
+  - { id: near, arrow: user.top -> edge.bottom, label: 20 ms, color: success, flow: 6, flowColor: success, time: 8.2 - 12.5 }
+  - { id: copy, line: edge.top -> origin.bottom, dash: true, color: muted, time: 8.2 - 12.5 }
+  # Captions, timed to the voice
+  - { id: c1, text: One server for the whole world, fontSize: 44, color: background, pill: text, at: [540, 1600], time: 0.2 - 3.4, in: fade 0.2s }
+  - { id: c2, text: Far users wait 300 ms, fontSize: 44, color: background, pill: text, at: [540, 1600], time: 3.4 - 7.6, in: fade 0.2s }
+  - { id: c3, text: A CDN keeps a copy nearby, fontSize: 44, color: background, pill: text, at: [540, 1600], time: 7.6 - 10.4, in: fade 0.2s }
+  - { id: c4, text: 20 ms instead of 300, fontSize: 44, color: background, pill: text, at: [540, 1600], time: 10.4 - 12.5, in: fade 0.2s }
 ```

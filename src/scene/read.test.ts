@@ -69,7 +69,7 @@ describe('readScene: items', () => {
     expect(unknown).toContain('database-zap');
     expect(unknown).toContain('Icon names');
     expect(unknown).not.toContain('lucide.dev');
-    expect(messages({ items: [{ icon: 'kafka' }] })[0]).toBe('unknown icon "kafka"; use a name from the Icon names list in the Flowreel guide');
+    expect(messages({ items: [{ icon: 'kafka' }] })[0]).toBe('unknown icon "kafka"; use a name from the Icon names list in the Flowreel skill (SKILL.md)');
   });
 
   it('reads older Lucide icon names as their current names', () => {
